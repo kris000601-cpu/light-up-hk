@@ -148,7 +148,8 @@ const out = spots.map((s) => {
   const range = { r: s.radius || DEFAULT_SHAPE }
   if (sh.points.length) range.points = sh.points.map(r5)
   if (sh.lines.length) range.lines = sh.lines.map((l) => simplify(l).map(r5))
-  if (sh.areas.length) range.areas = sh.areas.map((a) => simplify(a).map(r5))
+  // 小建築（十幾米闊）簡化後可能只剩 2–3 點、變成一條線：那就不簡化（本來就沒幾個點）
+  if (sh.areas.length) range.areas = sh.areas.map((a) => { const b = simplify(a); return (b.length < 4 ? a : b).map(r5) })
   return { ...base, range }
 })
 

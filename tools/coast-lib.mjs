@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { overpass } from './spots-lib.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CACHE = path.join(root, 'tools', '.cache')
@@ -15,13 +16,9 @@ export async function loadLand() {
   if (!fs.existsSync(coastFile)) {
     console.log('下載 OpenStreetMap 海岸線…')
     const q = '[out:json][timeout:150];way["natural"="coastline"](22.10,113.80,22.60,114.48);out geom;'
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'light-up-hk-map-build/0.1' },
-      body: 'data=' + encodeURIComponent(q),
-    })
-    if (!res.ok) throw new Error('Overpass ' + res.status)
-    fs.writeFileSync(coastFile, await res.text())
+    // 跟查景點一樣用 curl + 重試（Overpass 伺服器不穩定）
+    const elements = await overpass(q)
+    fs.writeFileSync(coastFile, JSON.stringify({ elements }))
   }
   const ways = JSON.parse(fs.readFileSync(coastFile, 'utf8')).elements.filter((e) => e.type === 'way')
 

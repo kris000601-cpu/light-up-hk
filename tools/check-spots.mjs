@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readSpots } from './spots-lib.mjs'
+import { parseCsv, readSpots } from './spots-lib.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const errors = []
@@ -57,6 +57,18 @@ for (const s of csv) {
 }
 const listed = map.districts.flatMap((d) => d.places)
 if (listed.length !== places.length || places.some((p) => !listed.includes(p.id))) bad('src/data/hkmap.json 和 places.json 的地方對不上：請跑 npm run map')
+
+// 5. 地方清單（data/places.csv）改了名或改了區，要重新生成地圖：名字、所屬區要跟 hkmap.json 一樣
+const placeRows = parseCsv(fs.readFileSync(path.join(root, 'data', 'places.csv'), 'utf8')).rows
+const placeDistrict = Object.fromEntries(map.districts.flatMap((d) => d.places.map((id) => [id, d.name])))
+const norm = (x) => String(x ?? '').replace(/區$/, '')
+for (const r of placeRows) {
+  const id = r['編號']
+  if (!(id in (map.placeNames ?? {}))) bad(`地方 ${id} ${r['地方']}：hkmap.json 裏沒有（請跑 npm run map）`)
+  else if (map.placeNames[id] !== r['地方']) bad(`地方 ${id}：places.csv 寫「${r['地方']}」，hkmap.json 是「${map.placeNames[id]}」（請跑 npm run map）`)
+  if (norm(placeDistrict[id]) !== norm(r['區'])) bad(`地方 ${id} ${r['地方']}：places.csv 寫在${r['區']}，hkmap.json 在${placeDistrict[id] ?? '（沒有）'}（請跑 npm run map）`)
+}
+if (placeRows.length !== places.length) bad(`places.csv 有 ${placeRows.length} 個地方，places.json 有 ${places.length} 個（請跑 npm run map）`)
 
 if (errors.length) {
   console.error(`景點數據檢查失敗（${errors.length} 個問題）：\n- ` + errors.slice(0, 30).join('\n- '))

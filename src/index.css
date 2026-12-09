@@ -318,14 +318,20 @@ button {
   stroke-opacity: 0.7;
 }
 
+/* 等待期間靠自己的 opacity: 0 藏着（不靠 backwards 填充：iPhone 上等待期間曾經先閃出來），播完停在 1 */
 .hkmap-places .ink-in {
-  animation: ink-in 0.7s ease-out backwards;
+  opacity: 0;
+  animation: ink-in 0.7s ease-out forwards;
 }
 
 @keyframes ink-in {
-  from {
-    opacity: 0;
+  to {
+    opacity: 1;
   }
+}
+
+.mock .hkmap-places .ink-in {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -333,6 +339,7 @@ button {
   .fog-part rect,
   .hkmap-places .ink-in {
     animation: none;
+    opacity: 1;
   }
 }
 

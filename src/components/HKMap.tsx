@@ -1,7 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { MAP_H, MAP_W, label, useDistricts, useLitPlaces, type District } from '../lib/districts'
 import { loadPlaces, type PlaceGeo } from '../lib/places'
-import { fitWidth, useMapZoom } from '../lib/useMapZoom'
+import { FLY_MS, fitWidth, useMapZoom } from '../lib/useMapZoom'
 
 // 三墨規則：去過 = 墨藍，全部亮了才用印泥紅
 // 「點亮」的畫法（M3，Chris 2026-11-24 選 B）：去過的「地方」一塊塊塗上墨藍，沒去過的是紙色；
@@ -25,6 +25,21 @@ const FOG: Fog = (['mist', 'part', 'ink'] as const).find((x) => x === new URLSea
 
 /** 區的範圍 [x0, y0, x1, y1]（地圖座標）：推進鏡頭、放霧用 */
 const bboxCache = new Map<string, [number, number, number, number]>()
+/** 地圖框的闊度（量得到才用，量不到先當 358）：霧的大小要按真的闊度算 */
+function useBoxWidth(ref: RefObject<HTMLDivElement | null>) {
+  const [w, setW] = useState(358)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => el.clientWidth && setW(el.clientWidth)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return w
+}
+
 function bboxOf(d: Pick<District, 'code' | 'd'>): [number, number, number, number] {
   let b = bboxCache.get(d.code)
   if (!b) {
@@ -82,7 +97,10 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
   }, [selCode, fit, flyHome])
 
   // 霧的大小按「推進到了」那一刻的畫面算（每像素多少地圖單位），推進途中和到了之後一樣，不會跳
-  const boxW = boxRef.current?.clientWidth || 358
+  const boxW = useBoxWidth(boxRef)
+  // 這個區不用推進（離島區這種大區、或者減少動態效果）：霧不用等鏡頭到，馬上開始散（動畫從 0.7 秒那裏開始播）
+  const skipWait = !!selected && (noMotion() || fitWidth(bboxOf(selected), MAP_W, MAP_H) >= MAP_W)
+  const fogStart = skipWait ? `-${FLY_MS}ms` : undefined
   const k = selected ? fitWidth(bboxOf(selected), MAP_W, MAP_H) / boxW : MAP_W / boxW
 
   // 地圖內容只在選中的區、進度改變時才重建；手指移動時不碰它，只改下面的 transform
@@ -149,7 +167,7 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
               d={p.d}
               className={sel && FOG === 'ink' ? 'ink-in' : undefined}
               // 點墨：推進到了才一塊塊亮起
-              style={{ fill: PLACE_FILL, animationDelay: sel && FOG === 'ink' ? `${0.75 + i * 0.16}s` : undefined }}
+              style={{ fill: PLACE_FILL, animationDelay: sel && FOG === 'ink' ? `${(skipWait ? 0.05 : 0.75) + i * 0.16}s` : undefined }}
             />
           ))}
         </g>
@@ -174,7 +192,7 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
                 <path key={p.id} d={p.d} />
               ))}
             </g>
-            <g className="fog-mist lift" filter={`url(#${clipId}-mist)`}>
+            <g className="fog-mist lift" filter={`url(#${clipId}-mist)`} style={{ animationDelay: fogStart }}>
               {selPlaces.filter(isLit).map((p) => (
                 <path key={p.id} d={p.d} />
               ))}
@@ -184,8 +202,8 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
         {/* 撥開：推進時兩大片霧蓋着整區，到了往左右兩邊散開 */}
         {sel && FOG === 'part' && (
           <g key={sel.code} clipPath={clip} className="fog-part" aria-hidden="true">
-            <rect className="l" filter={`url(#${clipId}-bank)`} x={bx0 - pad} y={by0 - pad} width={(bx1 - bx0) / 2 + pad * 2} height={by1 - by0 + pad * 2} />
-            <rect className="r" filter={`url(#${clipId}-bank)`} x={(bx0 + bx1) / 2 - pad} y={by0 - pad} width={(bx1 - bx0) / 2 + pad * 2} height={by1 - by0 + pad * 2} />
+            <rect className="l" style={{ animationDelay: fogStart }} filter={`url(#${clipId}-bank)`} x={bx0 - pad} y={by0 - pad} width={(bx1 - bx0) / 2 + pad * 2} height={by1 - by0 + pad * 2} />
+            <rect className="r" style={{ animationDelay: fogStart }} filter={`url(#${clipId}-bank)`} x={(bx0 + bx1) / 2 - pad} y={by0 - pad} width={(bx1 - bx0) / 2 + pad * 2} height={by1 - by0 + pad * 2} />
           </g>
         )}
         {/* 區界畫在最上面（亮了的地方、霧蓋住了區界的內半邊） */}
@@ -198,7 +216,7 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
         {sel && <path className="hkmap-selected" d={sel.d} clipPath={clip} />}
       </>
     )
-  }, [districts, selected, onSelect, clipId, places, litSet, k])
+  }, [districts, selected, onSelect, clipId, places, litSet, k, skipWait, fogStart])
 
   // 手指移動中：SVG 仍按 base 畫好不動，用顯卡把它平移 / 縮放到 view 的位置
   const s = base.w / view.w
