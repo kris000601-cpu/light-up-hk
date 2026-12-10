@@ -105,7 +105,11 @@ function Book({ stamps, pages }: { stamps: Stamp[]; pages: Page[] }) {
     if (!history.state?.bookToc) history.pushState({ bookToc: true }, '')
     const onPop = () => setToc(false)
     window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      // 目錄開着時直接按底部導航離開：把「目錄」那一格歷史記錄的標記清掉，之後按返回不會錯位
+      if (history.state?.bookToc) history.replaceState(null, '')
+    }
   }, [toc])
   // 連按兩下返回不要退過頭
   const leaving = useRef(false)

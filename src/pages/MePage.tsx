@@ -101,10 +101,14 @@ function TestTools() {
   const { lit } = useLit()
   const testPlaces = lit.filter((x) => x.test).length
 
+  const [failed, setFailed] = useState(false)
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true)
+    setFailed(false)
     try {
       await f()
+    } catch {
+      setFailed(true)
     } finally {
       setBusy(false)
     }
@@ -170,6 +174,11 @@ function TestTools() {
       <button type="button" className="btn-outline" disabled={busy || (!tests && !testPlaces)} onClick={() => run(clearTestData)}>
         清走全部測試章（{tests} 枚）{testPlaces ? `和測試點亮的 ${testPlaces} 個地方` : ''}
       </button>
+      {failed && (
+        <p className="fake-note" role="alert">
+          寫不進手機，再試一次。
+        </p>
+      )}
       <button type="button" className="btn-text" onClick={() => setTestMode(false)}>
         關閉測試工具
       </button>

@@ -180,7 +180,7 @@ export function HerePage({ active, revealed, onReveal }: { active: boolean; reve
               <span className="at-top">你已到達</span>
               <TextSeal name={shortName(center.spot.name)} font={AT_FONT} tone="can" w={atBox.seal.w} h={atBox.seal.h} />
               <span className="at-hint">
-                {just?.spotId === center.spot.id ? (just.test ? '測試章已蓋好 · 可以再蓋' : `No. ${just.no} 已蓋好 · 可以再蓋`) : timesBySpot[center.spot.id] ? `第 ${timesBySpot[center.spot.id] + 1} 次來 · 按一下蓋章` : '第一次來 · 按一下蓋章'}
+                {just?.spotId === center.spot.id && counted.some((x) => x.uid === just.uid) ? (just.test ? '測試章已蓋好 · 可以再蓋' : `No. ${just.no} 已蓋好 · 可以再蓋`) : timesBySpot[center.spot.id] ? `第 ${timesBySpot[center.spot.id] + 1} 次來 · 按一下蓋章` : '第一次來 · 按一下蓋章'}
               </span>
             </button>
           ) : k === 'done' ? (

@@ -142,6 +142,7 @@ export function layoutRadar(data: RadarData, W: number, H: number, centerBox: { 
     if (Math.abs(x) > W / 2 - w / 2 - 6 || Math.abs(y) > H / 2 - h / 2 - 6) return false
     return boxes.every((b) => Math.abs(x - b.x) >= (w + b.w) / 2 + GAP || Math.abs(y - b.y) >= (h + b.h) / 2 + GAP)
   }
+  const kept: typeof placed = []
   for (const p of placed) {
     const tx = p.x
     const ty = p.y
@@ -162,18 +163,19 @@ export function layoutRadar(data: RadarData, W: number, H: number, centerBox: { 
           if (!best || score < best.score) best = { x, y, score }
         }
       }
-      if (best) {
-        p.x = best.x
-        p.y = best.y
-      }
+      // 紙面太小、怎樣都放不下：這個章不畫（規則是章一定不疊；遠的先讓位，近的已經放好了）
+      if (!best) continue
+      p.x = best.x
+      p.y = best.y
     }
     boxes.push({ x: p.x, y: p.y, w: p.w, h: p.h })
+    kept.push(p)
   }
 
   // 對齊整數像素：小數位置在手機上會令細邊框（尤其虛線）時有時無
-  for (const p of placed) {
+  for (const p of kept) {
     p.x = Math.round(p.x)
     p.y = Math.round(p.y)
   }
-  return { placed, R }
+  return { placed: kept, R }
 }
