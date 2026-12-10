@@ -12,6 +12,8 @@ export interface FaceData {
   kind: string
   /** 景點編號：有專屬圖案的景點（例如尖沙咀鐘樓）靠它認 */
   spotId?: string
+  /** 直接指定圖案的線條（100 × 100 格子）；沒有就按 kind / spotId 用 pictos.ts 的 */
+  pictoPath?: string
 }
 
 /** 從一枚章的記錄算出章面要寫的字 */

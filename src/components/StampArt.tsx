@@ -40,7 +40,7 @@ export function FaceBody({ f, c }: { f: FaceData; c: string }) {
         <path d="M24 44H186M24 124H186" strokeWidth={0.9} />
         <path d="M93 54V114" strokeWidth={0.9} />
         <g transform="translate(24 50) scale(0.66)" strokeWidth={2.3 / 0.66} strokeLinecap="round" strokeLinejoin="round">
-          <path d={PICTOS[pictoFor(f.kind, f.spotId)]} />
+          <path d={f.pictoPath ?? PICTOS[pictoFor(f.kind, f.spotId)]} />
         </g>
       </g>
       <g fill={c}>

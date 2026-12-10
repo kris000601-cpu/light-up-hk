@@ -217,7 +217,8 @@ lib/（數據、規則、計算，不碰畫面）
 ### 5.4 景點專屬圖案（點陣圖已畫完，待描向量）
 - 現在章面用 `src/lib/pictos.ts` 的 8 個通用圖案（按類型）+ 尖沙咀鐘樓專屬。
 - 已用 Gemini 網頁版按 `design/gemini/prompt.md`（英文畫圖說明，87 個景點逐個寫了要畫甚麼）一張張畫完（2026-11-24），參考圖 `design/gemini/reference-clock.png`。成品 `design/gemini/out/sNNN.jpg`（早期 2048×2048，之後 1024×1024），逐張狀態和跟說明書不同的地方見 `design/gemini/out/README.md`。
-- 之後要描成向量路徑放進章面（章面的凸紋 / 濕墨 / 乾墨都用同一個幾何，所以不能直接貼點陣圖）。
+- **描線（2026-12-10 試做）**：`tools/trace-picto.mjs` 把圖自動描成粗細一樣的中線（600 × 600 黑白 → Zhang-Suen 細化成一像素寬 → 沿線走成折線 → 簡化 → 縮進 100 × 100 格子、底部貼齊），寫進 `src/lib/pictos-traced.ts`（自動生成，約 160 KB，只在內部預覽頁 `?stamps=preview` 動態載入，**還沒用在正式的章上**，等 Chris 看過）。`--sheet` 出總覽 `design/gemini/traced-sheet.png`。章面可以用 `FaceData.pictoPath` 指定圖案的線條。細節很多的圖（大佛、炮台、烏龜石、大澳、午炮）描出來偏密，要簡化或重畫。
+- 章面的凸紋 / 濕墨 / 乾墨都用同一個幾何，所以不能直接貼點陣圖，要用線條路徑。
 
 ### 5.5 數據來源與授權
 - OpenStreetMap（海岸線、景點形狀）：ODbL，App 和核對頁要標「© OpenStreetMap 貢獻者」（`hkmap.json` 的 `source` 欄已寫）。
