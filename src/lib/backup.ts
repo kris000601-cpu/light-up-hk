@@ -6,9 +6,11 @@
 //
 // 版本：v1 只有章；v2（M3，2026-11-24）加上點亮的地方（lit：地方編號 + 第一次亮的時間）。舊的 v1 檔案照樣能還原。
 import { useSyncExternalStore } from 'react'
+import { LIT, STAMPS, transact } from './db'
 import { isIOS } from './install'
-import { mergeLit, type Lit } from './lit'
-import type { Stamp } from './stamps'
+import { mergeLit, reloadLit, type Lit } from './lit'
+import { reloadStamps, requestPersist, stampsMocked, type Stamp } from './stamps'
+import { holdUpdates } from './updates'
 
 const FORMAT = 'light-up-hk/stamps'
 const VERSION = 2
@@ -151,6 +153,53 @@ export function planImport(existing: Pick<Stamp, 'uid' | 'no' | 'test'>[], exist
     return !!rec && (!mine.has(x.place) || (mine.get(x.place)!.test && !rec.test))
   }).length
   return { fresh, renumber: new Set(nos).size !== nos.length, lit: incoming.lit, newPlaces }
+}
+
+// ---------- 寫進手機 ----------
+
+/**
+ * 從備份導入（章和點亮的地方在同一個交易裏，要麼全進，要麼全不進）：
+ * 只加手機裏還沒有的章（按 uid 認），現有的不刪、不覆蓋。
+ * 合併後 No. 撞號（兩部手機各自從 No.1 數起）時，全部正式章按蓋章時間重新編號。
+ * 地方：手機裏沒亮的加進去；兩邊都亮了，留較早那次（真的去過蓋過測試的）。
+ */
+export async function importBackup(list: BackupStamp[], lit: Lit[] = []): Promise<{ added: number; renumbered: boolean; places: number }> {
+  if (stampsMocked()) return { added: 0, renumbered: false, places: 0 }
+  const res = { added: 0, renumbered: false, places: 0 }
+  const release = holdUpdates() // 導入期間不讓自動更新重新載入頁面
+  await transact<typeof res, [typeof STAMPS, typeof LIT]>([STAMPS, LIT], 'readwrite', ([store, litStore], done) => {
+    done(res) // 下面的回呼會填好數字；交易寫完才交出去
+    store.getAll().onsuccess = (e) => {
+      const all = (e.target as IDBRequest<Stamp[]>).result
+      const have = new Set(all.map((s) => s.uid))
+      // 複製一份：重新編號會改 no，不要改到傳進來的（失敗重試時要用原來的）
+      const fresh = list.filter((s) => !have.has(s.uid)).map((s) => ({ ...s }))
+      const nos = [...all, ...fresh].filter((s) => !s.test).map((s) => s.no)
+      const renumbered = new Set(nos).size !== nos.length
+      if (renumbered) {
+        const real = [...all, ...fresh].filter((s) => !s.test).sort((a, b) => a.at - b.at || a.uid.localeCompare(b.uid))
+        real.forEach((s, i) => (s.no = i + 1))
+        for (const s of all) if (!s.test) store.put(s)
+      }
+      for (const s of fresh) store.add(s)
+      res.added = fresh.length
+      res.renumbered = renumbered
+    }
+    if (lit.length)
+      litStore.getAll().onsuccess = (e) => {
+        const mine = new Map((e.target as IDBRequest<Lit[]>).result.map((x) => [x.place, x]))
+        for (const x of lit) {
+          const rec = mergeLit(mine.get(x.place), x)
+          if (!rec) continue
+          // 數「多亮了幾個」：本來沒亮的，或本來只是測試亮的（換成真的）
+          if (!mine.has(x.place) || (mine.get(x.place)!.test && !rec.test)) res.places++
+          litStore.put(rec)
+        }
+      }
+  }).finally(release)
+  await Promise.all([reloadStamps(), reloadLit()])
+  if (res.added || res.places) requestPersist()
+  return res
 }
 
 // ---------- 上次備份的時間（只記在這部手機） ----------

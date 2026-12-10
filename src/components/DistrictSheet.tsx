@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { PLACE_NAMES, label, useCountedStamps, type District } from '../lib/districts'
+import { PLACE_NAMES, label } from '../lib/catalog'
+import { useCountedStamps, type District } from '../lib/progress'
 import { monthDay } from '../lib/format'
 import { openBook } from '../lib/nav'
 import { navToSpot } from '../lib/where'

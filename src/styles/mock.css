@@ -1,0 +1,9 @@
+/* 設計稿截圖（?mock=1）：關掉所有動畫 */
+
+/* 設計稿截圖（?mock=1）：不要動畫，一打開就是最後的樣子 */
+.mock *,
+.mock *::before,
+.mock *::after {
+  animation: none !important;
+  transition: none !important;
+}

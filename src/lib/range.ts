@@ -14,7 +14,8 @@ export interface Range {
 }
 
 // 香港範圍很小，用「本地平面」近似：經緯度 → 米，誤差遠小於 GPS 本身
-const M_LAT = 110574
+/** 每一度緯度多少米（香港一帶）；radar.ts 也用 */
+export const M_LAT = 110574
 const mLng = (lat: number) => 111320 * Math.cos((lat * Math.PI) / 180)
 
 /** 兩點距離（米） */

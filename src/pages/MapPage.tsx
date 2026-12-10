@@ -4,9 +4,12 @@ import { RegionSheet } from '../components/RegionSheet'
 import { DistrictSheet } from '../components/DistrictSheet'
 import { InstallHint } from '../components/InstallHint'
 import { BackupHint } from '../components/Backup'
-import { REGIONS, SPOT_BY_ID, regionSummary, summary, useCountedStamps, useDistricts, type District, type Region } from '../lib/districts'
+import { REGIONS, SPOT_BY_ID, type Region } from '../lib/catalog'
+import { regionSummary, summary, useCountedStamps, useDistricts, type District, reloadProgress, useProgressReady } from '../lib/progress'
+import { useLit } from '../lib/lit'
+import { useTestMode } from '../lib/testMode'
 import { monthDay } from '../lib/format'
-import { reloadStamps, useStamps } from '../lib/stamps'
+import { useStamps } from '../lib/stamps'
 
 // 圖例：去過的地方塗墨藍，一個區全部亮了才紅
 const LEGEND = [
@@ -26,7 +29,9 @@ export function MapPage() {
   const [region, setRegion] = useState<Region | null>(initialRegion)
   const [detailCode, setDetailCode] = useState<string | null>(params.get('sheet') === 'district' ? initial : null)
   const districts = useDistricts()
-  const { ready, error } = useStamps()
+  const { error } = useStamps()
+  const ready = useProgressReady()
+  const { lit } = useLit()
   const stamps = useCountedStamps()
   const selected = districts.find((d) => d.code === selCode) ?? null
   const detail = districts.find((d) => d.code === detailCode) ?? null
@@ -34,7 +39,9 @@ export function MapPage() {
   const setDetail = useCallback((d: District | null) => setDetailCode(d?.code ?? null), [])
   const s = summary(districts)
   const latest = stamps.at(-1)
-  const hasTest = stamps.some((x) => x.test)
+  // 測試模式開着而且有測試數據（測試章或用假位置點亮的地方）：地圖上標明
+  const testOn = useTestMode()
+  const hasTest = stamps.some((x) => x.test) || (testOn && lit.some((x) => x.test))
 
   // 選中了某區：點頁面上地圖以外的任何地方（抬頭、圖例、下面的空白）都取消選中（Chris 2026-11-24：以前只有點地圖裏的海才取消）。
   // 底部面板裏的點擊不算（面板關掉後，地圖上仍選着那一區）。
@@ -97,7 +104,7 @@ export function MapPage() {
       {error && (
         <div className="read-error" role="alert">
           <p>{error}</p>
-          <button type="button" className="btn-small" onClick={reloadStamps}>
+          <button type="button" className="btn-small" onClick={() => reloadProgress()}>
             再試一次
           </button>
         </div>

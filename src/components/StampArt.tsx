@@ -4,20 +4,7 @@
 // 線條銳利乾淨：凸紋、濕墨、乾墨用同一個幾何（不加位移濾鏡），紅墨正好落在凸紋上，咔嗒時不會錯位。
 import { useId, type CSSProperties } from 'react'
 import { PICTOS, pictoFor } from '../lib/pictos'
-
-export interface FaceData {
-  /** 區名簡稱，例如「油尖旺」「東區」 */
-  district: string
-  year: string
-  month: string
-  day: string
-  /** 「23」或「測試」 */
-  no: string
-  name: string
-  kind: string
-  /** 景點編號：有專屬圖案的景點（例如尖沙咀鐘樓）靠它認 */
-  spotId?: string
-}
+import type { FaceData } from '../lib/face'
 
 export const WET = '#B5231A'
 export const DRY = '#B9473A'
@@ -223,11 +210,4 @@ export function DryStamp({ f, style, seed, angle, lite }: { f: FaceData; style?:
       <StampLayer f={f} layer={{ k: 'old', seed, angle, lite }} />
     </div>
   )
-}
-
-/** 從一枚章的記錄算出章面要寫的字 */
-export function faceOf(p: { at: number; no: number | null; name: string; district: string; kind: string; spotId?: string }): FaceData {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(p.at)
-  const get = (t: string) => parts.find((x) => x.type === t)?.value ?? ''
-  return { district: p.district, year: get('year'), month: get('month'), day: get('day'), no: p.no == null ? '測試' : String(p.no), name: p.name, kind: p.kind, spotId: p.spotId }
 }

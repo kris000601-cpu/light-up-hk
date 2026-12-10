@@ -5,10 +5,10 @@
 //   但先後次序不變（近的一定比遠的靠中間）。
 // · 已經在範圍裏（可以蓋章）的最近那個放在正中，其他的圍着它。
 // · 長條章（只有字）不准互相疊住：近的先放在真實位置，後面的放不下就挪到附近最近的空位（方向盡量不變）。
-import { SPOTS, type Spot } from './districts'
+import { SPOTS, type Spot } from './catalog'
 import { ACC_LIMIT, type Fix } from './locate'
 import { ALMOST } from './where'
-import { metresToRange, nearestOnShape } from './range'
+import { M_LAT, metresToRange, nearestOnShape } from './range'
 
 export const RADAR_N = 10
 
@@ -34,7 +34,6 @@ export interface RadarData {
   around: RadarSpot[]
 }
 
-const M_LAT = 110574
 const mLng = (lat: number) => 111320 * Math.cos((lat * Math.PI) / 180)
 
 const bearing = (fix: Pick<Fix, 'lat' | 'lng'>, p: { lat: number; lng: number }) =>

@@ -6,6 +6,8 @@
 // 測試模式用假位置點亮的帶 test 標記：只在測試模式開着時算，可以跟測試章一起清走。
 import { useSyncExternalStore } from 'react'
 import { LIT, MOCK, transact } from './db'
+import { ACC_LIMIT, type Fix } from './locate'
+import { placeAt } from './places'
 
 export interface Lit {
   /** 地方編號 p001… */
@@ -97,4 +99,22 @@ export function useLit(): State {
     },
     () => state,
   )
+}
+
+/**
+ * 順手點亮人所在的「地方」（M3，Chris 2026-11-20「選 B」）：不加字、不加按鈕，地圖上悄悄變色。
+ * 誤差 > 100 米（跟蓋章同一條線）不亮，免得亮錯隔壁。假位置亮的是測試的。
+ * seen：同一次按壓裏已經點亮過的地方（位置變準時不重複寫）。點亮的規則（精度、哪一塊）只在這裏改。
+ */
+export function lightAtFix(f: Fix, seen?: Set<string>) {
+  if (f.acc > ACC_LIMIT) return
+  placeAt(f.lat, f.lng)
+    .then((p) => {
+      if (!p || seen?.has(p.id)) return
+      seen?.add(p.id)
+      return lightPlace(p.id, !!f.fake)
+    })
+    .catch(() => {
+      /* 地方的形狀載入不到（離線又未緩存）：這次不亮，下次再按 */
+    })
 }

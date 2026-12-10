@@ -7,13 +7,15 @@
 // 動畫每一幀直接改 DOM 的 style（不經 React 重畫），所以手機上也順。
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { label, useCountedStamps, useDistricts, type Spot } from '../lib/districts'
+import { label, type Spot } from '../lib/catalog'
+import { useCountedStamps, useDistricts } from '../lib/progress'
 import { formatDistance, type Fix } from '../lib/locate'
 import { addStamp, useStamps, type Stamp } from '../lib/stamps'
 import { useTestMode } from '../lib/testMode'
 import { holdUpdates } from '../lib/updates'
 import { placeStamps } from '../lib/book'
-import { DRY_THRESHOLDS, DryStamp, StampLayer, faceOf } from './StampArt'
+import { DRY_THRESHOLDS, DryStamp, StampLayer } from './StampArt'
+import { faceOf } from '../lib/face'
 
 interface Props {
   spot: Spot

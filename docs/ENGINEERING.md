@@ -88,7 +88,7 @@
 ```
             離線（本機 / CI 打包前）                                 執行時（用戶手機，純前端）
  ┌──────────────────────────────────────────┐        ┌─────────────────────────────────────────────┐
- │ data/spots.csv ──npm run spots──▶ data/spots.json ─┼──import──▶ src/lib/districts.ts（景點、區、進度）│
+ │ data/spots.csv ──npm run spots──▶ data/spots.json ─┼──import──▶ src/lib/catalog.ts（景點、區）  │
  │       │                     └──▶ public/check/data.js（核對頁）                                    │
  │ data/dcca2019.geojson + places.csv + place-splits.csv ─┐                                          │
  │ OSM 海岸線（tools/.cache）+ hk18-official（補河套區）──┼─npm run map─▶ src/data/hkmap.json ─▶ HKMap.tsx │
@@ -117,10 +117,27 @@
 
 完整文件清單（含每個文件的用途）見自動生成的 **`docs/FILES.md`**。這裏只講重要模組和它們的約束。
 
+### 代碼分層（2026-12-10 整理，Chris 要求「改一處不要牽一髮動全身」）
+```
+pages/（四個分頁；首頁拆在 pages/here/）
+   ▼ 可以用
+components/（共用畫面零件：地圖、蓋章頁、章面、面板……）
+   ▼ 可以用
+lib/（數據、規則、計算，不碰畫面）
+   catalog.ts   靜態資料：景點、區、地方（打包時定好，不碰手機裏的數據）
+   stamps.ts / lit.ts / testMode.ts   手機裏的數據（各管一張表 / 一個開關）
+   progress.ts  收集進度的規則（甚麼算亮、幾成算深色、測試章算不算）
+   backup.ts / testData.ts   跨兩張表的寫入（備份還原、清測試數據）各自一個檔案
+```
+- **方向只能往下**：`lib` 不可以 import `components` / `pages`；`components` 不可以 import `pages`；`catalog.ts` 不可以碰章 / 點亮記錄 / 測試模式；模塊之間不可以循環 import。`tools/check-deps.mjs` 在 `npm run check` / `npm run build` 自動檢查，違反就部署失敗。
+- **改甚麼動哪裏**：改收集規則 → `progress.ts`；改點亮地方的條件（精度、哪一塊）→ `lit.ts` 的 `lightAtFix`；改「到了沒有」→ `range.ts`；改首頁讀位置的流程 → `pages/here/session.ts`；改雷達排版 → `radar.ts`；改首頁文字 → `pages/here/text.ts`；改章面寫甚麼 → `face.ts`、怎樣畫 → `StampArt.tsx`；改備份格式 → `backup.ts`。
+- **樣式**：`src/index.css` 只是入口，按次序 `@import` `src/styles/` 下的分檔（base、map、sheet、common、me、stamp、book、mock、backup、home、links）。**次序不要隨便改**（後面的蓋過前面的）；拆檔時核對過打包出來的 CSS 跟拆之前逐字節相同。
+- **讀取狀態**：頁面判斷「進度數字準不準」用 `progress.ts` 的 `useProgressReady()`（章和點亮記錄都讀到），「再試一次」用 `reloadProgress()`（兩者一起重讀）。
+
 ### `src/pages/`（四個分頁 + 一個內部頁）
 | 文件 | 職責 | 要點 |
 |---|---|---|
-| `HerePage.tsx`（約 500 行） | 首頁「蓋章」：空白紙 + 正中一點；按一下讀位置 → 雷達浮現最近 10 個景點的長條章；在範圍內的落在正中「你已到達」 | 最複雜的頁面。排版用的位置（`basis`）和判斷能不能蓋的最新位置（`fix`）是**兩份**：章一出來就定住，只有「正中換了」（變準後發現到了）才重排。浮現動畫用 Web Animations，等待寫進關鍵幀（不要用 `delay + fill: backwards`，iPhone 上會閃）。位置 5 分鐘過期 |
+| `HerePage.tsx`（約 260 行）+ `here/` | 首頁「蓋章」：空白紙 + 正中一點；按一下讀位置 → 雷達浮現最近 10 個景點的長條章；在範圍內的落在正中「你已到達」。`here/session.ts` 讀位置的流程（過期、切後台停止、測試假位置、`?at=`、截圖狀態）；`here/seals.tsx` 長條章；`here/useEmerge.ts` 浮現動畫；`here/text.ts` 文字 | 最複雜的頁面。排版用的位置（`basis`）和判斷能不能蓋的最新位置（`fix`）是**兩份**：章一出來就定住，只有「正中換了」（變準後發現到了）才重排。浮現動畫用 Web Animations，等待寫進關鍵幀（不要用 `delay + fill: backwards`，iPhone 上會閃）。位置 5 分鐘過期 |
 | `MapPage.tsx` | 全港 18 區地圖 + 「港島 / 九龍 / 新界」分組 + 區詳情 | 「先加到主畫面」「還沒備份」兩個提示放這頁（首頁要保持空白） |
 | `BookPage.tsx` | 印章冊：每個景點一頁，左右掃翻頁；目錄是完整一頁 | 目錄分批畫（先四行，之後每 16ms 補四行）+ `content-visibility: auto`，174 個章時第一屏約 20ms |
 | `MePage.tsx` | 「我的」：保存狀態、備份卡、版本號、測試工具 | 版本號連按 5 下開測試模式 |
@@ -143,25 +160,28 @@
 | 文件 | 職責 | 約束 |
 |---|---|---|
 | `db.ts` | IndexedDB 連接、升級（v1 → v3）、`transact(表名[], …)`（可以一個交易用幾個表） | 見第 6 節。iPhone 從後台回來連接會被關，有斷線重開 |
-| `stamps.ts` | 存章；`useStamps()`；`addStamp`、`importStamps`（章 + 點亮的地方同一個交易）、`clearTestStamps`（連測試點亮的地方）；申請持久儲存 | No. 在寫入交易裏數 |
-| `lit.ts` | 點亮的地方（M3）：`lightPlace`、`useLit`、`mergeLit`（真的蓋過測試的；同類留較早那次） | 只存地方編號 + 時間，不存位置 |
+| `stamps.ts` | 存章；`useStamps()`；`addStamp`；申請持久儲存 | No. 在寫入交易裏數；寫入期間 `holdUpdates()` |
+| `testData.ts` | `clearTestData()`：測試章 + 測試點亮的地方同一個交易清走 | |
+| `lit.ts` | 點亮的地方（M3）：`lightPlace`、`lightAtFix`（按位置點亮：誤差 ≤100m、人在哪一塊）、`useLit`（含讀取失敗 `error`）、`mergeLit`（真的蓋過測試的；同類留較早那次） | 只存地方編號 + 時間，不存位置 |
 | `places.ts` | 地方的形狀（動態載入 `places.json`）；`placeAt(lat, lng)`：投影到地圖座標 → 點在多邊形內；不在任何地方裏時 150 米內算最近那個 | 每次查約 0.04ms |
-| `districts.ts` | 景點表、18 區、進度：`useLitPlaces`（按點亮的 + 蓋過章的景點所在的地方）、`frac` / `Level` 按「亮了幾塊地方」；`useCountedStamps`（測試模式關時排除測試章） | 景點 → 地方用 `hkmap.json` 的 `spotPlace`（建圖時算好） |
+| `catalog.ts` | 靜態資料：景點表 `SPOTS`、18 區 `DISTRICT_BASE`、地方名、景點 → 地方 `SPOT_PLACE`、`label` | 景點 → 地方用 `hkmap.json` 的 `spotPlace`（建圖時算好）；不 import 任何手機數據 |
+| `progress.ts` | 進度：`useDistricts`、`useLitPlaces`（按點亮的 + 蓋過章的景點所在的地方）、`frac` / `Level` 按「亮了幾塊地方」、`useCountedStamps`（測試模式關時排除測試章）、`useProgressReady`、`reloadProgress` | 收集規則只在這裏改 |
+| `face.ts` | 章面寫甚麼（區名、日子、No.、名字）：`faceOf` | 畫法在 `StampArt.tsx` |
 | `locate.ts` | `startLocate()`：「先出結果，再悄悄變準」 | 第一個 ≤100m 的位置（約 1 秒）就交；1.5 秒有 ≤300m 也先交；4 秒交最好的；之後同一次按壓繼續讀，≤30m 或 10 秒停。`ACC_LIMIT=100`（誤差 >100m 不給蓋），`FIX_TTL=5 分鐘` |
 | `range.ts` | 「站在這裏算不算到了」：到景點形狀（點 / 線 / 面）的距離 − 範圍米 − min(定位誤差, 50) | `MAX_COMP=50`。用戶看到的距離只有一種：到形狀本身的距離 |
 | `radar.ts` | 選最近 10 個、算方向（上北下南，不用指南針）、對數壓縮距離、排版不重疊、章的尺寸（用 canvas 量真字寬） | 章的框必須落在整數像素（iPhone 半像素會令虛線缺邊） |
 | `book.ts` | 印章冊分頁、`placeStamps`（章在紙上的位置；沒記位置的舊章按固定位置分散） | |
-| `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 | 見第 6 節 |
+| `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 `planImport`、寫入 `importBackup`（章 + 點亮的地方同一個交易；計劃和寫入用同一套 `mergeLit` 規則） | 見第 6 節 |
 | `pictos.ts` | 8 個按類型的通用章面圖案（100×100 線條路徑）+ 尖沙咀鐘樓專屬 | 將被每景點專屬圖案取代（見第 12 節） |
 | `updates.ts` | Service Worker 更新：新版接管後自動重新載入；`holdUpdates()` 在蓋章頁開着時延後 | |
 | `testMode.ts` | 測試模式、假位置（localStorage） | |
 | `install.ts` | 判斷平台（installed / ios / android / inapp / desktop）、安卓安裝事件 | |
-| `nav.ts` | 跨分頁跳轉請求 | |
+| `nav.ts` | 跨分頁跳轉請求；底部四格的 `Tab` 型別 | |
 | `useMapZoom.ts`（約 410 行） | 地圖捏合縮放 / 拖動 / 橡皮筋 / 慣性；`fit`（鏡頭推進到某區，撥雲見霧）、`flyHome` | 移動中只改 CSS transform，停下才重畫 viewBox |
 | `where.ts`、`format.ts`、`mockData.ts` | 小工具；假數據 | `where.ts` 的「就快到了」常數現在沒用（Chris 決定不顯示） |
 
 ### `tools/`（Node 腳本，打包前在本機跑，輸出入庫）
-`build-spots.mjs`、`check-spots.mjs`（也核對每個景點都有地方）、`spots-lib.mjs`（CSV 解析、距離、Overpass）、`find-spots.mjs`（OSM 地名搜索找候選座標）、`build-map.mjs`、`coast-lib.mjs`（海岸線連成陸地多邊形，18 區和地方共用）、`places-lib.mjs`（地方的核對 + 幾何，地圖和核對頁共用）、`build-places.mjs`、`picto-board.mjs`（圖案對比板）、`gen-files-doc.mjs`（生成 `docs/FILES.md`）、`decode_echarts_map.py`（舊，解碼最初的低精度區界，已不用）。
+`build-spots.mjs`、`check-spots.mjs`（也核對每個景點都有地方、`places.csv` 的名字和區跟地圖數據一致）、`check-deps.mjs`（代碼分層，見上）、`spots-lib.mjs`（CSV 解析、距離、Overpass）、`find-spots.mjs`（OSM 地名搜索找候選座標）、`build-map.mjs`、`coast-lib.mjs`（海岸線連成陸地多邊形，18 區和地方共用）、`places-lib.mjs`（地方的核對 + 幾何，地圖和核對頁共用）、`build-places.mjs`、`picto-board.mjs`（圖案對比板）、`gen-files-doc.mjs`（生成 `docs/FILES.md`）、`decode_echarts_map.py`（舊，解碼最初的低精度區界，已不用）。
 
 ---
 
@@ -332,7 +352,7 @@
 ## 13. 技術債、風險與建議（給接手者）
 
 1. **沒有自動化測試**。最值得先補的：`range.ts` / `radar.ts` 的純函數單元測試（距離、方向、排版不重疊、整數像素）、`backup.ts` 的導入計劃（去重、重新編號）、`stamps.ts` 的遷移。可以用 Vitest（與 Vite 同生態），不必動現有結構。
-2. **大組件**：`HerePage.tsx`（約 500 行）、`StampPage.tsx`（約 570 行）、`useMapZoom.ts`（約 380 行）。改之前先讀頭部註釋；時序相關的狀態（`basis` vs `fix`、`arrivedRef`、`holdUpdates`）是踩過坑才這樣寫的。
+2. **大組件**：`StampPage.tsx`（約 570 行，蓋章互動本身是一個整體，沒有拆）、`useMapZoom.ts`（約 380 行）。改之前先讀頭部註釋；時序相關的狀態（`basis` vs `fix`、`arrivedRef`、`holdUpdates`）是踩過坑才這樣寫的。
 3. **IndexedDB 是用戶唯一的數據**。任何 schema 改動都要寫遷移、保持舊備份能導入；先在 `?mock=1` 以外的真數據上測升級。M3（v3）已經加了 `lit` 表。
 4. **iPhone 行為只能真機驗證**，電腦 Chrome 通過不代表 iPhone 沒問題。
 5. **CLAUDE.md 路線圖看板很長**（決定的原話都在裏面），是「為甚麼」的真相來源，但不好讀。本文第 12 節是摘要。

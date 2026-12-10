@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { MAP_H, MAP_W, label, useDistricts, useLitPlaces, type District } from '../lib/districts'
+import { MAP_H, MAP_W, label } from '../lib/catalog'
+import { useDistricts, useLitPlaces, type District } from '../lib/progress'
 import { loadPlaces, type PlaceGeo } from '../lib/places'
 import { FLY_MS, fitWidth, useMapZoom } from '../lib/useMapZoom'
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export type Tab = 'here' | 'map' | 'book' | 'me'
+import type { Tab } from '../lib/nav'
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   {

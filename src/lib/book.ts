@@ -1,7 +1,7 @@
 // 印章冊：每個景點一頁，章按蓋的時候在紙上的位置（px / py / rot）重現。
-import { SPOT_BY_ID, type Spot } from './districts'
+import { SPOT_BY_ID, type Spot } from './catalog'
 import type { Stamp } from './stamps'
-import { faceOf, type FaceData } from '../components/StampArt'
+import { faceOf, type FaceData } from './face'
 
 /**
  * 印章冊的一頁紙（邏輯尺寸，像素）。蓋章頁的紙面寬約 358、高 320–400；

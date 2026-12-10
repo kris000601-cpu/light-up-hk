@@ -1,5 +1,5 @@
 // 「到了沒有」「帶我去」共用的小工具（首頁雷達、區詳情用）。
-import { type Spot } from './districts'
+import { type Spot } from './catalog'
 import { type Fix } from './locate'
 import { navTarget } from './range'
 

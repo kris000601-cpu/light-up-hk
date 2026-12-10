@@ -4,8 +4,7 @@
 // 記錄裏另存一份景點名和區名：以後景點清單改了，舊章仍然知道自己是甚麼。
 // 每條記錄有全球唯一的 uid：以後導入備份、同步到網上時，靠它認出「這個章已經有了」。
 import { useSyncExternalStore } from 'react'
-import { LIT, MOCK, STAMPS, transact, uuid } from './db'
-import { mergeLit, reloadLit, type Lit } from './lit'
+import { MOCK, STAMPS, transact, uuid } from './db'
 import { holdUpdates } from './updates'
 
 export interface Stamp {
@@ -59,9 +58,15 @@ export function mockStamps(list: Stamp[]) {
   set({ ready: true, stamps: [...list].sort(byTime), error: null })
 }
 
-/** 從數據庫重新讀一次（打開 App、回到前台、出錯重試時） */
-export async function reloadStamps() {
-  if (mocked) return
+/** 截圖模式（?mock=1）不讀寫數據庫：備份、測試工具要知道 */
+export const stampsMocked = () => mocked
+
+/** 從數據庫重新讀一次（打開 App、回到前台、出錯重試時）。截圖模式不讀數據庫；dropTest：截圖模式下清走測試章 */
+export async function reloadStamps(opt: { dropTest?: boolean } = {}) {
+  if (mocked) {
+    if (opt.dropTest) set({ stamps: state.stamps.filter((x) => !x.test) })
+    return
+  }
   try {
     const all = await transact<Stamp[], [typeof STAMPS]>([STAMPS], 'readonly', ([s], done) => {
       s.getAll().onsuccess = (e) => done((e.target as IDBRequest<Stamp[]>).result)
@@ -104,71 +109,6 @@ export async function addStamp(s: NewStamp & { at?: number }): Promise<Stamp> {
   // 有章了才申請「持久儲存」：瀏覽器空間不夠時不要清走印章
   requestPersist()
   return stamp
-}
-
-/**
- * 從備份導入（章和點亮的地方在同一個交易裏，要麼全進，要麼全不進）：
- * 只加手機裏還沒有的章（按 uid 認），現有的不刪、不覆蓋。
- * 合併後 No. 撞號（兩部手機各自從 No.1 數起）時，全部正式章按蓋章時間重新編號。
- * 地方：手機裏沒亮的加進去；兩邊都亮了，留較早那次（真的去過蓋過測試的）。
- */
-export async function importStamps(list: Omit<Stamp, 'id'>[], lit: Lit[] = []): Promise<{ added: number; renumbered: boolean; places: number }> {
-  if (mocked) return { added: 0, renumbered: false, places: 0 }
-  const res = { added: 0, renumbered: false, places: 0 }
-  const release = holdUpdates() // 導入期間不讓自動更新重新載入頁面
-  await transact<typeof res, [typeof STAMPS, typeof LIT]>([STAMPS, LIT], 'readwrite', ([store, litStore], done) => {
-    done(res) // 下面的回呼會填好數字；交易寫完才交出去
-    store.getAll().onsuccess = (e) => {
-      const all = (e.target as IDBRequest<Stamp[]>).result
-      const have = new Set(all.map((s) => s.uid))
-      // 複製一份：重新編號會改 no，不要改到傳進來的（失敗重試時要用原來的）
-      const fresh = list.filter((s) => !have.has(s.uid)).map((s) => ({ ...s }))
-      const nos = [...all, ...fresh].filter((s) => !s.test).map((s) => s.no)
-      const renumbered = new Set(nos).size !== nos.length
-      if (renumbered) {
-        const real = [...all, ...fresh].filter((s) => !s.test).sort((a, b) => a.at - b.at || a.uid.localeCompare(b.uid))
-        real.forEach((s, i) => (s.no = i + 1))
-        for (const s of all) if (!s.test) store.put(s)
-      }
-      for (const s of fresh) store.add(s)
-      res.added = fresh.length
-      res.renumbered = renumbered
-    }
-    if (lit.length)
-      litStore.getAll().onsuccess = (e) => {
-        const mine = new Map((e.target as IDBRequest<Lit[]>).result.map((x) => [x.place, x]))
-        for (const x of lit) {
-          const rec = mergeLit(mine.get(x.place), x)
-          if (!rec) continue
-          // 數「多亮了幾個」：本來沒亮的，或本來只是測試亮的（換成真的）
-          if (!mine.has(x.place) || (mine.get(x.place)!.test && !rec.test)) res.places++
-          litStore.put(rec)
-        }
-      }
-  }).finally(release)
-  await Promise.all([reloadStamps(), reloadLit()])
-  if (res.added || res.places) requestPersist()
-  return res
-}
-
-/** 清走所有測試章（連同測試模式下點亮的地方） */
-export async function clearTestStamps() {
-  if (mocked) {
-    set({ stamps: state.stamps.filter((x) => !x.test) })
-    await reloadLit({ dropTest: true })
-    return
-  }
-  await transact<void, [typeof STAMPS, typeof LIT]>([STAMPS, LIT], 'readwrite', ([store, litStore], done) => {
-    done()
-    for (const s of [store, litStore])
-      s.openCursor().onsuccess = (e) => {
-        const cur = (e.target as IDBRequest<IDBCursorWithValue | null>).result
-        if (!cur) return
-        if (cur.value.test) cur.delete()
-        cur.continue()
-      }
-  })
-  await Promise.all([reloadStamps(), reloadLit()])
 }
 
 const subscribe = (l: () => void) => {

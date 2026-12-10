@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { TabBar, type Tab } from './components/TabBar'
+import { TabBar } from './components/TabBar'
+import type { Tab } from './lib/nav'
 import { MapPage } from './pages/MapPage'
 import { MePage } from './pages/MePage'
 import { BookPage } from './pages/BookPage'

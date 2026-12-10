@@ -1,6 +1,8 @@
 // 跨分頁跳轉：例如在區詳情按一個蓋過章的景點，跳到印章冊的那一頁；首頁的備份提示跳到「我的」頁的備份
 import { useSyncExternalStore } from 'react'
-import type { Tab } from '../components/TabBar'
+
+/** 底部四格：蓋章 · 地圖 · 印章冊 · 我的 */
+export type Tab = 'here' | 'map' | 'book' | 'me'
 
 export interface NavRequest {
   tab: Tab

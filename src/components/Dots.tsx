@@ -1,4 +1,4 @@
-import type { Level } from '../lib/districts'
+import { type Level } from '../lib/progress'
 
 /** 一排小格：每格一個景點，蓋過的塗上該區的進度色 */
 export function Dots({ visited, total, level }: { visited: number; total: number; level: Level }) {

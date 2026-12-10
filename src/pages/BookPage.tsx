@@ -3,10 +3,10 @@
 // 章按蓋的時候在紙上的位置和角度重現。右上「目錄」打開完整的一頁，看全部頁的小圖。
 // 還差哪些景點，交給地圖和區詳情；印章冊只放「集到了甚麼」。
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useCountedStamps } from '../lib/districts'
+import { useCountedStamps, reloadProgress } from '../lib/progress'
 import { bookPages, type BookPage as Page } from '../lib/book'
 import { clearNav, useNavRequest } from '../lib/nav'
-import { reloadStamps, useStamps, type Stamp } from '../lib/stamps'
+import { useStamps, type Stamp } from '../lib/stamps'
 import { BookPaper, EmptyOct, PageBody } from '../components/BookPaper'
 
 const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
@@ -50,7 +50,7 @@ function EmptyBook({ loading, error }: { loading?: boolean; error?: string | nul
         {error ? (
           <p>
             {error}{' '}
-            <button type="button" className="link" onClick={reloadStamps}>
+            <button type="button" className="link" onClick={() => reloadProgress()}>
               再試一次
             </button>
           </p>

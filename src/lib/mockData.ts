@@ -1,5 +1,5 @@
 // 設計稿截圖用的一套假印章（網址加 ?mock=1）。不會寫進手機。
-import { SPOT_BY_ID, SPOTS } from './districts'
+import { SPOT_BY_ID, SPOTS } from './catalog'
 import type { Stamp } from './stamps'
 import type { Lit } from './lit'
 

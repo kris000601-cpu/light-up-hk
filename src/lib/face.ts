@@ -1,0 +1,24 @@
+// 章面上寫甚麼（區名、日子、No.、景點名、圖案）：從一枚章的記錄算出來。
+// 畫法在 components/StampArt.tsx；這裏只管「寫甚麼字」，印章冊、蓋章頁、預覽頁都用同一套。
+export interface FaceData {
+  /** 區名簡稱，例如「油尖旺」「東區」 */
+  district: string
+  year: string
+  month: string
+  day: string
+  /** 「23」或「測試」 */
+  no: string
+  name: string
+  kind: string
+  /** 景點編號：有專屬圖案的景點（例如尖沙咀鐘樓）靠它認 */
+  spotId?: string
+}
+
+/** 從一枚章的記錄算出章面要寫的字 */
+const HK_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: 'numeric', day: 'numeric' })
+
+export function faceOf(p: { at: number; no: number | null; name: string; district: string; kind: string; spotId?: string }): FaceData {
+  const parts = HK_DATE.formatToParts(p.at)
+  const get = (t: string) => parts.find((x) => x.type === t)?.value ?? ''
+  return { district: p.district, year: get('year'), month: get('month'), day: get('day'), no: p.no == null ? '測試' : String(p.no), name: p.name, kind: p.kind, spotId: p.spotId }
+}

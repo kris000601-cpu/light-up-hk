@@ -1,4 +1,5 @@
-import { DryStamp, faceOf } from '../components/StampArt'
+import { DryStamp } from '../components/StampArt'
+import { faceOf } from '../lib/face'
 
 // 內部頁：8 個按類型的通用章面圖案，給 Chris 看（網址 ?stamps=preview）
 const SAMPLES: { kind: string; label: string; name: string; district: string; spotId?: string }[] = [

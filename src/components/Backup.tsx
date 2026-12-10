@@ -1,10 +1,10 @@
 // 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。
 import { useEffect, useRef, useState } from 'react'
-import { hideBackupHint, backupHintHidden, markBackedUp, planImport, readBackup, saveBackup, useLastBackup, type BackupError, type BackupStamp } from '../lib/backup'
+import { hideBackupHint, backupHintHidden, importBackup, markBackedUp, planImport, readBackup, saveBackup, useLastBackup, type BackupError, type BackupStamp } from '../lib/backup'
 import { reloadLit, useLit, type Lit } from '../lib/lit'
 import { isIOS } from '../lib/install'
 import { clearNav, navigate, useNavRequest } from '../lib/nav'
-import { importStamps, useStamps } from '../lib/stamps'
+import { useStamps } from '../lib/stamps'
 import { useTestMode } from '../lib/testMode'
 
 const ymd = (ms: number) =>
@@ -101,7 +101,7 @@ export function BackupCard() {
     if (!pending) return
     setBusy(true)
     try {
-      const r = await importStamps(pending.fresh, pending.lit)
+      const r = await importBackup(pending.fresh, pending.lit)
       setPending(null)
       setMsg({ ok: true, text: `加入了 ${r.added} 個章${r.places ? `、${r.places} 個地方` : ''}。${r.renumbered ? '兩邊的章合併之後，No. 按蓋章日子重新排過。' : ''}` })
     } catch {

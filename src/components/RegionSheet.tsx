@@ -1,4 +1,5 @@
-import { REGIONS, label, regionSummary, useDistricts, type District, type Region } from '../lib/districts'
+import { REGIONS, label, type Region } from '../lib/catalog'
+import { regionSummary, useDistricts, type District } from '../lib/progress'
 import { Sheet } from './Sheet'
 import { districtSwatch } from './HKMap'
 import { Dots } from './Dots'

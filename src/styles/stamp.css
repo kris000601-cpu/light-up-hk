@@ -1,0 +1,348 @@
+/* 蓋章頁、章面圖案預覽 */
+
+/* ---------- 蓋章頁（移植 A-Emboss） ---------- */
+.stamp-page {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='12'%3E%3Cpath d='M0 6Q7.5 2.2 15 6T30 6T45 6T60 6' fill='none' stroke='%23E4DAC4' stroke-width='0.5'/%3E%3C/svg%3E");
+  color: var(--ink);
+}
+/* 蓋好之後下面多了一段說明：矮的手機（iPhone SE）放不下就可以捲，「完成」「再試一次」不會被裁走。
+   蓋章前不能捲（免得按壓時頁面跟着動） */
+.stamp-page.is-done {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sp-top {
+  flex: none;
+  padding: calc(env(safe-area-inset-top) + 8px) 20px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sp-back {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.sp-page {
+  font-size: 11px;
+  letter-spacing: 5px;
+  color: var(--navy);
+}
+
+.sp-head {
+  flex: none;
+  margin: 8px 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sp-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 27px;
+  letter-spacing: 2px;
+  line-height: 1.3;
+}
+
+.sp-sub {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.sp-stage {
+  position: relative;
+  flex: 1 1 360px;
+  min-height: 320px;
+  max-height: 400px;
+  margin: 16px 16px 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.sp-stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--navy);
+}
+
+.sp-stage.ph-done {
+  cursor: default;
+}
+
+.sp-layers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.stamp-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 230px;
+  height: 190px;
+}
+
+.sp-stamp {
+  transform-origin: 115px 95px;
+  will-change: transform;
+}
+
+.sp-emb,
+.sp-ink,
+.sp-ink .dry {
+  opacity: 0.001;
+  will-change: opacity;
+}
+
+.sp-shadow,
+.sp-hi {
+  opacity: 0.001;
+  will-change: transform, opacity;
+}
+
+.sp-dent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 52%, rgba(30, 43, 60, 0.11) 0%, rgba(30, 43, 60, 0.05) 38%, rgba(30, 43, 60, 0) 70%);
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.sp-touch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(45, 62, 92, 0.25);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+/* 第一次蓋章的按壓指引 */
+.sp-guide {
+  position: absolute;
+  left: 40px;
+  top: 70px;
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.ph-press .sp-guide {
+  opacity: 0;
+}
+
+.sp-guide .ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--navy);
+  animation: guideRing 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+.sp-guide .dot {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(45, 62, 92, 0.1);
+  border: 1.5px solid rgba(45, 62, 92, 0.55);
+  animation: guidePress 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes guidePress {
+  0%, 18% { transform: scale(1); opacity: 0.55; }
+  45% { transform: scale(0.8); opacity: 1; }
+  60% { transform: scale(0.8); opacity: 1; }
+  82%, 100% { transform: scale(1); opacity: 0.55; }
+}
+
+@keyframes guideRing {
+  0%, 40% { transform: scale(0.8); opacity: 0; }
+  55% { opacity: 0.5; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+.sp-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.ph-press .sp-hint {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.sp-hint.first {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.sp-hint.first span {
+  color: var(--sub);
+}
+
+.sp-hint.later {
+  bottom: 14px;
+  font-size: 12px;
+  color: var(--sub);
+  opacity: 0.7;
+}
+
+.sp-after {
+  flex: none;
+  margin: 16px 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-after-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.sp-count {
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 22px;
+  white-space: nowrap;
+}
+
+.sp-error {
+  font-size: 13px;
+  color: var(--seal-text);
+}
+
+.sp-foot {
+  flex: none;
+  margin-top: auto;
+  padding: 14px 20px calc(env(safe-area-inset-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+}
+
+.sp-home {
+  height: 52px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.rise {
+  animation: rise 0.6s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-guide .dot,
+  .sp-guide .ring {
+    animation: none;
+  }
+  .rise {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
+}
+
+/* 內部：章面圖案預覽 */
+.stamp-preview ul {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 18px;
+}
+
+.preview-label {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.preview-box {
+  position: relative;
+  width: 230px;
+  height: 190px;
+  margin: 4px auto 0;
+}
+
+/* iPhone：紙面上的任何東西都不能被長按成「圖片」、不能選字、不能拖走（見 StampPage 的 touchstart） */
+.sp-stage,
+.sp-stage * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.sp-stage svg {
+  pointer-events: none;
+}
+
+/* 蓋章頁：手指碰到的透明層，和測試模式的除錯記錄 */
+.sp-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: transparent;
+  touch-action: none;
+}
+
+.sp-debug {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 4px;
+  z-index: 4;
+  font: 10px/1.4 ui-monospace, Menlo, monospace;
+  color: var(--sub);
+  pointer-events: none;
+  word-break: break-all;
+}

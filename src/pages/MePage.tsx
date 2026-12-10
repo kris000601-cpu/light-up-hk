@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import { BackupCard } from '../components/Backup'
 import { InstallSteps } from '../components/InstallHint'
-import { label, useDistricts } from '../lib/districts'
+import { label } from '../lib/catalog'
+import { useDistricts, reloadProgress } from '../lib/progress'
 import { monthDay } from '../lib/format'
 import { platform } from '../lib/install'
-import { addStamp, clearTestStamps, reloadStamps, usePersist, useStamps } from '../lib/stamps'
+import { addStamp, usePersist, useStamps } from '../lib/stamps'
+import { clearTestData } from '../lib/testData'
 import { setFakeLocation, setTestMode, useFakeLocation, useTestMode } from '../lib/testMode'
 import { useLit } from '../lib/lit'
 
@@ -39,7 +41,7 @@ export function MePage() {
         {error ? (
           <p className="warn">
             {error}{' '}
-            <button type="button" className="link" onClick={reloadStamps}>
+            <button type="button" className="link" onClick={() => reloadProgress()}>
               再試一次
             </button>
           </p>
@@ -165,7 +167,7 @@ function TestTools() {
           )
         })}
       </ul>
-      <button type="button" className="btn-outline" disabled={busy || (!tests && !testPlaces)} onClick={() => run(clearTestStamps)}>
+      <button type="button" className="btn-outline" disabled={busy || (!tests && !testPlaces)} onClick={() => run(clearTestData)}>
         清走全部測試章（{tests} 枚）{testPlaces ? `和測試點亮的 ${testPlaces} 個地方` : ''}
       </button>
       <button type="button" className="btn-text" onClick={() => setTestMode(false)}>

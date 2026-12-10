@@ -1,0 +1,351 @@
+/* 地圖頁：全港地圖、選中、亮了的地方、撥雲見霧、港島 / 九龍 / 新界分組 */
+
+/* ---------- 地圖 ---------- */
+.map-block {
+  margin-top: 16px;
+}
+
+.hkmap {
+  position: relative;
+  width: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hkmap-view {
+  width: 100%;
+  height: 100%;
+}
+
+.hkmap-view > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* 手指移動時用顯卡平移 / 縮放這一層，不重畫地圖 */
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* 放大後：框外的部分裁掉，不加框；四邊漸漸淡入紙色。淡出寬度 --fade 隨放大程度從 0 長到 18px（見 useMapZoom），所以不會突然出現 */
+.hkmap.is-zoomed .hkmap-view {
+  overflow: hidden;
+  cursor: grab;
+  --fade-x: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  --fade-y: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  -webkit-mask-image: var(--fade-x), var(--fade-y);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--fade-x), var(--fade-y);
+  mask-composite: intersect;
+}
+
+.hkmap.is-zoomed .hkmap-view:active {
+  cursor: grabbing;
+}
+
+.hkmap-reset {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  height: 30px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--navy);
+  background: var(--card);
+  border: 1px solid var(--hair);
+  border-radius: 15px;
+  box-shadow: 0 1px 4px rgba(30, 43, 60, 0.1);
+  cursor: pointer;
+  animation: tag-in-plain 0.18s ease-out;
+}
+
+@keyframes tag-in-plain {
+  from {
+    opacity: 0;
+  }
+}
+
+.hkmap-districts path {
+  stroke: var(--navy);
+  stroke-width: 0.7px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  transition: fill 0.2s, stroke 0.2s;
+}
+
+/* 聚焦：選中某區時，其他區暫時去掉進度顏色，只剩紙色和淡邊線（不用半透明，免得紅色變粉） */
+.hkmap-districts path.is-dimmed {
+  stroke: var(--hair);
+}
+
+/* M3：亮了的地方、選中區的分塊線、蓋在最上面的區界 */
+.hkmap-places path,
+.hkmap-place-lines path,
+.hkmap-outlines path {
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.hkmap-places path {
+  stroke: none;
+}
+
+.hkmap-place-lines path {
+  fill: none;
+  stroke: var(--navy);
+  stroke-width: 0.5px;
+  stroke-opacity: 0.45;
+}
+
+.hkmap-outlines path {
+  fill: none;
+  stroke: var(--navy);
+  stroke-width: 0.7px;
+}
+
+.hkmap-outlines path.is-dimmed {
+  stroke: var(--hair);
+}
+
+/* ---------- 撥雲見霧（M3 第 3 步）----------
+   鏡頭推進 0.7 秒（useMapZoom 的 FLY_MS），這段時間整區蓋着霧；到了霧才散開（約 1.2 秒）。
+   所以每段動畫的前 37%（0.7 ÷ 1.9 秒）保持不動。動畫完了的樣子寫在元素本身（截圖模式 ?mock=1 不播動畫，直接是完成的樣子）。 */
+
+/* 薄霧：白霧蓋在米色上；去過的地方的霧散開，沒去過的留着 */
+.fog-mist path {
+  fill: var(--card);
+}
+
+.fog-mist.lift {
+  opacity: 0;
+  animation: fog-lift 1.9s ease-out;
+}
+
+@keyframes fog-lift {
+  0%,
+  37% {
+    opacity: 1;
+  }
+}
+
+/* 撥開：兩大片霧往左右散開 */
+.fog-part rect {
+  fill: var(--card);
+  opacity: 0;
+  transform-box: fill-box;
+  animation: fog-part-l 1.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fog-part rect.r {
+  animation-name: fog-part-r;
+}
+
+@keyframes fog-part-l {
+  0%,
+  37% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-70%);
+  }
+}
+
+@keyframes fog-part-r {
+  0%,
+  37% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(70%);
+  }
+}
+
+.fog-dots path {
+  pointer-events: none;
+}
+
+/* 點墨：沒去過的地方只有虛線；推進到了，去過的地方一塊塊上墨 */
+.hkmap-place-lines path.unlit {
+  stroke-dasharray: 2 3;
+  stroke-opacity: 0.7;
+}
+
+/* 等待期間靠自己的 opacity: 0 藏着（不靠 backwards 填充：iPhone 上等待期間曾經先閃出來），播完停在 1 */
+.hkmap-places .ink-in {
+  opacity: 0;
+  animation: ink-in 0.7s ease-out forwards;
+}
+
+@keyframes ink-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.mock .hkmap-places .ink-in {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fog-mist.lift,
+  .fog-part rect,
+  .hkmap-places .ink-in {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.hkmap-selected {
+  fill: none;
+  stroke: var(--ink);
+  /* 一半在區外被裁掉，所以實際看到的是 1.2px，只在區內側 */
+  stroke-width: 2.4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.hkmap-tag {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 10px));
+  height: 34px;
+  padding: 0 8px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  background: var(--card);
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(30, 43, 60, 0.12);
+  cursor: pointer;
+  animation: tag-in 0.18s ease-out;
+}
+
+.hkmap-tag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 9px;
+  height: 9px;
+  background: var(--card);
+  border-right: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+@keyframes tag-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 4px));
+  }
+}
+
+.hkmap-tag-name {
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 14px;
+}
+
+.hkmap-tag-count,
+.map-hint,
+.legend {
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.map-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+.legend {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.swatch {
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--navy);
+  background: var(--card);
+}
+
+.level-1 {
+  background: var(--navy-1);
+}
+
+.level-2 {
+  background: var(--navy-2);
+}
+
+.level-3 {
+  background: var(--seal);
+}
+
+/* M3 圖例：去過的地方（跟地圖上亮了的地方同一個顏色） */
+.swatch.lit-place {
+  background: rgba(45, 62, 92, 0.34);
+}
+
+/* ---------- 港島 / 九龍 / 新界 ---------- */
+.region-tabs {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.region-tab {
+  height: 40px;
+  border: 1px solid var(--navy);
+  border-radius: 20px;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.region-name {
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 15px;
+}
+
+.region-count {
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.credit {
+  margin: 18px 0 0;
+  font-size: 10px;
+  color: var(--sub);
+  opacity: 0.8;
+}

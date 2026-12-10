@@ -1,0 +1,258 @@
+/* 底部彈出面板、區詳情 */
+
+/* ---------- 底部彈出面板 ---------- */
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(30, 43, 60, 0.38);
+  animation: fade-in 0.2s ease-out;
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: 82vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -6px 24px rgba(30, 43, 60, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  outline: none;
+  animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.sheet-grip {
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--hair);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheet-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 22px;
+  letter-spacing: 2px;
+}
+
+.sheet-sub {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  background: #e8e3d6;
+  border-radius: 12px;
+}
+
+.seg {
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-size: 14px;
+  color: var(--sub);
+  cursor: pointer;
+}
+
+.seg.active {
+  background: #fffdf8;
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(30, 43, 60, 0.12);
+}
+
+.district-list,
+.spot-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.district-row {
+  width: 100%;
+  height: 58px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #d6d3ca;
+  background: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.district-list li:last-child .district-row {
+  border-bottom: 0;
+}
+
+.district-row .swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.district-name {
+  flex-grow: 1;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 17px;
+}
+
+.district-name.dim,
+.row-note,
+.row-count,
+.district-row svg {
+  color: var(--sub);
+}
+
+.row-note {
+  font-size: 12px;
+}
+
+.row-count {
+  width: 36px;
+  text-align: right;
+  font-size: 13px;
+}
+
+.dots {
+  display: flex;
+  gap: 3px;
+}
+
+.dot {
+  width: 12px;
+  height: 5px;
+  border-radius: 2px;
+  background: #dcd9d0;
+}
+
+.dot.on.level-1 {
+  background: var(--navy-1);
+}
+
+.dot.on.level-2 {
+  background: var(--navy-2);
+}
+
+.dot.on.level-3 {
+  background: var(--seal);
+}
+
+/* ---------- 區詳情 ---------- */
+.district-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--navy);
+}
+
+.district-progress .big {
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 1;
+}
+
+/* 區詳情：這區的地方，亮了的墨色、還沒去過的淡色 */
+.place-names {
+  margin: 0;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--hair);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--hair);
+}
+
+.place-names .on {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.spot {
+  min-height: 64px;
+  padding: 10px 0;
+  border-bottom: 1px solid #d6d3ca;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.spot:last-child {
+  border-bottom: 0;
+}
+
+.spot-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.spot-name {
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 16px;
+}
+
+.spot-tip {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+
+.spot-state {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.spot.done .spot-state {
+  color: var(--seal-text);
+  font-weight: 700;
+}
