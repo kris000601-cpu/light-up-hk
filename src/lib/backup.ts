@@ -4,16 +4,18 @@
 // 唯一會改的是 No.：兩部手機（或 Safari 和主畫面 App）各自從 No.1 數起，合併後號碼會撞，
 // 這時才把全部正式章按蓋章時間重新編號，並且在導入前講清楚。
 //
-// 版本：v1 只有章；v2（M3，2026-11-24）加上點亮的地方（lit：地方編號 + 第一次亮的時間）。舊的 v1 檔案照樣能還原。
+// 版本：v1 只有章；v2（M3，2026-11-24）加上點亮的地方（lit：地方編號 + 第一次亮的時間）；
+// v3（M4，2026-12-13）章可以是「補錄章」（backfill: true，no 是 0）。舊的 v1、v2 檔案照樣能還原；
+// 舊版 App 讀到 v3 會說「來自較新版本」（不然它會把補錄章當成壞資料）。
 import { useSyncExternalStore } from 'react'
 import { LIT, STAMPS, transact } from './db'
 import { isIOS } from './install'
 import { mergeLit, reloadLit, type Lit } from './lit'
-import { reloadStamps, requestPersist, stampsMocked, type Stamp } from './stamps'
+import { reloadStamps, requestPersist, stampsMocked, takesNo, type Stamp } from './stamps'
 import { holdUpdates } from './updates'
 
 const FORMAT = 'light-up-hk/stamps'
-const VERSION = 2
+const VERSION = 3
 
 export type BackupStamp = Omit<Stamp, 'id'>
 
@@ -76,8 +78,9 @@ function clean(x: unknown): BackupStamp | null {
   if (!x || typeof x !== 'object') return null
   const s = x as Record<string, unknown>
   if (!str(s.uid) || !str(s.spotId) || !str(s.spotName) || !str(s.district) || !num(s.at) || !num(s.no)) return null
-  // 編號要是正整數、時間要是正數（手改壞了的檔案不要弄亂手機裏的編號）
-  if (!Number.isInteger(s.no) || (s.no as number) < 1 || (s.at as number) <= 0) return null
+  // 編號要是正整數（補錄章是 0）、時間要是正數（手改壞了的檔案不要弄亂手機裏的編號）
+  const backfill = s.backfill === true
+  if (!Number.isInteger(s.no) || (backfill ? s.no !== 0 : (s.no as number) < 1) || (s.at as number) <= 0) return null
   if (![s.lat, s.lng, s.acc, s.px, s.py, s.rot].every(optNum)) return null
   const out: BackupStamp = {
     uid: s.uid as string,
@@ -89,6 +92,7 @@ function clean(x: unknown): BackupStamp | null {
   }
   for (const k of ['lat', 'lng', 'acc', 'px', 'py', 'rot'] as const) if (num(s[k])) out[k] = s[k] as number
   if (s.test === true) out.test = true
+  if (backfill) out.backfill = true
   return out
 }
 
@@ -142,10 +146,10 @@ export interface ImportPlan {
 }
 
 /** 算出導入會發生甚麼（導入前給用戶看，真正導入時在數據庫交易裏再算一次） */
-export function planImport(existing: Pick<Stamp, 'uid' | 'no' | 'test'>[], existingLit: Lit[], incoming: BackupData): ImportPlan {
+export function planImport(existing: Pick<Stamp, 'uid' | 'no' | 'test' | 'backfill'>[], existingLit: Lit[], incoming: BackupData): ImportPlan {
   const have = new Set(existing.map((s) => s.uid))
   const fresh = incoming.stamps.filter((s) => !have.has(s.uid))
-  const nos = [...existing, ...fresh].filter((s) => !s.test).map((s) => s.no)
+  const nos = [...existing, ...fresh].filter(takesNo).map((s) => s.no)
   // 跟真正寫入時（importStamps）同一套規則：本來沒亮的、或本來只是測試亮的，都算會加進去
   const mine = new Map(existingLit.map((x) => [x.place, x]))
   const newPlaces = incoming.lit.filter((x) => {
@@ -174,12 +178,12 @@ export async function importBackup(list: BackupStamp[], lit: Lit[] = []): Promis
       const have = new Set(all.map((s) => s.uid))
       // 複製一份：重新編號會改 no，不要改到傳進來的（失敗重試時要用原來的）
       const fresh = list.filter((s) => !have.has(s.uid)).map((s) => ({ ...s }))
-      const nos = [...all, ...fresh].filter((s) => !s.test).map((s) => s.no)
+      const nos = [...all, ...fresh].filter(takesNo).map((s) => s.no)
       const renumbered = new Set(nos).size !== nos.length
       if (renumbered) {
-        const real = [...all, ...fresh].filter((s) => !s.test).sort((a, b) => a.at - b.at || a.uid.localeCompare(b.uid))
+        const real = [...all, ...fresh].filter(takesNo).sort((a, b) => a.at - b.at || a.uid.localeCompare(b.uid))
         real.forEach((s, i) => (s.no = i + 1))
-        for (const s of all) if (!s.test) store.put(s)
+        for (const s of all) if (takesNo(s)) store.put(s)
       }
       for (const s of fresh) store.add(s)
       res.added = fresh.length

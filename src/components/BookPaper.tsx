@@ -149,7 +149,7 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
           {newest.map((s, i) => {
             const row = (
               <>
-                <span className="pv-no">{s.test ? '測試' : `No.${s.no}`}</span>
+                <span className="pv-no">{s.test ? '測試' : s.backfill ? '補錄' : `No.${s.no}`}</span>
                 <span className="pv-date">{fullDate(s.at)}</span>
                 <span className="pv-nth">{n - i === 1 ? '第一次來' : `第 ${n - i} 次`}</span>
               </>

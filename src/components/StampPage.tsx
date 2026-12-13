@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom'
 import { label, type Spot } from '../lib/catalog'
 import { useCountedStamps, useDistricts } from '../lib/progress'
 import { formatDistance, type Fix } from '../lib/locate'
-import { addStamp, useStamps, type Stamp } from '../lib/stamps'
+import { addStamp, takesNo, useStamps, type Stamp } from '../lib/stamps'
 import { useTestMode } from '../lib/testMode'
 import { holdUpdates } from '../lib/updates'
 import { placeStamps } from '../lib/book'
@@ -69,7 +69,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
     const before = counted.filter((s) => s.spotId === spot.id)
     const firstVisit = [...new Set(counted.map((s) => s.spotId))]
     const page = firstVisit.includes(spot.id) ? firstVisit.indexOf(spot.id) + 1 : firstVisit.length + 1
-    const realMax = stamps.reduce((m, s) => (s.test ? m : Math.max(m, s.no)), 0)
+    const realMax = stamps.reduce((m, s) => (takesNo(s) ? Math.max(m, s.no) : m), 0)
     const at = Date.now()
     return {
       d,

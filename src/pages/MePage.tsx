@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { BackupCard } from '../components/Backup'
+import { BackfillCard } from '../components/Backfill'
 import { InstallSteps } from '../components/InstallHint'
 import { label } from '../lib/catalog'
 import { useDistricts, reloadProgress } from '../lib/progress'
@@ -18,6 +19,7 @@ export function MePage() {
   const test = useTestMode()
   const installed = platform() === 'installed'
   const real = stamps.filter((s) => !s.test).length
+  const filled = stamps.filter((s) => s.backfill).length
 
   // 連按版本號 5 下（2 秒內）開關測試模式
   const taps = useRef<number[]>([])
@@ -50,6 +52,7 @@ export function MePage() {
         ) : (
           <p className="block-text">
             印章只存在這部手機裏，現在共 <b>{real}</b> 枚
+            {filled > 0 && `（其中補錄 ${filled} 枚）`}
             {stamps.length > real && `（另有測試章 ${stamps.length - real} 枚）`}。
           </p>
         )}
@@ -75,6 +78,8 @@ export function MePage() {
         </ul>
         <p className="fine">換手機、或在設定裏清除瀏覽器資料，印章會不見；有備份的話可以用下面的「從備份還原」找回來。</p>
       </section>
+
+      <BackfillCard />
 
       <BackupCard />
 

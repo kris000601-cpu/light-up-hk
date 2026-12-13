@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 272 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 275 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -32,7 +32,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `CLAUDE.md` | 36 KB | 70 | 給 AI 助手的項目規則 + 路線圖看板（每個決定的原話和日期） |
+| `CLAUDE.md` | 38 KB | 72 | 給 AI 助手的項目規則 + 路線圖看板（每個決定的原話和日期） |
 
 ## data/
 
@@ -61,6 +61,7 @@
 | `design/gemini/prompt.md` | 17 KB | 147 | 給 Gemini 畫 87 個景點圖案的英文說明（逐個寫了畫甚麼） |
 | `design/gemini/reference-clock.png` | 79 KB |  | 圖案參考圖：尖沙咀鐘樓（原型） |
 | `design/gemini/reference-clock.svg` | 601 B | 1 | 圖案參考圖的 SVG 原稿 |
+| `design/gemini/traced-sheet.png` | 295 KB |  |  |
 | `design/home-renders/*` | 831 KB | 8 個文件 | 首頁設計截圖 |
 | `design/html/*` | 156 KB | 6 個文件 | 最初設計稿的靜態 HTML（可直接打開） |
 | `design/m1-home.png` | 278 KB |  | M1 首頁截圖 |
@@ -75,8 +76,8 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/ENGINEERING.md` | 41 KB | 390 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 17 KB | 185 | 本文件（自動生成） |
+| `docs/ENGINEERING.md` | 43 KB | 393 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 20 KB | 205 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 23 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 每日進展日誌 |
@@ -97,7 +98,7 @@
 | `public/check/data.js` | 94 KB | 3 | 由 npm run spots 生成：景點核對頁數據 |
 | `public/check/index.html` | 8 KB | 143 | 景點核對頁（內部，Leaflet + OSM） |
 | `public/check/notes.js` | 1 KB | 13 | 景點核對頁的說明 / 問題 |
-| `public/check/photo-test.html` | 5 KB | 103 |  |
+| `public/check/photo-test.html` | 6 KB | 117 |  |
 | `public/check/places-data.js` | 1.4 MB | 3 | 由 npm run places 生成：地方核對頁數據（約 1.4 MB） |
 | `public/check/places-notes.js` | 3 KB | 21 | 地方核對頁上要 Chris 看的問題 |
 | `public/check/places.html` | 8 KB | 142 | 地方核對頁（內部，Leaflet + OSM） |
@@ -124,47 +125,48 @@
 | `src/components/BrowserWarn.tsx` | 1 KB | 32 | iPhone 瀏覽器 / App 內置瀏覽器裏不能蓋章，要先加到主畫面。 原因：iPhone Safari 裏長按紙面會被系統搶走（Chris 2026-11-20 試過蓋不成）； 而且瀏覽器和主畫面 App 分開存印章，在瀏覽器裏蓋了也帶不過去。 安卓 Chrome 的瀏覽器和主畫面 App 共用儲存，照常可以蓋。 |
 | `src/components/DistrictSheet.tsx` | 4 KB | 93 | 區詳情：這個區的景點。蓋過章的左邊是最近那一枚（照蓋的角度），按一下跳到印章冊那一頁；沒去過的是虛線章位，右邊「帶我去」導航 |
 | `src/components/Dots.tsx` | 441 B | 13 | 一排小格：每格一個景點，蓋過的塗上該區的進度色 |
-| `src/components/HKMap.tsx` | 13 KB | 278 | 全港 18 區 SVG 地圖：三墨上色（墨藍深淺 = 進度，集齊才印泥紅）、選中描邊、配合 useMapZoom |
+| `src/components/HKMap.tsx` | 9 KB | 194 | 全港 18 區 SVG 地圖：三墨上色（墨藍深淺 = 進度，集齊才印泥紅）、選中描邊、配合 useMapZoom |
 | `src/components/InstallHint.tsx` | 3 KB | 70 | 教用戶把 App 加到主畫面的那幾句話（按手機類型不同） |
 | `src/components/RegionSheet.tsx` | 2 KB | 55 | 「港島 / 九龍 / 新界」分組：列出該組各區和進度 |
 | `src/components/Sheet.tsx` | 1 KB | 38 | 從底部彈出的面板：點背景或按 Esc 關閉 |
-| `src/components/StampArt.tsx` | 9 KB | 214 | 八角入境章的章面，以及蓋章動畫用到的各層（移植自 design/prototype/gen-emboss.mjs，以原型為準）。 |
+| `src/components/StampArt.tsx` | 9 KB | 215 | 八角入境章的章面，以及蓋章動畫用到的各層（移植自 design/prototype/gen-emboss.mjs，以原型為準）。 |
 | `src/components/StampPage.tsx` | 23 KB | 575 | 蓋章頁：手指就是印章。按住紙上任何位置 0.7 秒，章紋從手指處以「鋼印凸紋」浮現，越壓越深； 後半程紅墨隨壓力滲進凸紋；最後約 0.1 秒減速「著陸」；壓到底即「咔嗒」（聲音 + 安卓震動）， 只補最後一點紅，章本身一像素都不動。手指抬起後紙才回彈。未滿 0.7 秒放手就平滑退回。 濕墨約 1.6 秒內不變，之後按紙纖維噪聲不均勻變乾，約 20 秒乾透。 |
 | `src/components/TabBar.tsx` | 2 KB | 67 | 底部四格導航「蓋章 · 地圖 · 印章冊 · 我的」；首頁剛打開時先藏起來 |
 | `src/data/hkmap.json` | 178 KB | 1 | 由 npm run map 生成：18 區 SVG 路徑（由地方拼成、已裁海面、投影）、每區的地方、每個景點在哪個地方、投影參數；App 直接 import |
 | `src/data/places.json` | 293 KB | 1 | 由 npm run map 生成：152 個地方的 SVG 路徑（同一投影）；App 用到時才動態載入（src/lib/places.ts） |
-| `src/index.css` | 540 B | 14 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
-| `src/lib/backup.ts` | 11 KB | 255 | 備份：把手機裏的章導出成一個檔案；換手機、清了瀏覽器資料、或者把 iPhone Safari 裏蓋的章搬到主畫面 App 時，再導入。 |
+| `src/index.css` | 573 B | 15 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
+| `src/lib/backup.ts` | 11 KB | 259 | 備份：把手機裏的章導出成一個檔案；換手機、清了瀏覽器資料、或者把 iPhone Safari 裏蓋的章搬到主畫面 App 時，再導入。 |
 | `src/lib/book.ts` | 4 KB | 105 | 印章冊：每個景點一頁，章按蓋的時候在紙上的位置（px / py / rot）重現。 |
 | `src/lib/catalog.ts` | 2 KB | 68 | 靜態資料：景點、區、地方的名字和形狀（打包時就定好，App 運行時不會變）。 這裏不讀手機裏的章、不管測試模式——那些在 progress.ts。 想改「有哪些景點 / 區 / 地方」就改 data/ 和 tools/，這個檔案只是把生成好的數據交給 App。 |
 | `src/lib/db.ts` | 4 KB | 92 | 手機裏的數據庫（IndexedDB）：印章（stamps）和點亮的地方（lit）。不上網。 |
-| `src/lib/face.ts` | 1 KB | 27 | 章面上寫甚麼（區名、日子、No.、景點名、圖案）：從一枚章的記錄算出來。 畫法在 components/StampArt.tsx；這裏只管「寫甚麼字」，印章冊、蓋章頁、預覽頁都用同一套。 |
+| `src/lib/face.ts` | 2 KB | 30 | 章面上寫甚麼（區名、日子、No.、景點名、圖案）：從一枚章的記錄算出來。 畫法在 components/StampArt.tsx；這裏只管「寫甚麼字」，印章冊、蓋章頁、預覽頁都用同一套。 |
 | `src/lib/format.ts` | 340 B | 7 | 「11.19」這種月·日寫法（香港時間） |
 | `src/lib/install.ts` | 3 KB | 84 | 「加到主畫面」：判斷現在是不是從主畫面打開、是甚麼手機，安卓 Chrome 還可以直接彈出安裝框。 |
 | `src/lib/lit.ts` | 4 KB | 121 | 點亮的地方（M3，2026-11-20 Chris 定「選 B」）： 按首頁正中那一點讀位置時，人在哪一個「地方」就順手點亮那一塊——不加按鈕、不加字，地圖上悄悄變色。 蓋章仍是唯一的儀式；蓋了章，景點所在的地方也算亮（那部分由章推出來，見 districts.ts，不另外存）。 |
 | `src/lib/locate.ts` | 5 KB | 117 | 讀位置：只在用戶按首頁正中那一點時開始，一次最多 10 秒，不在背景追蹤。 |
 | `src/lib/mockData.ts` | 3 KB | 77 | 設計稿截圖用的一套假印章（網址加 ?mock=1）。不會寫進手機。 |
 | `src/lib/nav.ts` | 1 KB | 41 | 跨分頁跳轉：例如在區詳情按一個蓋過章的景點，跳到印章冊的那一頁；首頁的備份提示跳到「我的」頁的備份 |
+| `src/lib/pictos-traced.ts` | 159 KB | 91 | 自動生成（node tools/trace-picto.mjs …），不要手改：由 design/gemini/out/sNNN.jpg 描出來的景點專屬圖案。 路徑在 100 × 100 的格子裏，跟 pictos.ts 的通用圖案一樣用粗細一樣的線畫。 |
 | `src/lib/pictos.ts` | 5 KB | 70 | 章面左邊的簡筆圖案（100 × 100 的格子，只用線條，章面上縮小到約 66 像素）。 |
 | `src/lib/places.ts` | 4 KB | 108 | 「地方」的形狀（M3）：判斷手機讀到的位置在哪個地方。 |
 | `src/lib/progress.ts` | 4 KB | 96 | 收集進度：按手機裏的章和點亮的地方，算出每區亮了多少、集了幾個章。 規則（甚麼算亮、幾成算深色、測試章算不算）全部在這個檔案，改規則只改這裏。 |
-| `src/lib/radar.ts` | 8 KB | 180 | 首頁「雷達」的計算：讀到位置之後，最近的 10 個景點放在紙上哪裏。 |
+| `src/lib/radar.ts` | 8 KB | 182 | 首頁「雷達」的計算：讀到位置之後，最近的 10 個景點放在紙上哪裏。 |
 | `src/lib/range.ts` | 4 KB | 101 | 「站在這裏算不算到了」：算一個位置離景點的可蓋章範圍有多遠 |
-| `src/lib/stamps.ts` | 6 KB | 164 | 印章存在手機裏（IndexedDB），不上網。 |
+| `src/lib/stamps.ts` | 7 KB | 172 | 印章存在手機裏（IndexedDB），不上網。 |
 | `src/lib/testData.ts` | 1019 B | 25 | 測試數據（測試模式蓋的章、用假位置點亮的地方）：一鍵清走。 章和地方在同一個交易裏刪，要麼全刪，要麼都不刪。開關測試模式本身在 testMode.ts。 |
 | `src/lib/testMode.ts` | 2 KB | 64 | 隱藏的測試模式：在「我的」頁連按版本號 5 下開關。只給開發和試用時用，一般用戶不會碰到。 測試模式裏可以「假裝在某景點」：在首頁按正中那一點時不讀 GPS，直接用假位置；用假位置蓋的章一律是測試章。 |
 | `src/lib/updates.ts` | 1 KB | 40 | 離線副本（Service Worker）的更新：發現新版本就換上，然後重新載入頁面，免得手機一直跑舊版。 正在蓋章時（蓋章頁開着）不重新載入，等蓋章頁關掉才載入，免得按到一半畫面突然刷新。 |
 | `src/lib/useMapZoom.ts` | 16 KB | 421 | 地圖看到的範圍（地圖座標），即 SVG 的 viewBox |
 | `src/lib/where.ts` | 733 B | 14 | 「到了沒有」「帶我去」共用的小工具（首頁雷達、區詳情用）。 |
 | `src/main.tsx` | 497 B | 17 | 入口：掛載 React、啟動 Service Worker 更新、擋住 iPhone Safari 的整頁捏合縮放 |
-| `src/pages/BookPage.tsx` | 8 KB | 212 | 印章冊（2026-11-20 Chris 選定「甲 · 翻頁護照」）： 打開就是一整頁，左右掃翻頁；每個景點一頁，按第一次來的先後排（跟蓋章頁頂部的「第 N 頁」一致）。 章按蓋的時候在紙上的位置和角度重現。右上「目錄」打開完整的一頁，看全部頁的小圖。 還差哪些景點，交給地圖和區詳情；印章冊只放「集到了甚麼」。 |
+| `src/pages/BookPage.tsx` | 8 KB | 216 | 印章冊（2026-11-20 Chris 選定「甲 · 翻頁護照」）： 打開就是一整頁，左右掃翻頁；每個景點一頁，按第一次來的先後排（跟蓋章頁頂部的「第 N 頁」一致）。 章按蓋的時候在紙上的位置和角度重現。右上「目錄」打開完整的一頁，看全部頁的小圖。 還差哪些景點，交給地圖和區詳情；印章冊只放「集到了甚麼」。 |
 | `src/pages/here/seals.tsx` | 3 KB | 58 | 首頁雷達上的長條章（只有字），和正中那個大章的大小。 |
 | `src/pages/here/session.ts` | 9 KB | 216 | 首頁的「讀位置」流程：按一下 → 讀位置（先出結果，再悄悄變準）→ 結果 5 分鐘有效。 只管位置和狀態，不管畫面（畫面在 HerePage.tsx，雷達排版在 lib/radar.ts）。 規則：只在按的那一下讀，切到後台立刻停；位置過期要重按；假位置（測試 / ?at=）蓋的一律是測試章。 |
 | `src/pages/here/text.ts` | 2 KB | 30 | 首頁上的文字：讀不到位置的原因、時間、距離。改字只改這裏。 |
 | `src/pages/here/useEmerge.ts` | 3 KB | 57 | 首頁雷達的浮現動畫（像雷達找到東西）：一圈波紋從正中慢慢掃出去，掃到哪個章，那個章就在原地從紙底下慢慢透出來 （由淡到濃、由模糊到清楚，位置一點都不動），不飛、不彈、不往上移。近的先出現。 只管動畫；章放在哪裏由 lib/radar.ts 決定。 |
 | `src/pages/HerePage.tsx` | 13 KB | 263 | 首頁「蓋章」（2026-11-20 Chris 定稿，取代舊的「我在哪」卡片） |
 | `src/pages/MapPage.tsx` | 6 KB | 164 | 「地圖」分頁：18 區地圖、港島 / 九龍 / 新界分組、區詳情；加到主畫面和備份提示也在這頁 |
-| `src/pages/MePage.tsx` | 7 KB | 179 | 連按版本號 5 下（2 秒內）開關測試模式 |
+| `src/pages/MePage.tsx` | 7 KB | 193 | 連按版本號 5 下（2 秒內）開關測試模式 |
 | `src/pages/StampPreview.tsx` | 4 KB | 71 | 內部頁（網址 ?stamps=preview，App 裏沒有入口）： 1. 每個景點的專屬圖案（Gemini 畫的圖描成線條，tools/trace-picto.mjs），放在真的章面上看效果——還沒用在正式的章上 2. 8 個按類型的通用圖案（現在正式的章用的） |
 | `src/styles/backup.css` | 901 B | 54 | 備份卡 |
 | `src/styles/base.css` | 3 KB | 142 | 顏色（三墨規則）、字體、紙紋、護照抬頭——全 App 共用 |
@@ -172,7 +174,7 @@
 | `src/styles/common.css` | 2 KB | 140 | 底部分頁、加到主畫面提示、按鈕——幾個頁面共用 |
 | `src/styles/home.css` | 8 KB | 397 | 首頁「蓋章」：雷達、長條章、小卡片 |
 | `src/styles/links.css` | 588 B | 26 | 「帶我去 ›」連結、加大點擊範圍——幾個頁面共用 |
-| `src/styles/map.css` | 7 KB | 352 | 地圖頁：全港地圖、選中、亮了的地方、撥雲見霧、港島 / 九龍 / 新界分組 |
+| `src/styles/map.css` | 5 KB | 260 | 地圖頁：全港地圖、選中、亮了的地方、撥雲見霧、港島 / 九龍 / 新界分組 |
 | `src/styles/me.css` | 4 KB | 257 | 「我的」頁、測試工具、iPhone 瀏覽器提示 |
 | `src/styles/mock.css` | 246 B | 10 | 設計稿截圖（?mock=1）：關掉所有動畫 |
 | `src/styles/sheet.css` | 4 KB | 259 | 底部彈出面板、區詳情 |
@@ -195,6 +197,7 @@
 | `tools/picto-board.mjs` | 2 KB | 21 | 把章面圖案畫成一張對比板：design/pictos-board.svg（大圖，墨藍）+ 章面大小（紅）。用法：node tools/picto-board.mjs |
 | `tools/places-lib.mjs` | 6 KB | 98 | 「地方」（M3）的幾何：2019 年區議會選區 − 海面，按 data/places.csv 歸到各個地方，郊區大選區按 data/place-splits.csv 再切。 build-map.mjs（App 的地圖）和 build-places.mjs（核對頁）共用，保證兩邊的地方一模一樣。 |
 | `tools/spots-lib.mjs` | 3 KB | 90 | 景點數據的共用小工具：讀 spots.csv、算距離 |
+| `tools/trace-picto.mjs` | 12 KB | 254 | 把 Gemini 畫的景點圖案（design/gemini/out/sNNN.jpg，白底墨藍線）描成章面用的線條路徑。 |
 
 ## （根目錄）
 

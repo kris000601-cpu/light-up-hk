@@ -54,7 +54,7 @@ export const shortDistrict = (full: string) => (full.length <= 2 ? full : full.r
 /** 一枚章的章面 */
 export function faceOfStamp(s: Stamp): FaceData {
   const spot = SPOT_BY_ID[s.spotId]
-  return faceOf({ at: s.at, no: s.test ? null : s.no, name: spot?.name ?? s.spotName, district: shortDistrict(s.district), kind: spot?.kind ?? '', spotId: s.spotId })
+  return faceOf({ at: s.at, no: s.test ? null : s.no, backfill: !!s.backfill, name: spot?.name ?? s.spotName, district: shortDistrict(s.district), kind: spot?.kind ?? '', spotId: s.spotId })
 }
 
 // 早期的章（第 3 步直接蓋的、測試工具蓋的）沒有記位置：分散放在幾個固定位置，免得全疊在正中間糊成一團

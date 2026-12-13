@@ -66,7 +66,7 @@ export function DistrictSheet({ district, onClose }: Props) {
                   </span>
                   {text}
                   <span className="spot-state">
-                    {last.test ? '測試 · ' : ''}
+                    {last.test ? '測試 · ' : last.backfill ? '補錄 · ' : ''}
                     {monthDay(last.at)}
                     {list.length > 1 ? ` · ${list.length} 次` : ''}
                   </span>

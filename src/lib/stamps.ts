@@ -25,6 +25,11 @@ export interface Stamp {
   acc?: number
   /** 測試模式蓋的章：只在測試模式開着時才算進進度，可以一鍵清走 */
   test?: boolean
+  /**
+   * 補錄章（M4，2026-12-13）：從相簿照片的位置補回以前去過的地方，不是現場蓋的。
+   * 章面是虛線、寫「補錄」，不佔 No.（no 是 0），時間是照片拍攝的時間。算「去過」（進度、地方點亮），一個景點最多一個。
+   */
+  backfill?: true
   /** 章蓋在紙上的位置（紙面寬高的比例 0–1）和角度（度）；印章冊照着重現 */
   px?: number
   py?: number
@@ -48,6 +53,9 @@ const set = (patch: Partial<State>) => {
 }
 
 const byTime = (a: Stamp, b: Stamp) => a.at - b.at || a.id - b.id
+
+/** 這枚章佔不佔 No.（第幾枚）：只有現場蓋的正式章佔；測試章、補錄章都不佔 */
+export const takesNo = (s: Pick<Stamp, 'test' | 'backfill'>) => !s.test && !s.backfill
 const READ_ERROR = '讀取不到印章。如果開了私密瀏覽（無痕模式），請改用一般模式打開；否則按「再試一次」。'
 
 // 設計稿截圖用：網址加 ?mock=1，用一套假印章代替手機裏的（不讀也不寫數據庫）。
@@ -89,7 +97,7 @@ document.addEventListener('visibilitychange', () => {
 export async function addStamp(s: NewStamp & { at?: number }): Promise<Stamp> {
   if (mocked) {
     // 截圖模式：只加在畫面上，不寫進手機
-    const no = state.stamps.reduce((m, x) => (x.test ? m : Math.max(m, x.no)), 0) + 1
+    const no = state.stamps.reduce((m, x) => (takesNo(x) ? Math.max(m, x.no) : m), 0) + 1
     const stamp: Stamp = { ...s, uid: uuid(), no, at: s.at ?? Date.now(), id: -(state.stamps.length + 1) }
     set({ stamps: [...state.stamps, stamp] })
     return stamp
@@ -100,7 +108,7 @@ export async function addStamp(s: NewStamp & { at?: number }): Promise<Stamp> {
     // 編號在同一個交易裏數：兩個分頁同時蓋也不會撞號；清走測試章也不會影響
     store.getAll().onsuccess = (e) => {
       const all = (e.target as IDBRequest<Stamp[]>).result
-      const no = all.reduce((m, x) => (x.test ? m : Math.max(m, x.no)), 0) + 1
+      const no = all.reduce((m, x) => (takesNo(x) ? Math.max(m, x.no) : m), 0) + 1
       const rec = { ...s, uid: uuid(), no, at: s.at ?? Date.now() }
       store.add(rec).onsuccess = (ev) => done({ ...rec, id: Number((ev.target as IDBRequest).result) })
     }

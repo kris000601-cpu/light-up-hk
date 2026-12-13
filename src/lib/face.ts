@@ -6,7 +6,7 @@ export interface FaceData {
   year: string
   month: string
   day: string
-  /** 「23」或「測試」 */
+  /** 「23」、「測試」或「補錄」 */
   no: string
   name: string
   kind: string
@@ -14,13 +14,16 @@ export interface FaceData {
   spotId?: string
   /** 直接指定圖案的線條（100 × 100 格子）；沒有就按 kind / spotId 用 pictos.ts 的 */
   pictoPath?: string
+  /** 補錄章：框是虛線（見 StampArt） */
+  dashed?: boolean
 }
 
 /** 從一枚章的記錄算出章面要寫的字 */
 const HK_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: 'numeric', day: 'numeric' })
 
-export function faceOf(p: { at: number; no: number | null; name: string; district: string; kind: string; spotId?: string }): FaceData {
+/** no：第幾枚；null = 測試章。backfill：補錄章（寫「補錄」、虛線框） */
+export function faceOf(p: { at: number; no: number | null; name: string; district: string; kind: string; spotId?: string; backfill?: boolean }): FaceData {
   const parts = HK_DATE.formatToParts(p.at)
   const get = (t: string) => parts.find((x) => x.type === t)?.value ?? ''
-  return { district: p.district, year: get('year'), month: get('month'), day: get('day'), no: p.no == null ? '測試' : String(p.no), name: p.name, kind: p.kind, spotId: p.spotId }
+  return { district: p.district, year: get('year'), month: get('month'), day: get('day'), no: p.backfill ? '補錄' : p.no == null ? '測試' : String(p.no), name: p.name, kind: p.kind, spotId: p.spotId, ...(p.backfill ? { dashed: true } : {}) }
 }

@@ -69,8 +69,8 @@ export function mockLit(list: Lit[]) {
 }
 
 /** 點亮一個地方（已經亮了就不動）。寫不進去不要緊：下次按再亮 */
-export async function lightPlace(place: string, test: boolean): Promise<void> {
-  const rec: Lit = test ? { place, at: Date.now(), test: true } : { place, at: Date.now() }
+export async function lightPlace(place: string, test: boolean, at = Date.now()): Promise<void> {
+  const rec: Lit = test ? { place, at, test: true } : { place, at }
   if (MOCK) {
     const old = state.lit.find((x) => x.place === place)
     const next = mergeLit(old, rec)

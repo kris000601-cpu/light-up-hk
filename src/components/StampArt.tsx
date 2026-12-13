@@ -35,8 +35,9 @@ export function FaceBody({ f, c }: { f: FaceData; c: string }) {
   return (
     <>
       <g fill="none" stroke={c}>
-        <path d={oct(0)} strokeWidth={4} strokeLinejoin="round" />
-        <path d={oct(7)} strokeWidth={1.1} strokeLinejoin="round" />
+        {/* 補錄章：外框、內框是虛線（不是現場蓋的，一看就分得出） */}
+        <path d={oct(0)} strokeWidth={4} strokeLinejoin="round" strokeDasharray={f.dashed ? '10 7' : undefined} />
+        <path d={oct(7)} strokeWidth={1.1} strokeLinejoin="round" strokeDasharray={f.dashed ? '4 4' : undefined} />
         <path d="M24 44H186M24 124H186" strokeWidth={0.9} />
         <path d="M93 54V114" strokeWidth={0.9} />
         <g transform="translate(24 50) scale(0.66)" strokeWidth={2.3 / 0.66} strokeLinecap="round" strokeLinejoin="round">
@@ -57,7 +58,7 @@ export function FaceBody({ f, c }: { f: FaceData; c: string }) {
           {f.name}
         </text>
         <text x={178} y={70} textAnchor="end" fontFamily={SANS} fontWeight={500} fontSize={9} letterSpacing={1}>
-          {f.no === '測試' ? '測試' : `No.${f.no}`}
+          {/^\d+$/.test(f.no) ? `No.${f.no}` : f.no}
         </text>
       </g>
     </>
