@@ -1,0 +1,98 @@
+// 紀念冊那一頁怎樣擺相片（2026-12-13 Chris：相片直接鋪在紙上，像真的相簿，不要小格子、不要框）。
+// 一張放正中；兩張左右岔開（左邊朝左上斜、右邊朝右上斜）；再多就按固定的位置擺開，每張有少少歪、少少錯開，
+// 但不會亂：位置是按張數定好的，歪多少由相片編號算出來（每次打開都一樣，不會跳）。
+// 座標用紙的邏輯尺寸（PAPER_W × PAPER_H，跟章一樣），畫的時候整張縮放。
+import { PAPER_H, PAPER_W } from './book'
+
+export interface AlbumItem {
+  uid: string
+  w: number
+  h: number
+}
+
+export interface Placed {
+  uid: string
+  /** 中心點 */
+  x: number
+  y: number
+  w: number
+  h: number
+  rot: number
+}
+
+/** [中心 x, 中心 y（佔紙的比例）, 相片可以佔的闊, 高（比例）, 角度] */
+type Slot = [number, number, number, number, number]
+
+const SLOTS: Record<number, Slot[]> = {
+  1: [[0.5, 0.5, 0.8, 0.76, -1.5]],
+  2: [
+    [0.28, 0.45, 0.5, 0.58, -7],
+    [0.72, 0.55, 0.5, 0.58, 6],
+  ],
+  3: [
+    [0.3, 0.3, 0.5, 0.46, -6],
+    [0.7, 0.32, 0.5, 0.46, 5],
+    [0.5, 0.72, 0.5, 0.46, -2],
+  ],
+  4: [
+    [0.28, 0.27, 0.46, 0.44, -5],
+    [0.72, 0.29, 0.46, 0.44, 4],
+    [0.29, 0.72, 0.46, 0.44, 3],
+    [0.71, 0.71, 0.46, 0.44, -4],
+  ],
+  5: [
+    [0.22, 0.27, 0.4, 0.4, -5],
+    [0.52, 0.24, 0.4, 0.4, 3],
+    [0.8, 0.29, 0.4, 0.4, -3],
+    [0.35, 0.71, 0.42, 0.42, 4],
+    [0.67, 0.73, 0.42, 0.42, -4],
+  ],
+  6: [
+    [0.2, 0.28, 0.33, 0.4, -4],
+    [0.5, 0.26, 0.33, 0.4, 3],
+    [0.8, 0.29, 0.33, 0.4, -3],
+    [0.21, 0.72, 0.33, 0.4, 3],
+    [0.5, 0.74, 0.33, 0.4, -2],
+    [0.79, 0.71, 0.33, 0.4, 4],
+  ],
+}
+
+/** 超過 6 張（2026-12-13 以前上限是 12，舊資料可能有）：排成 3 或 4 欄，每格差不多滿 */
+function gridSlots(n: number): Slot[] {
+  const cols = n <= 9 ? 3 : 4
+  const rows = Math.ceil(n / cols)
+  const cw = 1 / cols
+  const ch = 1 / rows
+  return Array.from({ length: n }, (_, i): Slot => {
+    const c = i % cols
+    const r = Math.floor(i / cols)
+    return [cw * (c + 0.5), ch * (r + 0.5), cw * 1.02, ch * 0.98, (i % 2 ? 3 : -3) * (r % 2 ? -1 : 1)]
+  })
+}
+
+/** 由相片編號算一個 0–1 的數（同一張相每次一樣） */
+function hash01(s: string, salt: number): number {
+  let x = 2166136261 ^ salt
+  for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619)
+  return ((x >>> 0) % 10007) / 10007
+}
+
+/** 相片按先後排好傳進來（舊的先擺，新的疊在上面） */
+export function albumLayout(items: AlbumItem[]): Placed[] {
+  const slots = SLOTS[items.length] ?? gridSlots(items.length)
+  return items.map((it, i) => {
+    const [cx, cy, bw, bh, rot] = slots[i]
+    const ar = it.w > 0 && it.h > 0 ? it.w / it.h : 4 / 3
+    // 放進格子裏，不變形；直相片橫相片都不超出
+    let w = bw * PAPER_W
+    let h = w / ar
+    if (h > bh * PAPER_H) {
+      h = bh * PAPER_H
+      w = h * ar
+    }
+    const jx = (hash01(it.uid, 1) - 0.5) * 0.02 * PAPER_W
+    const jy = (hash01(it.uid, 2) - 0.5) * 0.02 * PAPER_H
+    const jr = (hash01(it.uid, 3) - 0.5) * 2
+    return { uid: it.uid, x: cx * PAPER_W + jx, y: cy * PAPER_H + jy, w, h, rot: rot + jr }
+  })
+}

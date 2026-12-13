@@ -1,9 +1,14 @@
-// 印章冊一頁的「背面」：紀念冊的相片（M4，Claude 推薦的乙「背面」：章那面保持乾淨，相片翻到背面看）。
-// 相片怎樣存在 lib/photos.ts；這裏只管畫面：相片格子、加相片、按一張看大圖（可以刪）。
+// 印章冊一頁的「背面」：紀念冊那一頁（M4）。
+// 2026-12-13 Chris 改：相片直接鋪在紙上（跟章那一頁一樣大），像真的相簿——一張放中間、兩張左右岔開……
+// （擺法在 lib/album.ts），沒有框、沒有格子；沒有相時紙中間只有「＋ 加相片」，跟紙融為一體。
+// 按一張相看大圖（可以刪）。怎樣翻到這一頁在 PageTurn.tsx；相片怎樣存在 lib/photos.ts。
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { PAPER_H, PAPER_W, fullDate } from '../lib/book'
-import { MAX_PER_SPOT, addPhotos, deletePhoto, usePhotos, type Photo } from '../lib/photos'
+import { albumLayout } from '../lib/album'
+import { addPhotos, deletePhoto, type Photo } from '../lib/photos'
 import type { Stamp } from '../lib/stamps'
+import { useWidth } from '../lib/useWidth'
 
 /** 相片的網址（Blob → object URL），換相片或離開時放掉 */
 function useUrls(list: Photo[] | null): Map<string, string> {
@@ -15,14 +20,10 @@ function useUrls(list: Photo[] | null): Map<string, string> {
 /** 用 image/*：列明格式在 iPhone 上一定轉成 JPEG，image/* 才有機會交原檔（理由見 Backfill.tsx 的 ACCEPT） */
 const ACCEPT = 'image/*'
 
-export function PhotoBack({ spotId, stamps }: { spotId: string; stamps: Stamp[] }) {
-  const photos = usePhotos(spotId)
-  const urls = useUrls(photos)
+/** 揀相加進這個景點的紀念冊：open() 打開相簿；input 要放在頁面裏；busy 是進度字 */
+export function usePhotoPicker(spotId: string, stamps: Stamp[]) {
   const [busy, setBusy] = useState<string | null>(null)
-  const [open, setOpen] = useState<Photo | null>(null)
   const file = useRef<HTMLInputElement>(null)
-  const full = (photos?.length ?? 0) >= MAX_PER_SPOT
-
   const onPick = async (list: FileList | null) => {
     const files = list ? [...list] : []
     if (file.current) file.current.value = ''
@@ -35,30 +36,54 @@ export function PhotoBack({ spotId, stamps }: { spotId: string; stamps: Stamp[] 
       setBusy('加不到，再試一次。')
     }
   }
+  const adding = !!busy && busy.startsWith('加緊')
+  return {
+    open: () => {
+      if (!adding) file.current?.click()
+    },
+    input: <input ref={file} type="file" accept={ACCEPT} multiple hidden onChange={(e) => onPick(e.target.files)} />,
+    busy,
+    adding,
+  }
+}
 
+/** 紀念冊那一頁：相片鋪在紙上；沒有相時中間一個「＋ 加相片」 */
+export function AlbumPage({ photos, onAdd, busy }: { photos: Photo[] | null; onAdd: () => void; busy: string | null }) {
+  const urls = useUrls(photos)
+  const [ref, w] = useWidth<HTMLDivElement>()
+  const [open, setOpen] = useState<Photo | null>(null)
+  const placed = useMemo(() => albumLayout(photos ?? []), [photos])
+  const byUid = useMemo(() => new Map((photos ?? []).map((p) => [p.uid, p])), [photos])
   return (
-    <div className="photo-back" style={{ aspectRatio: `${PAPER_W} / ${PAPER_H}` }}>
-      {photos === null ? (
-        <p className="photo-note">讀取中…</p>
-      ) : (
-        <div className="photo-grid">
-          {photos.map((p) => (
-            <button key={p.uid} type="button" className="photo-tile" onClick={() => setOpen(p)} aria-label={`看大圖：${fullDate(p.at)}`}>
-              <img src={urls.get(p.uid)} alt="" />
-            </button>
-          ))}
-          {!full && (
-            <button type="button" className="photo-tile add" onClick={() => file.current?.click()} disabled={!!busy && busy.startsWith('加緊')}>
-              <span aria-hidden="true">＋</span>
-              <small>加相片</small>
-            </button>
-          )}
+    <div ref={ref} className="paper ruled album" style={{ aspectRatio: `${PAPER_W} / ${PAPER_H}` }}>
+      {w > 0 && placed.length > 0 && (
+        <div className="paper-inner" style={{ width: PAPER_W, height: PAPER_H, transform: `scale(${w / PAPER_W})` }}>
+          {placed.map((o) => {
+            const p = byUid.get(o.uid)!
+            return (
+              <button
+                key={o.uid}
+                type="button"
+                className="album-photo"
+                style={{ left: o.x - o.w / 2, top: o.y - o.h / 2, width: o.w, height: o.h, transform: `rotate(${o.rot.toFixed(2)}deg)` }}
+                onClick={() => setOpen(p)}
+                aria-label={`看大圖：${fullDate(p.at)}`}
+              >
+                <img src={urls.get(o.uid)} alt="" draggable={false} />
+              </button>
+            )
+          })}
         </div>
       )}
-      {photos !== null && photos.length === 0 && !busy && <p className="photo-note">這一頁的背面：放幾張在這裏拍的相，只存在這部手機。</p>}
-      {busy && <p className="photo-note">{busy}</p>}
-      <input ref={file} type="file" accept={ACCEPT} multiple hidden onChange={(e) => onPick(e.target.files)} />
-      {open && <PhotoViewer photo={open} url={urls.get(open.uid)} onClose={() => setOpen(null)} />}
+      {photos && photos.length === 0 && (
+        <button type="button" className="album-add" onClick={onAdd} disabled={!!busy && busy.startsWith('加緊')}>
+          <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+            <path d="M20 6V34M6 20H34" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          <span>{busy ?? '加相片'}</span>
+        </button>
+      )}
+      {open && createPortal(<PhotoViewer photo={open} url={urls.get(open.uid)} onClose={() => setOpen(null)} />, document.body)}
     </div>
   )
 }

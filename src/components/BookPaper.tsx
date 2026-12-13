@@ -1,26 +1,13 @@
 // 印章冊用到的紙和章：一頁紙（章按蓋的位置重現）、單獨一枚小章、沒去過的空章位、一頁的完整內容。
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { PAPER_H, PAPER_W, faceOfStamp, fullDate, placeStamps, shortDistrict } from '../lib/book'
 import type { Stamp } from '../lib/stamps'
 import { DryStamp } from './StampArt'
-import { PhotoBack } from './PhotoBack'
-import { usePhotos } from '../lib/photos'
+import { AlbumPage, usePhotoPicker } from './PhotoBack'
+import { PageTurn } from './PageTurn'
+import { MAX_PER_SPOT, usePhotos } from '../lib/photos'
 import { deleteBackfill } from '../lib/backfill'
-
-/** 量一個元素的寬度（隨螢幕變） */
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
-  const [w, setW] = useState(0)
-  useLayoutEffect(() => {
-    const n = ref.current
-    if (!n) return
-    setW(n.clientWidth)
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width))
-    ro.observe(n)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, w] as const
-}
+import { useWidth } from '../lib/useWidth'
 
 interface PaperProps {
   stamps: Stamp[]
@@ -122,6 +109,7 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
   // 紀念冊：紙角翻起，翻到背面是相片（乙「背面」）。只有蓋過章的景點才有
   const [back, setBack] = useState(false)
   const photos = usePhotos(n ? stamps[0].spotId : null)
+  const picker = usePhotoPicker(n ? stamps[0].spotId : '', stamps)
   // 補錄章可以刪（一個景點最多一個；現場蓋的不能刪）：按一次問清楚，再按才刪
   const filled = stamps.find((s) => s.backfill)
   const [sure, setSure] = useState(false)
@@ -164,17 +152,13 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
       {n === 0 ? (
         paper
       ) : (
-        <div className={back ? 'pv-flip back' : 'pv-flip'}>
-          <div className="pv-face front" aria-hidden={back}>
-            {paper}
-          </div>
-          <div className="pv-face rear" aria-hidden={!back}>
-            {back && <PhotoBack spotId={stamps[0].spotId} stamps={stamps} />}
-          </div>
-          <button type="button" className="pv-corner" onClick={() => setBack(!back)} aria-pressed={back}>
-            {back ? '翻回章' : photos?.length ? `相片 ${photos.length}` : '相片'}
-          </button>
-        </div>
+        <PageTurn
+          turned={back}
+          onTurned={setBack}
+          front={paper}
+          backside={<BookPaper stamps={stamps} lite className="turn-backside" />}
+          back={<AlbumPage photos={photos} onAdd={picker.open} busy={picker.busy} />}
+        />
       )}
       {n > 1 && !back && (
         <p className="pv-hint" aria-live="polite">
@@ -205,6 +189,14 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
           })}
         </ol>
       )}
+      {back && photos && photos.length > 0 && photos.length < MAX_PER_SPOT && (
+        <p className="pv-del">
+          <button type="button" className="link quiet" disabled={picker.adding} onClick={picker.open}>
+            {picker.busy ?? '＋ 加相片'}
+          </button>
+        </p>
+      )}
+      {n > 0 && picker.input}
       {filled && !back && (
         <p className="pv-del">
           <button type="button" className={sure ? 'link danger' : 'link'} disabled={deleting} onClick={dropFilled}>

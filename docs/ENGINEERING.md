@@ -151,7 +151,8 @@ lib/（數據、規則、計算，不碰畫面）
 | `HKMap.tsx` | SVG 地圖，三墨上色；配合 `useMapZoom` 的捏合 / 拖動 / 慣性 |
 | `DistrictSheet.tsx`、`RegionSheet.tsx`、`Sheet.tsx` | 從底部彈出的面板 |
 | `Backup.tsx` | 備份卡（匯出 / 從備份還原）和首頁「還沒備份」提示 |
-| `PhotoBack.tsx` | 印章冊一頁的背面：相片格子、加相片、看大圖（刪除要按兩次；返回手勢關大圖）。`BookPaper.tsx` 的 `PageBody` 右下角紙角「相片 N / 翻回章」翻面（CSS 3D） |
+| `PhotoBack.tsx` | 紀念冊那一頁 `AlbumPage`：相片直接鋪在紙上（擺法見 `lib/album.ts`，沒有框）、沒有相時紙中間「＋ 加相片」；`usePhotoPicker`（揀相加進紀念冊）；看大圖（刪除要按兩次；返回手勢關大圖） |
+| `PageTurn.tsx` | 印章冊的真實翻頁（2026-12-13）：章那一頁右下角微微摺起，拉住紙角紙跟手卷起翻過去（過一半或用力揮就翻、否則落回；按一下自己翻），下面是紀念冊那一頁；翻過去後左下角露出一角，按它或向右掃翻回。每一格直接改 style（不經 React）；第一次見到時紙角自己提起一下示範（每次打開 App 一次）；減少動態效果時不播動畫。拉紙角時攔住 touch 事件，免得印章冊當成「掃去下一個景點」 |
 | `ShareCard.tsx` | 地圖頁「分享這張地圖」的預覽面板 |
 | `Backfill.tsx` | 「我的」頁「補錄以前去過的地方」卡：揀相 → 讀位置（顯示進度）→ 列出找到的景點讓用戶揀 → 寫進手機。`accept="image/*"`（理由見第 11 節「揀相慢」）；測試模式下卡底寫出每一步用了多久、收到甚麼格式（`diagText`） |
 | `BrowserWarn.tsx` | iPhone 瀏覽器 / App 內置瀏覽器：一律要先加到主畫面才能蓋（只有「知道了」） |
@@ -174,7 +175,10 @@ lib/（數據、規則、計算，不碰畫面）
 | `radar.ts` | 選最近 10 個、算方向（上北下南，不用指南針）、對數壓縮距離、排版不重疊、章的尺寸（用 canvas 量真字寬） | 章的框必須落在整數像素（iPhone 半像素會令虛線缺邊） |
 | `book.ts` | 印章冊分頁、`placeStamps`（章在紙上的位置；沒記位置的舊章按固定位置分散） | |
 | `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」；先只讀開頭 512 KB，開頭找不到 EXIF 才讀整張（有 EXIF 沒位置 = 拍的時候沒記位置，不再讀） | 相片不上傳、不存 |
-| `photos.ts` | 紀念冊相片：`usePhotos(spotId)`（用到哪個景點才讀）、`addPhotos`（讀拍攝時間、按方向轉正、縮到長邊 1600 的 JPEG，連着拍攝那天的章）、`deletePhoto`、備份用的 `photosForBackup` / `photoFromBackup` / `putPhotos` | 每個景點最多 12 張 |
+| `pageTurn.ts` | 翻頁幾何：紙角拉到 P → 沿 C、P 的垂直平分線摺；正面 / 翻起那塊的多邊形（clip-path）、背面的鏡像 matrix、沿摺線的漸變（摺痕暗、紙頂柔光、下頁影子）；`clampCorner`（紙連着書脊不會被拉長） |
+| `album.ts` | 紀念冊擺法 `albumLayout`：1 張正中、2 張左右岔開（左朝左上、右朝右上）、3–6 張按固定位置；保持相片比例，角度按相片編號定（每次一樣）；超過 6 張（舊資料）排格子 |
+| `useWidth.ts` | 量元素寬度（紙整張縮放用） |
+| `photos.ts` | 紀念冊相片：`usePhotos(spotId)`（用到哪個景點才讀）、`addPhotos`（讀拍攝時間、按方向轉正、縮到長邊 1600 的 JPEG，連着拍攝那天的章）、`deletePhoto`、備份用的 `photosForBackup` / `photoFromBackup` / `putPhotos` | 每個景點最多 6 張（2026-12-13 由 12 減：一頁紙鋪得下） |
 | `shareCard.ts` | 分享卡片：`makeShareCard`（1080 × 1350 PNG：地圖形狀先畫成 SVG 圖片，字用 canvas 寫——SVG 當圖片時用不到網頁字體）、`shareCard`（有分享選單用分享，沒有就下載） | 要在按鈕的 onClick 裏直接叫分享（iPhone 限制），所以先畫好給用戶看預覽 |
 | `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複）、`deleteBackfill`（只刪補錄章；景點沒有別的章就連相片一起刪；點亮的地方不熄） | 相片沒記誤差時當 20 米；香港範圍外的相略過 |
 | `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 `planImport`、寫入 `importBackup`（章 + 點亮的地方同一個交易；計劃和寫入用同一套 `mergeLit` 規則） | 見第 6 節 |

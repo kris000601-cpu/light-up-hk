@@ -26,8 +26,8 @@ export interface Photo {
 
 /** 長邊最多幾像素（手機上看夠清楚，一張約 200–400 KB） */
 const MAX_SIDE = 1600
-/** 一個景點最多幾張（紀念冊不是相簿，揀最喜歡的幾張） */
-export const MAX_PER_SPOT = 12
+/** 一個景點最多幾張（紀念冊不是相簿，揀最喜歡的幾張；2026-12-13 由 12 減到 6：一頁紙鋪得下、擺得整齊） */
+export const MAX_PER_SPOT = 6
 
 // ---------- 每個景點的相片（用到哪個景點才讀哪個） ----------
 const cache = new Map<string, Photo[]>()

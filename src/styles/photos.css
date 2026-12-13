@@ -1,124 +1,4 @@
-/* 印章冊：紙角翻起，翻到背面是紀念冊的相片（M4，乙「背面」） */
-
-.pv-flip {
-  position: relative;
-  perspective: 1400px;
-}
-
-.pv-face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  transform-style: preserve-3d;
-}
-
-.pv-face.rear {
-  position: absolute;
-  inset: 0;
-  transform: rotateY(180deg);
-}
-
-.pv-flip.back .pv-face.front {
-  transform: rotateY(-180deg);
-}
-
-.pv-flip.back .pv-face.rear {
-  transform: rotateY(0);
-}
-
-/* 紙角：右下角摺起的一角 + 一個字 */
-.pv-corner {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: 3;
-  min-height: 44px;
-  padding: 16px 10px 6px 26px;
-  border: 0;
-  background: linear-gradient(135deg, transparent 50%, var(--card) 50%);
-  font: inherit;
-  font-size: 12px;
-  color: var(--navy);
-  letter-spacing: 0.1em;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.pv-corner::before {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(315deg, transparent 50%, var(--hair) 50%, var(--hair) 52%, transparent 52%);
-  pointer-events: none;
-}
-
-/* 背面：同樣大小的紙，相片三欄格子 */
-.photo-back {
-  position: relative;
-  width: 100%;
-  padding: 14px 12px 40px;
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
-  background: var(--paper);
-  overflow-y: auto;
-  box-sizing: border-box;
-}
-
-.photo-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.photo-tile {
-  position: relative;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--card);
-  box-shadow: 0 1px 3px rgba(30, 43, 60, 0.18);
-}
-
-.photo-tile img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.photo-tile.add {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  border: 1.5px dashed var(--hair);
-  box-shadow: none;
-  color: var(--navy);
-  font: inherit;
-}
-
-.photo-tile.add span {
-  font-size: 26px;
-  line-height: 1;
-}
-
-.photo-tile.add small {
-  font-size: 12px;
-  color: var(--sub);
-}
-
-.photo-note {
-  margin: 12px 4px 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--sub);
-  text-align: center;
-}
+/* 印章冊：章那一頁翻過去，下面是紀念冊那一頁（M4，乙「背面」；2026-12-13 改成真實翻頁 + 相片鋪在紙上） */
 
 /* 看大圖 */
 .photo-view {
@@ -168,8 +48,102 @@
   color: #f0a79d;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pv-face {
-    transition: none;
-  }
+/* ---- 2026-12-13 真實翻頁（PageTurn.tsx）+ 相片鋪在紙上（AlbumPage）---- */
+.turn {
+  position: relative;
+  touch-action: pan-y;
+}
+.turn-under,
+.turn-top {
+  position: relative;
+  background: var(--paper);
+}
+.turn-top,
+.turn-band,
+.turn-flap-wrap {
+  position: absolute;
+  inset: 0;
+}
+.turn-band,
+.turn-flap-wrap,
+.turn-shade {
+  pointer-events: none;
+}
+.turn-flap-wrap {
+  overflow: visible;
+  z-index: 2;
+}
+.turn-flap {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  visibility: hidden;
+  background: var(--card);
+  box-shadow: 0 0 18px rgba(20, 26, 36, 0.18);
+}
+/* 紙背：淡淡透出反過來的章 */
+.turn-backside {
+  opacity: 0.12;
+}
+.turn-shade {
+  position: absolute;
+  inset: 0;
+}
+.turn-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.turn-ear {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: linear-gradient(45deg, var(--card) 0 34%, rgba(20, 26, 36, 0.12) 36%, transparent 48%);
+}
+.album {
+  background: var(--paper);
+}
+.album-photo {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: 0 1px 2px rgba(20, 26, 36, 0.22), 0 6px 14px rgba(20, 26, 36, 0.1);
+}
+.album-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.album-add {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  font-size: 14px;
+  letter-spacing: 0.2em;
+}
+
+.pv-del .link.quiet {
+  text-decoration: none;
+  letter-spacing: 0.15em;
 }
