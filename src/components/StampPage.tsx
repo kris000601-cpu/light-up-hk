@@ -16,6 +16,7 @@ import { holdUpdates } from '../lib/updates'
 import { placeStamps } from '../lib/book'
 import { DRY_THRESHOLDS, DryStamp, StampLayer } from './StampArt'
 import { faceOf } from '../lib/face'
+import { addPhotos } from '../lib/photos'
 
 interface Props {
   spot: Spot
@@ -85,6 +86,25 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [guided, setGuided] = useState(readGuided)
   const [saved, setSaved] = useState<Stamp | null>(null)
+  // 蓋好之後「留張相」：放進紀念冊（印章冊這一頁的背面）
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoNote, setPhotoNote] = useState<string | null>(null)
+  const addPhoto = async (list: FileList | null) => {
+    const files = list ? [...list] : []
+    if (photoInput.current) photoInput.current.value = ''
+    if (!files.length || !saved) return
+    setPhotoBusy(true)
+    setPhotoNote('放緊相片……')
+    try {
+      const n = await addPhotos(spot.id, [...before, saved], files)
+      setPhotoNote(n ? `${n} 張相放進了紀念冊 · 再留一張` : '這一頁的相片滿了（最多 12 張）')
+    } catch {
+      setPhotoNote('放不進，再試一次')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
   const [saveError, setSaveError] = useState(false)
 
   // ---------- 動畫狀態（放在 ref 裏，每幀直接改 DOM） ----------
@@ -554,6 +574,15 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
               <button type="button" className="link" onClick={save}>
                 再試一次
               </button>
+            </span>
+          )}
+          {/* 蓋好之後可以留張相（紀念冊：印章冊這一頁的背面）。iPhone 會讓你揀「拍照」或者從相簿揀 */}
+          {saved && !saved.test && (
+            <span className="sp-photo">
+              <button type="button" className="link" onClick={() => photoInput.current?.click()} disabled={photoBusy}>
+                {photoNote ?? '留張相'}
+              </button>
+              <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(e) => addPhoto(e.target.files)} />
             </span>
           )}
         </div>

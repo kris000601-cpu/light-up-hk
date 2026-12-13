@@ -255,6 +255,13 @@
   color: var(--seal-text);
 }
 
+/* 蓋好之後「留張相」（紀念冊）：淡淡一行，不搶蓋章的風頭 */
+.sp-photo .link {
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--navy);
+}
+
 .sp-foot {
   flex: none;
   margin-top: auto;
