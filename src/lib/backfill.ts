@@ -27,6 +27,8 @@ export interface BackfillSpot {
   lng: number
   /** 有幾張相落在這個景點 */
   photos: number
+  /** 落在這個景點的相片（planBackfill 收到的列表裏的位置），放進紀念冊用 */
+  idx: number[]
   /** new：可以補錄；stamped：已經現場蓋過章；backfilled：以前補錄過 */
   status: 'new' | 'stamped' | 'backfilled'
 }
@@ -48,7 +50,8 @@ export interface BackfillPlan {
  * stamps：手機裏全部的章；lit：現在已經亮了的地方（包括由章推出來的）。
  */
 export async function planBackfill(photos: PhotoMeta[], stamps: Stamp[], lit: Set<string>): Promise<BackfillPlan> {
-  const usable = photos.filter((p): p is PhotoMeta & { at: number; lat: number; lng: number } => p.at !== undefined && p.lat !== undefined && p.lng !== undefined)
+  type Usable = PhotoMeta & { at: number; lat: number; lng: number; i: number }
+  const usable = photos.map((p, i) => ({ ...p, i })).filter((p): p is Usable => p.at !== undefined && p.lat !== undefined && p.lng !== undefined)
   const local = usable.filter((p) => inHK(p.lat, p.lng))
   const live = new Set(stamps.filter((s) => !s.test && !s.backfill).map((s) => s.spotId))
   const filled = new Set(stamps.filter((s) => s.backfill).map((s) => s.spotId))
@@ -61,9 +64,10 @@ export async function planBackfill(photos: PhotoMeta[], stamps: Stamp[], lit: Se
       if (metresToRange(p.lat, p.lng, acc, spot) > 0) continue
       const had = bySpot.get(spot.id)
       if (!had) {
-        bySpot.set(spot.id, { spot, at: p.at, lat: p.lat, lng: p.lng, photos: 1, status: live.has(spot.id) ? 'stamped' : filled.has(spot.id) ? 'backfilled' : 'new' })
+        bySpot.set(spot.id, { spot, at: p.at, lat: p.lat, lng: p.lng, photos: 1, idx: [p.i], status: live.has(spot.id) ? 'stamped' : filled.has(spot.id) ? 'backfilled' : 'new' })
       } else {
         had.photos++
+        had.idx.push(p.i)
         if (p.at < had.at) Object.assign(had, { at: p.at, lat: p.lat, lng: p.lng })
       }
     }

@@ -129,7 +129,12 @@ const hkDay = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia
  * 超過每個景點的上限就只加到上限。回傳加了幾張。
  */
 export async function addPhotos(spotId: string, stamps: Stamp[], files: File[], onProgress?: (done: number) => void): Promise<number> {
-  const have = cache.get(spotId)?.length ?? 0
+  // 已經有幾張：從數據庫數（這個景點的相片可能還沒讀進來）
+  const have = MOCK
+    ? (cache.get(spotId)?.length ?? 0)
+    : await transact<number, [typeof PHOTOS]>([PHOTOS], 'readonly', ([st], done) => {
+        st.index('spotId').count(spotId).onsuccess = (e) => done((e.target as IDBRequest<number>).result)
+      }).catch(() => cache.get(spotId)?.length ?? 0)
   const room = Math.max(0, MAX_PER_SPOT - have)
   const list: Photo[] = []
   for (const f of files.slice(0, room)) {
@@ -153,7 +158,9 @@ export async function addPhotos(spotId: string, stamps: Stamp[], files: File[], 
       release()
     }
   }
-  cache.set(spotId, [...(cache.get(spotId) ?? []), ...list].sort((a, b) => a.at - b.at))
+  // 這個景點的相片已經讀進來的話直接加上；沒有讀過就等用到時再讀
+  if (cache.has(spotId)) cache.set(spotId, [...(cache.get(spotId) ?? []), ...list].sort((a, b) => a.at - b.at))
+  else load(spotId)
   emit()
   return list.length
 }

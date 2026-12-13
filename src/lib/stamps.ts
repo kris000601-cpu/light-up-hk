@@ -124,6 +124,9 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l)
 }
 
+/** 現在手機裏的章（不用 hook 的地方用，例如寫完補錄章之後馬上要用） */
+export const currentStamps = () => state.stamps
+
 export function useStamps(): State {
   return useSyncExternalStore(subscribe, () => state)
 }
