@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { MAP_H, MAP_W, label } from '../lib/catalog'
-import { useDistricts, useLitPlaces, type District } from '../lib/progress'
+import { useDistricts, useLitPlaces, useProgressReady, type District } from '../lib/progress'
+import { takeFresh } from '../lib/mapSeen'
 import { loadPlaces, type PlaceGeo } from '../lib/places'
 import { useMapZoom } from '../lib/useMapZoom'
 
@@ -57,6 +58,13 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
 
   // 地方的形狀（用到時才載入）
   const [places, setPlaces] = useState<PlaceGeo[] | null>(null)
+  // 上次打開地圖之後才亮的地方：這次那一塊墨暈開一次。要等章和點亮記錄都讀到、地方的形狀也到了才算（截圖模式不播）
+  const ready = useProgressReady()
+  const [fresh, setFresh] = useState<Set<string> | null>(null)
+  useEffect(() => {
+    if (fresh || !ready || !places || noMotion()) return
+    setFresh(takeFresh(litSet))
+  }, [fresh, ready, places, litSet])
   useEffect(() => {
     let alive = true
     loadPlaces()
@@ -114,7 +122,7 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
         </g>
         <g className="hkmap-places" aria-hidden="true">
           {litShapes.map((p) => (
-            <path key={p.id} d={p.d} style={{ fill: PLACE_FILL }} />
+            <path key={p.id} d={p.d} className={fresh?.has(p.id) ? 'fresh' : undefined} style={{ fill: PLACE_FILL }} />
           ))}
         </g>
         {/* 選中的區：淡淡畫出它分成哪幾塊 */}
@@ -133,7 +141,7 @@ export function HKMap({ selected, onSelect, onOpen }: Props) {
         {sel && <path className="hkmap-selected" d={sel.d} clipPath={clip} />}
       </>
     )
-  }, [districts, selected, onSelect, clipId, places, litSet])
+  }, [districts, selected, onSelect, clipId, places, litSet, fresh])
 
   // 手指移動中：SVG 仍按 base 畫好不動，用顯卡把它平移 / 縮放到 view 的位置
   const s = base.w / view.w

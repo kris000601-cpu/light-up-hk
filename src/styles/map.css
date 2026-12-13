@@ -96,6 +96,28 @@
   stroke: none;
 }
 
+/* 上次打開地圖之後才亮的地方：墨慢慢暈開一次（見 lib/mapSeen.ts）。截圖模式、減少動態效果時不播 */
+.hkmap-places path.fresh {
+  /* 等待寫進關鍵幀的前一段（不用 delay + backwards：iPhone 上等待期間曾經先閃出來） */
+  animation: ink-bloom 2.2s cubic-bezier(0.3, 0.5, 0.3, 1);
+}
+
+@keyframes ink-bloom {
+  0%,
+  18% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hkmap-places path.fresh {
+    animation: none;
+  }
+}
+
 .hkmap-place-lines path {
   fill: none;
   stroke: var(--navy);

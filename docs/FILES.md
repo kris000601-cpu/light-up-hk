@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 280 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 283 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -77,7 +77,7 @@
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `docs/ENGINEERING.md` | 43 KB | 395 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 21 KB | 208 | 本文件（自動生成） |
+| `docs/FILES.md` | 22 KB | 213 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 23 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 每日進展日誌 |
@@ -126,9 +126,10 @@
 | `src/components/BrowserWarn.tsx` | 1 KB | 32 | iPhone 瀏覽器 / App 內置瀏覽器裏不能蓋章，要先加到主畫面。 原因：iPhone Safari 裏長按紙面會被系統搶走（Chris 2026-11-20 試過蓋不成）； 而且瀏覽器和主畫面 App 分開存印章，在瀏覽器裏蓋了也帶不過去。 安卓 Chrome 的瀏覽器和主畫面 App 共用儲存，照常可以蓋。 |
 | `src/components/DistrictSheet.tsx` | 4 KB | 93 | 區詳情：這個區的景點。蓋過章的左邊是最近那一枚（照蓋的角度），按一下跳到印章冊那一頁；沒去過的是虛線章位，右邊「帶我去」導航 |
 | `src/components/Dots.tsx` | 441 B | 13 | 一排小格：每格一個景點，蓋過的塗上該區的進度色 |
-| `src/components/HKMap.tsx` | 9 KB | 194 | 全港 18 區 SVG 地圖：三墨上色（墨藍深淺 = 進度，集齊才印泥紅）、選中描邊、配合 useMapZoom |
+| `src/components/HKMap.tsx` | 9 KB | 202 | 全港 18 區 SVG 地圖：三墨上色（墨藍深淺 = 進度，集齊才印泥紅）、選中描邊、配合 useMapZoom |
 | `src/components/InstallHint.tsx` | 3 KB | 70 | 教用戶把 App 加到主畫面的那幾句話（按手機類型不同） |
 | `src/components/RegionSheet.tsx` | 2 KB | 55 | 「港島 / 九龍 / 新界」分組：列出該組各區和進度 |
+| `src/components/ShareCard.tsx` | 2 KB | 69 | 地圖頁：「分享這張地圖」→ 先在手機上畫好卡片、給你看預覽 → 按「分享」才叫系統的分享選單（iPhone 只准按了馬上分享）。 卡片怎樣畫在 lib/shareCard.ts；這裏只管面板。 |
 | `src/components/Sheet.tsx` | 1 KB | 38 | 從底部彈出的面板：點背景或按 Esc 關閉 |
 | `src/components/StampArt.tsx` | 9 KB | 215 | 八角入境章的章面，以及蓋章動畫用到的各層（移植自 design/prototype/gen-emboss.mjs，以原型為準）。 |
 | `src/components/StampPage.tsx` | 23 KB | 575 | 蓋章頁：手指就是印章。按住紙上任何位置 0.7 秒，章紋從手指處以「鋼印凸紋」浮現，越壓越深； 後半程紅墨隨壓力滲進凸紋；最後約 0.1 秒減速「著陸」；壓到底即「咔嗒」（聲音 + 安卓震動）， 只補最後一點紅，章本身一像素都不動。手指抬起後紙才回彈。未滿 0.7 秒放手就平滑退回。 濕墨約 1.6 秒內不變，之後按紙纖維噪聲不均勻變乾，約 20 秒乾透。 |
@@ -155,6 +156,7 @@
 | `src/lib/progress.ts` | 4 KB | 96 | 收集進度：按手機裏的章和點亮的地方，算出每區亮了多少、集了幾個章。 規則（甚麼算亮、幾成算深色、測試章算不算）全部在這個檔案，改規則只改這裏。 |
 | `src/lib/radar.ts` | 8 KB | 182 | 首頁「雷達」的計算：讀到位置之後，最近的 10 個景點放在紙上哪裏。 |
 | `src/lib/range.ts` | 4 KB | 101 | 「站在這裏算不算到了」：算一個位置離景點的可蓋章範圍有多遠 |
+| `src/lib/shareCard.ts` | 7 KB | 173 | 分享卡片（M4）：把「我的香港地圖」畫成一張 1080 × 1350 的圖（Instagram 直版比例），可以分享或存起來。 風格跟 App 一樣：米色護照紙、墨藍、去過的地方塗墨藍、整區亮了才紅（三墨規則，不加別的顏色）。 全部在手機上畫，不上傳。iPhone 只准「按了按鈕馬上」叫分享選單，所以先畫好、給用戶看預覽，再按「分享」。 |
 | `src/lib/stamps.ts` | 7 KB | 172 | 印章存在手機裏（IndexedDB），不上網。 |
 | `src/lib/testData.ts` | 1019 B | 25 | 測試數據（測試模式蓋的章、用假位置點亮的地方）：一鍵清走。 章和地方在同一個交易裏刪，要麼全刪，要麼都不刪。開關測試模式本身在 testMode.ts。 |
 | `src/lib/testMode.ts` | 2 KB | 64 | 隱藏的測試模式：在「我的」頁連按版本號 5 下開關。只給開發和試用時用，一般用戶不會碰到。 測試模式裏可以「假裝在某景點」：在首頁按正中那一點時不讀 GPS，直接用假位置；用假位置蓋的章一律是測試章。 |
@@ -178,9 +180,10 @@
 | `src/styles/common.css` | 2 KB | 140 | 底部分頁、加到主畫面提示、按鈕——幾個頁面共用 |
 | `src/styles/home.css` | 8 KB | 397 | 首頁「蓋章」：雷達、長條章、小卡片 |
 | `src/styles/links.css` | 588 B | 26 | 「帶我去 ›」連結、加大點擊範圍——幾個頁面共用 |
-| `src/styles/map.css` | 5 KB | 260 | 地圖頁：全港地圖、選中、亮了的地方、撥雲見霧、港島 / 九龍 / 新界分組 |
+| `src/styles/map.css` | 6 KB | 282 | 地圖頁：全港地圖、選中、亮了的地方、撥雲見霧、港島 / 九龍 / 新界分組 |
 | `src/styles/me.css` | 4 KB | 257 | 「我的」頁、測試工具、iPhone 瀏覽器提示 |
 | `src/styles/mock.css` | 246 B | 10 | 設計稿截圖（?mock=1）：關掉所有動畫 |
+| `src/styles/share.css` | 438 B | 26 | 地圖頁：分享這張地圖（M4 分享卡片） |
 | `src/styles/sheet.css` | 4 KB | 259 | 底部彈出面板、區詳情 |
 | `src/styles/stamp.css` | 6 KB | 355 | 蓋章頁、章面圖案預覽 |
 | `src/vite-env.d.ts` | 134 B | 3 | 打包時寫進去的版本標記，例如「b51c252 · 11.19 21:30」（見 vite.config.ts） |

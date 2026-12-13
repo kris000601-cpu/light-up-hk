@@ -261,7 +261,7 @@ lib/（數據、規則、計算，不碰畫面）
 - 導入時章和地方在同一個交易裏寫（要麼全進，要麼全不進）；只有地方是新的也可以導入。
 
 ### 6.3 localStorage 鍵
-`lhk.lastBackup`（上次備份時間，只記在這部手機）、`backup-hint-hidden-until`、`install-hint-hidden-until`、`test-mode`、`test-fake-location`、`lhk.stampGuided`（蓋成功過一次後不再顯示按壓指引）、`browser-stamp-ok`（舊版用過，已不用）。
+`lhk.lastBackup`（上次備份時間，只記在這部手機）、`backup-hint-hidden-until`、`install-hint-hidden-until`、`test-mode`、`test-fake-location`、`lhk.stampGuided`（蓋成功過一次後不再顯示按壓指引）、`lhk.mapSeen`（地圖上次顯示時亮了的地方；之後新亮的那一塊打開地圖時墨暈開一次，`src/lib/mapSeen.ts`）、`browser-stamp-ok`（舊版用過，已不用）。
 
 ---
 
