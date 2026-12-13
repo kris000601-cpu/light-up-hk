@@ -28,15 +28,58 @@ export interface TurnFrame {
   lift: number
 }
 
-/** 紙連着書脊：右下角離書脊下端不能超過紙寬，離書脊上端不能超過對角線（紙不會被拉長） */
+/**
+ * 紙連着書脊：右下角離書脊下端 (0,h) 不能超過紙寬，離書脊上端 (0,0) 不能超過對角線（紙不會被拉長、書脊不會跟着摺）。
+ * 手指跑出這個範圍（例如一直向下拉到螢幕底）時，紙角停在範圍裏離手指最近的一點，所以照樣跟着手指的方向動。
+ * （以前是先後兩次向圓心縮，手指在右下角外面時會跳到很遠的地方，整張紙突然摺一半；2026-12-13 改成真正的最近點）
+ */
 export function clampCorner(p: Pt, w: number, h: number): Pt {
-  let q = { ...p }
-  let d = Math.hypot(q.x, q.y - h)
-  if (d > w) q = { x: (q.x * w) / d, y: h + ((q.y - h) * w) / d }
   const diag = Math.hypot(w, h)
-  d = Math.hypot(q.x, q.y)
-  if (d > diag) q = { x: (q.x * diag) / d, y: (q.y * diag) / d }
-  return q
+  const inA = (q: Pt) => Math.hypot(q.x, q.y - h) <= w + 0.01
+  const inB = (q: Pt) => Math.hypot(q.x, q.y) <= diag + 0.01
+  if (inA(p) && inB(p)) return p
+  if (!inA(p)) {
+    const d = Math.hypot(p.x, p.y - h)
+    const q = { x: (p.x * w) / d, y: h + ((p.y - h) * w) / d }
+    if (inB(q)) return q
+  }
+  if (!inB(p)) {
+    const d = Math.hypot(p.x, p.y)
+    const q = { x: (p.x * diag) / d, y: (p.y * diag) / d }
+    if (inA(q)) return q
+  }
+  // 兩個圓只在 (w,h)（原位）和 (−w,h)（翻完）相交：取近的那個
+  return Math.hypot(p.x - w, p.y - h) <= Math.hypot(p.x + w, p.y - h) ? { x: w, y: h } : { x: -w, y: h }
+}
+
+/**
+ * 手指（換算成紙角的位置）→ 紙角真正去哪裏。
+ * 向下拉：紙角離右下角越遠（已經向左拉開了），越可以跟着手指向下；剛起角時向下拉幾乎不動。
+ * 原因：紙平摺時，紙角一低過紙底，摺線就斜穿整張紙——在角落向下拉幾個像素，
+ * 摺線就會由「右邊一條窄邊」甩成「整張紙的對角線」，半張紙突然翻起。所以向下的量按向左拉開了多少慢慢放寬
+ * （拉開 dx，最多向下 1.5·dx²/h），而且越拉越重（指數收攏，不會一下子撞停）。最後再按書脊收回範圍裏。
+ */
+export function followFinger(raw: Pt, w: number, h: number): Pt {
+  let y = raw.y
+  if (y > h) {
+    const dx = Math.max(0, w - raw.x)
+    const cap = (1.5 * dx * dx) / h
+    y = cap < 0.5 ? h : h + cap * (1 - Math.exp(-(y - h) / cap))
+  }
+  return clampCorner({ x: raw.x, y }, w, h)
+}
+
+/** 右下角在 P 時，紙有幾成翻了起來（0–1，按面積） */
+export function foldedShare(p: Pt, w: number, h: number): number {
+  const f = turnFrame(p, w, h)
+  if (!f) return 0
+  let a = 0
+  for (let i = 0; i < f.flap.length; i++) {
+    const q = f.flap[i]
+    const r = f.flap[(i + 1) % f.flap.length]
+    a += q.x * r.y - r.x * q.y
+  }
+  return Math.abs(a) / 2 / (w * h)
 }
 
 /** 多邊形只留 f ≥ 0 那一邊 */

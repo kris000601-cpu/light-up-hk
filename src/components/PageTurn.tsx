@@ -1,6 +1,8 @@
 // 印章冊的翻頁（2026-12-13 Chris：原來整張轉身的翻法太草率，要像真的翻書）。
 // 章那一頁的右下角平時微微摺起；手指拉住它，紙就跟着手卷起、翻過去，下面是紀念冊那一頁；
 // 放手時拉過了一半（或者用力一揮）就翻過去，不然輕輕落回原位。按一下紙角也會自己翻。
+// 紙角向哪裏拉都跟着手（2026-12-13 Chris：向下拉也要摺，手指拉出紙、拉到螢幕底都照樣跟）；
+// 只是紙連着書脊，拉到盡頭紙角就停在離手指最近的地方；剛起角時向下拉會重一點（lib/pageTurn.ts 的 followFinger）。
 // 翻過去之後，左下角露出上一頁的一角，按它（或者向右掃）就翻回章那一頁。
 // 幾何和陰影的計算在 lib/pageTurn.ts；這裏只管手勢、動畫，每一格直接改元素的 style（不經 React，才夠順）。
 //
@@ -8,7 +10,7 @@
 // 手指被系統搶走（lostpointercapture）時紙落回原位；停住再放手不按舊速度翻；只認一隻手指的橫掃；
 // 看不見的那一頁 inert（點不到、鍵盤和讀屏也去不到）；還沒碰過紙角時下面那頁先不畫相片（省得白解碼）。
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent } from 'react'
-import { along, arcPoint, clampCorner, easeTurn, polygon, turnFrame, type Pt } from '../lib/pageTurn'
+import { along, arcPoint, easeTurn, foldedShare, followFinger, polygon, turnFrame, type Pt } from '../lib/pageTurn'
 
 /** 右下角平時摺起多少（像素，由角量起） */
 const REST = { x: 30, y: 24 }
@@ -242,8 +244,7 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) d.moved = true
     if (!d.moved) return
     const { w, h } = size.current
-    const raw = { x: e.clientX - d.left + d.ox, y: e.clientY - d.top + d.oy }
-    apply(clampCorner({ x: Math.min(raw.x, w - 1), y: Math.min(raw.y, h - 1) }, w, h))
+    apply(followFinger({ x: e.clientX - d.left + d.ox, y: e.clientY - d.top + d.oy }, w, h))
     d.hist.push({ t: performance.now(), x: e.clientX })
     if (d.hist.length > 6) d.hist.shift()
   }
@@ -255,16 +256,22 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     const a = d.hist[0]
     const b = d.hist[d.hist.length - 1]
     // 像素 / 毫秒，負數 = 向左揮；停住了一陣才放手就不算揮（不然拉起偷看兩秒再放手，會按兩秒前的速度翻過去）
-    const v = b.t > a.t && performance.now() - b.t < 80 ? (b.x - a.x) / (b.t - a.t) : 0
+    settle(b.t > a.t && performance.now() - b.t < 80 ? (b.x - a.x) / (b.t - a.t) : 0)
+  }
+  /** 放手：紙角過了紙的一半、或者翻起了一半以上、或者向左一揮 → 翻過去；不然落回原位 */
+  const settle = (v: number) => {
     const p = cur.current ?? rest()
-    if (p.x < size.current.w * 0.55 || v < -0.45) turnOver()
+    const { w, h } = size.current
+    if (p.x < w * 0.55 || foldedShare(p, w, h) > 0.5 || v < -0.45) turnOver()
     else animate(p, rest(), 320, false)
   }
-  /** 手指被系統搶走（通知橫幅、系統手勢）：紙落回原位 */
+  /** 手指被系統搶走（拉出螢幕底、通知橫幅、系統手勢）：當放手處理 */
   const cancel = () => {
     if (!drag.current) return
+    const moved = drag.current.moved
     drag.current = null
-    animate(cur.current ?? rest(), rest(), 320, false)
+    if (moved) settle(0)
+    else animate(cur.current ?? rest(), rest(), 320, false)
   }
   // 拉紙角時不要讓印章冊當成「掃去下一頁」
   const stop = (e: TouchEvent) => e.stopPropagation()

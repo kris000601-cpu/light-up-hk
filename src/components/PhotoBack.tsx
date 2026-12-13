@@ -6,21 +6,34 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PAPER_H, PAPER_W, fullDate } from '../lib/book'
 import { albumLayout } from '../lib/album'
-import { addPhotos, deletePhoto, type Photo } from '../lib/photos'
+import { MAX_PER_SPOT, addPhotos, deletePhoto, type Photo } from '../lib/photos'
 import type { Stamp } from '../lib/stamps'
 import { useWidth } from '../lib/useWidth'
 
 const NO_URLS = new Map<string, string>()
 
-/** 相片的網址（Blob → object URL），換相片或離開時放掉。在 effect 裏開（畫面重畫、被丟棄的那次不會漏放） */
+/**
+ * 相片的網址（Blob → object URL）。在 effect 裏開（畫面重畫、被丟棄的那次不會漏放）；
+ * 加了 / 刪了相片時只開新的、放掉拿走了的，其他照用（不然每加一張，全部相片都要重新解碼、閃一下）。
+ */
 function useUrls(list: Photo[] | null): Map<string, string> {
   const [urls, setUrls] = useState(NO_URLS)
+  const live = useRef(new Map<string, string>())
   useEffect(() => {
-    if (!list?.length) return setUrls(NO_URLS)
-    const m = new Map(list.map((p) => [p.uid, URL.createObjectURL(p.blob)]))
-    setUrls(m)
-    return () => m.forEach((u) => URL.revokeObjectURL(u))
+    const prev = live.current
+    const next = new Map<string, string>()
+    for (const p of list ?? []) next.set(p.uid, prev.get(p.uid) ?? URL.createObjectURL(p.blob))
+    for (const [uid, u] of prev) if (!next.has(uid)) URL.revokeObjectURL(u)
+    live.current = next
+    setUrls(next.size ? next : NO_URLS)
   }, [list])
+  useEffect(
+    () => () => {
+      live.current.forEach((u) => URL.revokeObjectURL(u))
+      live.current = new Map()
+    },
+    [],
+  )
   return urls
 }
 
@@ -54,16 +67,34 @@ export function usePhotoPicker(spotId: string, stamps: Stamp[]) {
   }
 }
 
-/** 紀念冊那一頁：相片鋪在紙上；沒有相時中間一個「＋ 加相片」 */
+/**
+ * 紀念冊那一頁：相片鋪在紙上；沒有相時中間一個「＋ 加相片」。
+ * 已經有相時不再寫「加相片」（2026-12-13 Chris）：按紙上任何空白的地方就揀相；按相片看大圖。
+ * 加緊相片、滿了這些只在紙底淡淡寫一行，過一陣就消失。
+ */
 export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | null; onAdd: () => void; busy: string | null; asleep?: boolean }) {
   // asleep：還在章那一頁、沒碰過紙角——只畫紙，不開相片（左右掃着看章時不用在背後解碼大相片）
   const urls = useUrls(asleep ? null : photos)
   const [ref, w] = useWidth<HTMLDivElement>()
   const [open, setOpen] = useState<Photo | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  useEffect(() => {
+    if (!note) return
+    const t = setTimeout(() => setNote(null), 2400)
+    return () => clearTimeout(t)
+  }, [note])
+  const adding = !!busy && busy.startsWith('正在')
+  const tapPaper = () => {
+    if (adding) return
+    if ((photos?.length ?? 0) >= MAX_PER_SPOT) return setNote(`這一頁最多放 ${MAX_PER_SPOT} 張相`)
+    onAdd()
+  }
+  const status = busy ?? note
   const placed = useMemo(() => albumLayout(photos ?? []), [photos])
   const byUid = useMemo(() => new Map((photos ?? []).map((p) => [p.uid, p])), [photos])
   return (
     <div ref={ref} className="paper ruled album" style={{ aspectRatio: `${PAPER_W} / ${PAPER_H}` }}>
+      {!asleep && placed.length > 0 && <button type="button" className="album-tap" aria-label="加相片" onClick={tapPaper} />}
       {w > 0 && !asleep && placed.length > 0 && (
         <div className="paper-inner" style={{ width: PAPER_W, height: PAPER_H, transform: `scale(${w / PAPER_W})` }}>
           {placed.map((o) => {
@@ -84,12 +115,17 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
         </div>
       )}
       {!asleep && photos && photos.length === 0 && (
-        <button type="button" className="album-add" onClick={onAdd} disabled={!!busy && busy.startsWith('正在')}>
+        <button type="button" className="album-add" onClick={onAdd} disabled={adding}>
           <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
             <path d="M20 6V34M6 20H34" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
           <span>{busy ?? '加相片'}</span>
         </button>
+      )}
+      {!asleep && placed.length > 0 && (
+        <p className={status ? 'album-status on' : 'album-status'} aria-live="polite">
+          {status && <span>{status}</span>}
+        </p>
       )}
       {open && createPortal(<PhotoViewer photo={open} url={urls.get(open.uid)} onClose={() => setOpen(null)} />, document.body)}
     </div>

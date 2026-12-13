@@ -153,7 +153,41 @@
   letter-spacing: 0.2em;
 }
 
-.pv-del .link.quiet {
-  text-decoration: none;
-  letter-spacing: 0.15em;
+/* 已經有相時：按紙上空白的地方加相片（透明，墊在相片下面） */
+.album-tap {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.album .paper-inner {
+  pointer-events: none;
+}
+.album .album-photo {
+  pointer-events: auto;
+}
+/* 紙底淡淡一行（加緊相片 / 滿了），過一陣消失 */
+.album-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.album-status.on {
+  opacity: 1;
+}
+.album-status span {
+  display: inline-block;
+  padding: 3px 10px;
+  background: rgba(243, 237, 223, 0.92);
+  color: var(--sub);
+  font-size: 12px;
+  letter-spacing: 0.12em;
 }

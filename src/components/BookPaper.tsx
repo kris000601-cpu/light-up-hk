@@ -5,7 +5,7 @@ import type { Stamp } from '../lib/stamps'
 import { DryStamp } from './StampArt'
 import { AlbumPage, usePhotoPicker } from './PhotoBack'
 import { PageTurn } from './PageTurn'
-import { MAX_PER_SPOT, usePhotos } from '../lib/photos'
+import { usePhotos } from '../lib/photos'
 import { deleteBackfill } from '../lib/backfill'
 import { useWidth } from '../lib/useWidth'
 
@@ -188,13 +188,6 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
             )
           })}
         </ol>
-      )}
-      {back && photos && photos.length > 0 && photos.length < MAX_PER_SPOT && (
-        <p className="pv-del">
-          <button type="button" className="link quiet" disabled={picker.adding} onClick={picker.open}>
-            {picker.busy ?? '＋ 加相片'}
-          </button>
-        </p>
       )}
       {n > 0 && picker.input}
       {filled && !back && (
