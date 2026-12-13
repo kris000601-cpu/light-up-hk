@@ -143,7 +143,7 @@ export function MapPage() {
         })}
       </div>
 
-      <button type="button" className="btn-text share-map" onClick={() => setSharing(true)}>
+      <button type="button" className="btn-text share-map" disabled={!ready} onClick={() => setSharing(true)}>
         分享這張地圖
       </button>
 

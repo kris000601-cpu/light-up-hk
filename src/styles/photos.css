@@ -44,8 +44,11 @@
   min-height: 44px;
 }
 
+/* 確認刪除：不用紅色（紅色只留給蓋章；三墨規則），用加粗 + 底線 */
 .photo-view-bar .link.danger {
-  color: #f0a79d;
+  color: var(--card);
+  font-weight: 700;
+  text-decoration: underline;
 }
 
 /* ---- 2026-12-13 真實翻頁（PageTurn.tsx）+ 相片鋪在紙上（AlbumPage）---- */
@@ -79,7 +82,10 @@
   transform-origin: 0 0;
   visibility: hidden;
   background: var(--card);
-  box-shadow: 0 0 18px rgba(20, 26, 36, 0.18);
+}
+/* 翻緊 / 拉緊紙角時才提示瀏覽器（平時不佔顯示記憶體） */
+.turn.live .turn-flap {
+  will-change: transform, clip-path;
 }
 /* 紙背：淡淡透出反過來的章 */
 .turn-backside {
@@ -114,6 +120,10 @@
 }
 .album {
   background: var(--paper);
+  /* iPhone：按住相片不要彈出「儲存圖片」選單（會打斷向右掃翻回章那一頁） */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .album-photo {
   position: absolute;

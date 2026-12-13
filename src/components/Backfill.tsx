@@ -1,10 +1,11 @@
 // 「我的」頁：補錄以前去過的地方（M4）。揀相 → 讀位置 → 列出找到的景點讓用戶揀 → 按了才寫進手機。
 // 規則和寫入在 lib/backfill.ts，讀相片在 lib/exif.ts；這裏只管畫面。
-import { useEffect, useRef, useState } from 'react'
-import { PLACE_NAMES } from '../lib/catalog'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { PLACE_NAMES, SPOT_PLACE } from '../lib/catalog'
 import { readPhotoMeta } from '../lib/exif'
 import { planBackfill, writeBackfill, type BackfillPlan } from '../lib/backfill'
-import { useLitPlaces } from '../lib/progress'
+import { useLit } from '../lib/lit'
+import { useProgressReady } from '../lib/progress'
 import { currentStamps, useStamps } from '../lib/stamps'
 import { addPhotos } from '../lib/photos'
 import { fullDate } from '../lib/book'
@@ -26,8 +27,18 @@ type Phase =
 const ACCEPT = 'image/*'
 
 export function BackfillCard() {
-  const { stamps, ready } = useStamps()
-  const lit = useLitPlaces()
+  const { stamps } = useStamps()
+  const { lit: litRecs } = useLit()
+  // 章和點亮的地方都讀到了才可以揀相（不然會把已經亮了的地方當成新的）
+  const ready = useProgressReady()
+  // 已經「真的」亮了的地方：只算正式的（不算測試模式點亮的、測試章推出來的）——
+  // 不然測試模式開着時補錄，會把只是測試亮了的地方當成已經亮了而跳過，清走測試數據後那一塊反而是暗的
+  const lit = useMemo(() => {
+    const s = new Set<string>()
+    for (const x of litRecs) if (!x.test) s.add(x.place)
+    for (const x of stamps) if (!x.test && SPOT_PLACE[x.spotId]) s.add(SPOT_PLACE[x.spotId])
+    return s
+  }, [litRecs, stamps])
   const [phase, setPhase] = useState<Phase>({ k: 'idle' })
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   // 按了「揀相」到相片交過來之間（iPhone 在處理相片）：先顯示「準備中」，免得以為沒反應又再按
@@ -85,8 +96,10 @@ export function BackfillCard() {
         plan.spots.filter((x) => x.status === 'new' && picked.has(x.spot.id)),
         lightPlaces ? plan.places : [],
       )
-      // 相片放進紀念冊：揀了的補錄景點，和本來已經有章的景點，每個景點只放最早那一張（相片連着拍攝那天的那一次來）
+      // 相片放進紀念冊：揀了的補錄景點，和本來已經有章的景點，每個景點只放最早那一張（相片連着拍攝那天的那一次來）。
+      // 章和地方已經寫好了；相片一張張加，某一張壞了 / 手機滿了只少那一張，並且如實說
       let saved = 0
+      let failed = 0
       if (album) {
         const all = currentStamps()
         for (const x of plan.spots) {
@@ -94,17 +107,22 @@ export function BackfillCard() {
           const mine = all.filter((s) => s.spotId === x.spot.id && !s.test)
           if (!mine.length) continue
           const one = picks.current[x.first]
-          if (one) saved += await addPhotos(x.spot.id, mine, [one])
+          if (!one) continue
+          try {
+            saved += await addPhotos(x.spot.id, mine, [one])
+          } catch {
+            failed++
+          }
         }
       }
       picks.current = []
       setPhase({ k: 'idle' })
+      const done = [r.stamps ? `補錄了 ${r.stamps} 個景點` : '', r.places ? `點亮了 ${r.places} 個地方` : '', saved ? `${saved} 張相放進了紀念冊` : ''].filter(Boolean).join('，')
       setMsg({
-        ok: true,
+        ok: !failed,
         text:
-          r.stamps || r.places || saved
-            ? `${r.stamps ? `補錄了 ${r.stamps} 個景點` : ''}${r.places ? `${r.stamps ? '，' : ''}點亮了 ${r.places} 個地方` : ''}${saved ? `${r.stamps || r.places ? '，' : ''}${saved} 張相放進了紀念冊` : ''}。印章冊和地圖已經更新。`
-            : '沒有要補錄的（可能剛剛已經加過）。',
+          (done ? `${done}。印章冊和地圖已經更新。` : failed ? '' : '沒有要補錄的（可能剛剛已經加過）。') +
+          (failed ? `有 ${failed} 張相放不進紀念冊（相片讀不到，或者手機空間不夠），可以之後在印章冊那一頁再加。` : ''),
       })
     } catch {
       setPhase({ k: 'idle' })
@@ -196,15 +214,24 @@ export function BackfillCard() {
               </span>
             </label>
           )}
-          <label className="bf-places">
-            <input type="checkbox" checked={phase.album} onChange={() => setPhase({ ...phase, album: !phase.album })} />
-            <span>每個景點放一張相進紀念冊（最早那張，放在印章冊那一頁的背面）</span>
-          </label>
+          {phase.plan.spots.length > 0 && (
+            <label className="bf-places">
+              <input type="checkbox" checked={phase.album} onChange={() => setPhase({ ...phase, album: !phase.album })} />
+              <span>每個景點放一張相進紀念冊（最早那張，放在印章冊那一頁的背面）</span>
+            </label>
+          )}
           <div className="backup-btns">
             <button type="button" className="btn-primary" disabled={!phase.picked.size && !(phase.lightPlaces && phase.plan.places.length) && !(phase.album && phase.plan.spots.some((x) => x.status !== 'new'))} onClick={confirm}>
               {phase.picked.size ? `補錄 ${phase.picked.size} 個景點` : phase.lightPlaces && phase.plan.places.length ? '點亮這些地方' : '放進紀念冊'}
             </button>
-            <button type="button" className="btn-small" onClick={() => setPhase({ k: 'idle' })}>
+            <button
+              type="button"
+              className="btn-small"
+              onClick={() => {
+                picks.current = []
+                setPhase({ k: 'idle' })
+              }}
+            >
               取消
             </button>
           </div>
@@ -249,5 +276,6 @@ function emptyText(p: BackfillPlan): string {
   if (!p.usable) return `揀了 ${p.total} 張，但相片裏都沒有位置（截圖、從網上存的相、拍的時候關了定位，或者揀相時在「選項」裏關了「位置」，都會這樣）。`
   if (!p.inHK) return `揀了 ${p.total} 張，有位置的都不是在香港拍的。`
   if (p.spots.length) return `揀了 ${p.total} 張，落在 ${p.spots.length} 個景點範圍裏（${p.spots.map((x) => x.spot.name).slice(0, 3).join('、')}${p.spots.length > 3 ? '……' : ''}），但都已經蓋過章或補錄過了，相片所在的地方也已經亮了。`
-  return `揀了 ${p.total} 張，${p.inHK} 張在香港拍，但都不在景點範圍裏，相片所在的地方也已經亮了。`
+  if (p.rough === p.inHK) return `揀了 ${p.total} 張，在香港拍的 ${p.inHK} 張位置都太粗略（相機記下的誤差超過 100 米，多數是在室內或剛出地鐵時拍的），不能算。`
+  return `揀了 ${p.total} 張，${p.inHK} 張在香港拍，但都不在景點範圍裏，相片所在的地方也已經亮了。${p.rough ? `（其中 ${p.rough} 張位置太粗略，沒有算。）` : ''}`
 }

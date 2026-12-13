@@ -16,7 +16,8 @@ import { holdUpdates } from '../lib/updates'
 import { placeStamps } from '../lib/book'
 import { DRY_THRESHOLDS, DryStamp, StampLayer } from './StampArt'
 import { faceOf } from '../lib/face'
-import { addPhotos } from '../lib/photos'
+import { MAX_PER_SPOT, addPhotos } from '../lib/photos'
+import { MOCK } from '../lib/db'
 
 interface Props {
   spot: Spot
@@ -95,10 +96,10 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
     if (photoInput.current) photoInput.current.value = ''
     if (!files.length || !saved) return
     setPhotoBusy(true)
-    setPhotoNote('放緊相片……')
+    setPhotoNote('正在放進紀念冊…')
     try {
       const n = await addPhotos(spot.id, [...before, saved], files)
-      setPhotoNote(n ? `${n} 張相放進了紀念冊 · 再留一張` : '這一頁的相片滿了（最多 12 張）')
+      setPhotoNote(n ? `${n} 張相放進了紀念冊 · 再留一張` : `這一頁的相片滿了（最多 ${MAX_PER_SPOT} 張）`)
     } catch {
       setPhotoNote('放不進，再試一次')
     } finally {
@@ -391,7 +392,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
     buzz(18)
     // 第一次蓋成功之後，不再顯示按壓指引
     try {
-      localStorage.setItem(GUIDED_KEY, '1')
+      if (!MOCK) localStorage.setItem(GUIDED_KEY, '1') // 截圖用的假數據不改這部手機的記錄
     } catch {
       /* 存不了就下次再顯示 */
     }

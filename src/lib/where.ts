@@ -3,9 +3,6 @@ import { type Spot } from './catalog'
 import { type Fix } from './locate'
 import { navTarget } from './range'
 
-/** 離可蓋章範圍不到這麼多米，就顯示「就快到了」 */
-export const ALMOST = 100
-
 /** Google 地圖導航連結 */
 export const navHref = (to: { lat: number; lng: number }) => `https://www.google.com/maps/dir/?api=1&destination=${to.lat.toFixed(5)},${to.lng.toFixed(5)}`
 

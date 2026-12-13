@@ -47,7 +47,8 @@ export default defineConfig({
       },
       workbox: {
         // public/check/ 是內部的景點核對頁，不屬於 App：不預先緩存，也不要被 App 的離線頁面接管
-        globIgnores: ['check/**'],
+        // pictos-traced（每個景點的描線圖案）還沒正式用，只有內部預覽頁 ?stamps=preview 用到：不放進每個用戶的離線緩存
+        globIgnores: ['check/**', '**/pictos-traced-*.js'],
         navigateFallbackDenylist: [/\/check\//],
         // Google Fonts 的字體檔：第一次載入後存起來，之後離線也能用
         runtimeCaching: [

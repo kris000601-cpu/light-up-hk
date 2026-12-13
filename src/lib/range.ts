@@ -96,5 +96,10 @@ export const MAX_COMP = 50
  * accuracy：手機報告的定位誤差（米），最多補 50 米，免得人到了卻因為定位飄了蓋不到。
  */
 export function metresToRange(lat: number, lng: number, accuracy: number, spot: SpotLike): number {
-  return distanceToShape(lat, lng, spot) - spot.range.r - Math.min(Math.max(accuracy, 0), MAX_COMP)
+  return gapFrom(distanceToShape(lat, lng, spot), accuracy, spot)
+}
+
+/** 已經量好到形狀的距離 d 時，直接算還差多少米（不用再量一次形狀） */
+export function gapFrom(d: number, accuracy: number, spot: SpotLike): number {
+  return d - spot.range.r - Math.min(Math.max(accuracy, 0), MAX_COMP)
 }

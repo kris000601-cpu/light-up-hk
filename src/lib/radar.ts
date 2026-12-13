@@ -7,8 +7,7 @@
 // · 長條章（只有字）不准互相疊住：近的先放在真實位置，後面的放不下就挪到附近最近的空位（方向盡量不變）。
 import { SPOTS, type Spot } from './catalog'
 import { ACC_LIMIT, type Fix } from './locate'
-import { ALMOST } from './where'
-import { M_LAT, metresToRange, nearestOnShape } from './range'
+import { M_LAT, gapFrom, nearestOnShape } from './range'
 
 export const RADAR_N = 10
 
@@ -22,8 +21,6 @@ export interface RadarSpot {
   bearing: number
   /** 可以蓋章（定位夠準，而且在範圍裏） */
   can: boolean
-  /** 就快到了（差不到 100 米） */
-  almost: boolean
 }
 
 export interface RadarData {
@@ -47,11 +44,11 @@ export function radarSpots(fix: Fix, n = RADAR_N, arrived?: ReadonlySet<string>)
   const accurate = fix.acc <= ACC_LIMIT
   const all: RadarSpot[] = SPOTS.map((spot) => {
     const near = nearestOnShape(fix.lat, fix.lng, spot)
-    const gap = metresToRange(fix.lat, fix.lng, fix.acc, spot)
+    const gap = gapFrom(near.d, fix.acc, spot) // 跟 metresToRange 一樣，只是不再量一次形狀（每個位置 87 個景點）
     // 在範圍裏面時，「最近的一點」就是你自己，看不出方向 → 用景點本身的座標
     const toward = near.d > 5 ? near : spot
     const can = (accurate && gap <= 0) || !!arrived?.has(spot.id)
-    return { spot, d: near.d, gap, bearing: bearing(fix, toward), can, almost: !can && accurate && gap > 0 && gap <= ALMOST }
+    return { spot, d: near.d, gap, bearing: bearing(fix, toward), can }
   }).sort((a, b) => a.d - b.d)
   const nearest = all.slice(0, n)
   // 可以蓋的不管多遠都要放上去（長山徑可能排不進最近 10 個）

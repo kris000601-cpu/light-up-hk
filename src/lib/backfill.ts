@@ -9,6 +9,7 @@ import { LIT, PHOTOS, STAMPS, transact, uuid } from './db'
 import type { PhotoMeta } from './exif'
 import { mergeLit, reloadLit, type Lit } from './lit'
 import { reloadPhotos } from './photos'
+import { ACC_LIMIT } from './locate'
 import { placeAt } from './places'
 import { metresToRange } from './range'
 import { reloadStamps, requestPersist, stampsMocked, type Stamp } from './stamps'
@@ -41,6 +42,8 @@ export interface BackfillPlan {
   usable: number
   /** 在香港拍的 */
   inHK: number
+  /** 在香港拍、但相機記下的定位誤差超過 100 米（室內、剛出地鐵時的基站粗定位）：不算 */
+  rough: number
   spots: BackfillSpot[]
   /** 相片所在、手機裏還沒亮的地方（地方編號 → 最早的拍攝時間） */
   places: { id: string; at: number }[]
@@ -53,7 +56,9 @@ export interface BackfillPlan {
 export async function planBackfill(photos: PhotoMeta[], stamps: Stamp[], lit: Set<string>): Promise<BackfillPlan> {
   type Usable = PhotoMeta & { at: number; lat: number; lng: number; i: number }
   const usable = photos.map((p, i) => ({ ...p, i })).filter((p): p is Usable => p.at !== undefined && p.lat !== undefined && p.lng !== undefined)
-  const local = usable.filter((p) => inHK(p.lat, p.lng))
+  const hk = usable.filter((p) => inHK(p.lat, p.lng))
+  // 跟現場蓋章、點亮地方同一條線：誤差超過 100 米的位置不算（2026-12-13 Gemini 審查指出）
+  const local = hk.filter((p) => p.acc === undefined || p.acc <= ACC_LIMIT)
   const live = new Set(stamps.filter((s) => !s.test && !s.backfill).map((s) => s.spotId))
   const filled = new Set(stamps.filter((s) => s.backfill).map((s) => s.spotId))
 
@@ -81,7 +86,7 @@ export async function planBackfill(photos: PhotoMeta[], stamps: Stamp[], lit: Se
   // 可以補錄的排前面，同類按時間（早的先）
   const rank = { new: 0, backfilled: 1, stamped: 2 }
   const spots = [...bySpot.values()].sort((a, b) => rank[a.status] - rank[b.status] || a.at - b.at)
-  return { total: photos.length, usable: usable.length, inHK: local.length, spots, places: [...byPlace].map(([id, at]) => ({ id, at })) }
+  return { total: photos.length, usable: usable.length, inHK: hk.length, rough: hk.length - local.length, spots, places: [...byPlace].map(([id, at]) => ({ id, at })) }
 }
 
 /**

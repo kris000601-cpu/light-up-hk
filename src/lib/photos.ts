@@ -38,21 +38,46 @@ const emit = () => {
   listeners.forEach((l) => l())
 }
 
+/** 正在讀的景點（讀完才放進 cache：讀的途中重畫不會誤當成「沒有相片」） */
+const inflight = new Set<string>()
+/** 讀失敗的景點：當沒有相片顯示，回到前台時再讀（iPhone 從後台回來，數據庫連接可能剛斷過） */
+const failed = new Set<string>()
+
 async function load(spotId: string) {
   if (MOCK) {
-    if (!cache.has(spotId)) cache.set(spotId, [])
+    if (!cache.has(spotId)) {
+      cache.set(spotId, [])
+      queueMicrotask(emit) // 在畫面重畫時被叫到：不要同步通知
+    }
     return
   }
+  if (inflight.has(spotId)) return
+  inflight.add(spotId)
   try {
     const list = await transact<Photo[], [typeof PHOTOS]>([PHOTOS], 'readonly', ([s], done) => {
       s.index('spotId').getAll(spotId).onsuccess = (e) => done((e.target as IDBRequest<Photo[]>).result)
     })
     cache.set(spotId, list.sort((a, b) => a.at - b.at))
+    failed.delete(spotId)
   } catch {
     cache.set(spotId, [])
+    failed.add(spotId)
+  } finally {
+    inflight.delete(spotId)
   }
   emit()
 }
+
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !failed.size) return
+    const ids = [...failed]
+    failed.clear()
+    ids.forEach((id) => {
+      cache.delete(id)
+      load(id)
+    })
+  })
 
 /** 一個景點的相片（按拍攝時間）；null = 還在讀 */
 export function usePhotos(spotId: string | null): Photo[] | null {
@@ -66,8 +91,7 @@ export function usePhotos(spotId: string | null): Photo[] | null {
   if (!spotId) return null
   const got = cache.get(spotId)
   if (!got) {
-    cache.set(spotId, []) // 先佔位，免得重複讀
-    load(spotId)
+    load(spotId) // 讀的途中再畫也不會重複讀（inflight）
     return null
   }
   return got
@@ -85,6 +109,7 @@ export async function allPhotos(): Promise<Photo[]> {
 export function reloadPhotos() {
   const ids = [...cache.keys()]
   cache.clear()
+  failed.clear()
   ids.forEach((id) => load(id))
   emit()
 }
@@ -100,7 +125,12 @@ async function decode(file: Blob): Promise<{ draw: CanvasImageSource; w: number;
     const url = URL.createObjectURL(file)
     const img = new Image()
     img.src = url
-    await img.decode()
+    try {
+      await img.decode()
+    } catch (e) {
+      URL.revokeObjectURL(url)
+      throw e
+    }
     return { draw: img, w: img.naturalWidth, h: img.naturalHeight, close: () => URL.revokeObjectURL(url) }
   }
 }
@@ -114,9 +144,15 @@ async function shrink(file: Blob): Promise<{ blob: Blob; w: number; h: number }>
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
-    canvas.getContext('2d')!.drawImage(src.draw, 0, 0, w, h)
-    const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/jpeg', 0.82))
-    return { blob, w, h }
+    try {
+      canvas.getContext('2d')!.drawImage(src.draw, 0, 0, w, h)
+      const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/jpeg', 0.82))
+      return { blob, w, h }
+    } finally {
+      // iPhone 的畫布記憶體有上限：用完馬上放掉，不等回收（連續縮幾張 4800 萬像素的相時）
+      canvas.width = 0
+      canvas.height = 0
+    }
   } finally {
     src.close()
   }
@@ -176,6 +212,15 @@ export async function deletePhoto(p: Photo): Promise<void> {
   emit()
 }
 
+/** 手機裏全部相片的編號（導入備份前算「會加回幾張」用） */
+export async function photoUids(): Promise<Set<string>> {
+  if (MOCK) return new Set([...cache.values()].flat().map((p) => p.uid))
+  const keys = await transact<IDBValidKey[], [typeof PHOTOS]>([PHOTOS], 'readonly', ([s], done) => {
+    s.getAllKeys().onsuccess = (e) => done((e.target as IDBRequest<IDBValidKey[]>).result)
+  })
+  return new Set(keys.map(String))
+}
+
 /** 從備份加回來的相片（已經有的按 uid 跳過）；在 backup.ts 的交易外面另外寫 */
 export async function putPhotos(list: Photo[]): Promise<number> {
   if (MOCK || !list.length) return 0
@@ -209,10 +254,15 @@ const toBase64 = (b: Blob) =>
     r.readAsDataURL(b)
   })
 
-/** 全部相片轉成備份用的樣子（匯出前先準備好：iPhone 只准按了馬上分享，不能按了才慢慢轉） */
+/**
+ * 全部相片轉成備份用的樣子（匯出前先準備好：iPhone 只准按了馬上分享，不能按了才慢慢轉）。
+ * 一張張轉（不是全部同時）：相片多時同時開幾十個 FileReader 會把 iPhone 的記憶體一下子推高。
+ */
 export async function photosForBackup(): Promise<BackupPhoto[]> {
   const list = await allPhotos()
-  return Promise.all(list.map(async ({ blob, ...rest }) => ({ ...rest, data: await toBase64(blob) })))
+  const out: BackupPhoto[] = []
+  for (const { blob, ...rest } of list) out.push({ ...rest, data: await toBase64(blob) })
+  return out
 }
 
 /** 備份檔裏的相片 → 手機裏的相片 */

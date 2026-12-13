@@ -10,10 +10,17 @@ import { addPhotos, deletePhoto, type Photo } from '../lib/photos'
 import type { Stamp } from '../lib/stamps'
 import { useWidth } from '../lib/useWidth'
 
-/** 相片的網址（Blob → object URL），換相片或離開時放掉 */
+const NO_URLS = new Map<string, string>()
+
+/** 相片的網址（Blob → object URL），換相片或離開時放掉。在 effect 裏開（畫面重畫、被丟棄的那次不會漏放） */
 function useUrls(list: Photo[] | null): Map<string, string> {
-  const urls = useMemo(() => new Map((list ?? []).map((p) => [p.uid, URL.createObjectURL(p.blob)])), [list])
-  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls])
+  const [urls, setUrls] = useState(NO_URLS)
+  useEffect(() => {
+    if (!list?.length) return setUrls(NO_URLS)
+    const m = new Map(list.map((p) => [p.uid, URL.createObjectURL(p.blob)]))
+    setUrls(m)
+    return () => m.forEach((u) => URL.revokeObjectURL(u))
+  }, [list])
   return urls
 }
 
@@ -28,15 +35,15 @@ export function usePhotoPicker(spotId: string, stamps: Stamp[]) {
     const files = list ? [...list] : []
     if (file.current) file.current.value = ''
     if (!files.length) return
-    setBusy(`加緊相片 0 / ${files.length}`)
+    setBusy(`正在加入相片 0 / ${files.length}`)
     try {
-      await addPhotos(spotId, stamps, files, (n) => setBusy(`加緊相片 ${n} / ${files.length}`))
+      await addPhotos(spotId, stamps, files, (n) => setBusy(`正在加入相片 ${n} / ${files.length}`))
       setBusy(null)
     } catch {
       setBusy('加不到，再試一次。')
     }
   }
-  const adding = !!busy && busy.startsWith('加緊')
+  const adding = !!busy && busy.startsWith('正在')
   return {
     open: () => {
       if (!adding) file.current?.click()
@@ -48,15 +55,16 @@ export function usePhotoPicker(spotId: string, stamps: Stamp[]) {
 }
 
 /** 紀念冊那一頁：相片鋪在紙上；沒有相時中間一個「＋ 加相片」 */
-export function AlbumPage({ photos, onAdd, busy }: { photos: Photo[] | null; onAdd: () => void; busy: string | null }) {
-  const urls = useUrls(photos)
+export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | null; onAdd: () => void; busy: string | null; asleep?: boolean }) {
+  // asleep：還在章那一頁、沒碰過紙角——只畫紙，不開相片（左右掃着看章時不用在背後解碼大相片）
+  const urls = useUrls(asleep ? null : photos)
   const [ref, w] = useWidth<HTMLDivElement>()
   const [open, setOpen] = useState<Photo | null>(null)
   const placed = useMemo(() => albumLayout(photos ?? []), [photos])
   const byUid = useMemo(() => new Map((photos ?? []).map((p) => [p.uid, p])), [photos])
   return (
     <div ref={ref} className="paper ruled album" style={{ aspectRatio: `${PAPER_W} / ${PAPER_H}` }}>
-      {w > 0 && placed.length > 0 && (
+      {w > 0 && !asleep && placed.length > 0 && (
         <div className="paper-inner" style={{ width: PAPER_W, height: PAPER_H, transform: `scale(${w / PAPER_W})` }}>
           {placed.map((o) => {
             const p = byUid.get(o.uid)!
@@ -69,14 +77,14 @@ export function AlbumPage({ photos, onAdd, busy }: { photos: Photo[] | null; onA
                 onClick={() => setOpen(p)}
                 aria-label={`看大圖：${fullDate(p.at)}`}
               >
-                <img src={urls.get(o.uid)} alt="" draggable={false} />
+                {urls.has(o.uid) && <img src={urls.get(o.uid)} alt="" draggable={false} decoding="async" />}
               </button>
             )
           })}
         </div>
       )}
-      {photos && photos.length === 0 && (
-        <button type="button" className="album-add" onClick={onAdd} disabled={!!busy && busy.startsWith('加緊')}>
+      {!asleep && photos && photos.length === 0 && (
+        <button type="button" className="album-add" onClick={onAdd} disabled={!!busy && busy.startsWith('正在')}>
           <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
             <path d="M20 6V34M6 20H34" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
@@ -100,7 +108,14 @@ function PhotoViewer({ photo, url, onClose }: { photo: Photo; url?: string; onCl
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
-  const close = () => (history.state?.photoView ? history.back() : onClose())
+  // 連按兩下「×」只退一步（不然會退出印章冊）
+  const leaving = useRef(false)
+  const close = () => {
+    if (leaving.current) return
+    leaving.current = true
+    if (history.state?.photoView) history.back()
+    else onClose()
+  }
   return (
     <div className="photo-view" role="dialog" aria-modal="true" aria-label="相片">
       <button type="button" className="photo-view-close" onClick={close} aria-label="關閉">

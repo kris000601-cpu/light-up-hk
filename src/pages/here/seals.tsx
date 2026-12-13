@@ -45,7 +45,7 @@ export function RadarStamp({ p, live, tone, selected, onClick }: { p: Placed; li
   return (
     <button
       type="button"
-      className={`rs rs-${tone}${live.almost ? ' rs-almost' : ''}${selected ? ' sel' : ''}`}
+      className={`rs rs-${tone}${selected ? ' sel' : ''}`}
       style={{ left: Math.round(p.x - p.w / 2), top: Math.round(p.y - p.h / 2), width: p.w, height: p.h }}
       data-r={p.r}
       onClick={onClick}

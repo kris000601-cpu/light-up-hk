@@ -157,7 +157,7 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
           onTurned={setBack}
           front={paper}
           backside={<BookPaper stamps={stamps} lite className="turn-backside" />}
-          back={<AlbumPage photos={photos} onAdd={picker.open} busy={picker.busy} />}
+          back={(awake) => <AlbumPage photos={photos} onAdd={picker.open} busy={picker.busy} asleep={!awake} />}
         />
       )}
       {n > 1 && !back && (

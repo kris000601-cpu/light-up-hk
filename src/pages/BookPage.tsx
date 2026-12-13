@@ -177,9 +177,11 @@ function Book({ stamps, pages }: { stamps: Stamp[]; pages: Page[] }) {
       </div>
       <div
         className="flip-page"
-        onTouchStart={(e) => (sx.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+        // 只算一隻手指的橫掃（兩指放大相片時先放開一隻手指，不要當成翻頁）
+        onTouchStart={(e) => (sx.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null)}
+        onTouchCancel={() => (sx.current = null)}
         onTouchEnd={(e) => {
-          if (!sx.current) return
+          if (!sx.current || e.touches.length) return
           const dx = e.changedTouches[0].clientX - sx.current.x
           const dy = e.changedTouches[0].clientY - sx.current.y
           sx.current = null

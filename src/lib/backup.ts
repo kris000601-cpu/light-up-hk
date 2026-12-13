@@ -9,7 +9,7 @@
 // 舊版 App 讀到 v3 會說「來自較新版本」（不然它會把補錄章當成壞資料）。
 // v4（M4，2026-12-13）加上紀念冊的相片（photos：base64 JPEG）；沒有相片的備份也是 v4。
 import { useSyncExternalStore } from 'react'
-import { LIT, STAMPS, transact } from './db'
+import { LIT, MOCK, STAMPS, transact } from './db'
 import { isIOS } from './install'
 import { mergeLit, reloadLit, type Lit } from './lit'
 import { reloadStamps, requestPersist, stampsMocked, takesNo, type Stamp } from './stamps'
@@ -25,10 +25,13 @@ export type BackupError = 'notOurs' | 'broken' | 'newer' | 'tooBig'
 
 const hkDate = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms)
 
-/** 備份檔案的內容（JSON 文字）和檔名 */
+/**
+ * 備份檔案的內容和檔名。內容是一段段的 JSON 文字（parts，接起來就是整個檔案）：
+ * 相片一張一段，直接交給 File 拼起來，不先拼成一條幾十 MB 的大字串（iPhone 記憶體吃不消）。
+ */
 export function makeBackup(stamps: Stamp[], lit: Lit[], photos: BackupPhoto[] = []) {
   const now = Date.now()
-  const body = {
+  const head = {
     format: FORMAT,
     version: VERSION,
     app: '點亮香港',
@@ -36,9 +39,12 @@ export function makeBackup(stamps: Stamp[], lit: Lit[], photos: BackupPhoto[] = 
     count: stamps.length,
     stamps: stamps.map(({ id: _id, ...rest }) => rest),
     lit: lit.map((x) => (x.test ? { place: x.place, at: x.at, test: true } : { place: x.place, at: x.at })),
-    photos,
   }
-  return { name: `點亮香港備份-${hkDate(now)}.json`, text: JSON.stringify(body, null, 1) }
+  const text = JSON.stringify(head, null, 1)
+  const parts = [text.slice(0, text.lastIndexOf('}')).trimEnd(), ',\n "photos": [']
+  photos.forEach((p, i) => parts.push((i ? ',' : '') + '\n  ' + JSON.stringify(p)))
+  parts.push(photos.length ? '\n ]\n}' : ']\n}')
+  return { name: `點亮香港備份-${hkDate(now)}.json`, parts }
 }
 
 /**
@@ -48,16 +54,19 @@ export function makeBackup(stamps: Stamp[], lit: Lit[], photos: BackupPhoto[] = 
  * 一定要在按鈕的點擊裏直接呼叫（中間不要 await），否則 iPhone 不准彈分享選單。
  */
 export async function saveBackup(stamps: Stamp[], lit: Lit[], photos: BackupPhoto[] = []): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const { name, text } = makeBackup(stamps, lit, photos)
-  const file = new File([text], name, { type: 'application/json' })
-  // 有些 iPhone 版本不肯分享 .json 類型：退一步當純文字分享（檔名不變，導入時一樣認得）
-  const shareable = [file, new File([text], name, { type: 'text/plain' })].find((f) => navigator.canShare?.({ files: [f] }))
-  if (isIOS && shareable) {
+  const { name, parts } = makeBackup(stamps, lit, photos)
+  const file = new File(parts, name, { type: 'application/json' })
+  // 有些 iPhone 版本不肯分享 .json 類型：退一步當純文字分享（檔名不變，導入時一樣認得）。
+  // 用一個很小的樣本問 canShare，不要為了問而把整個備份再複製一份
+  const type = ['application/json', 'text/plain'].find((t) => navigator.canShare?.({ files: [new File(['{}'], name, { type: t })] }))
+  if (isIOS && type) {
     try {
-      await navigator.share({ files: [shareable], title: '點亮香港備份' })
+      await navigator.share({ files: [type === file.type ? file : new File([file], name, { type })], title: '點亮香港備份' })
       return 'shared'
     } catch (e) {
-      if ((e as DOMException).name === 'AbortError') return 'cancelled'
+      const why = (e as DOMException).name
+      // 用戶取消；或者上一個分享選單還開着（連按了兩下）：都不要另外再下載一份
+      if (why === 'AbortError' || why === 'InvalidStateError') return 'cancelled'
       // 其他錯誤：退回直接下載
     }
   }
@@ -161,6 +170,21 @@ export async function readBackup(file: File): Promise<BackupData> {
   }
 }
 
+/**
+ * 補錄章一個景點最多一個，已經有章（現場或補錄）的景點不補錄：導入時照樣守這條規則。
+ * 例如在 Safari 補錄過某景點、在主畫面 App 現場蓋了同一個景點，再把 Safari 的備份導入 App：補錄章不再加進去。
+ */
+function dropExtraBackfill<T extends Pick<Stamp, 'spotId' | 'test' | 'backfill'>>(existing: Pick<Stamp, 'spotId' | 'test'>[], fresh: T[]): T[] {
+  const taken = new Set(existing.filter((s) => !s.test).map((s) => s.spotId))
+  for (const s of fresh) if (!s.test && !s.backfill) taken.add(s.spotId)
+  return fresh.filter((s) => {
+    if (!s.backfill) return true
+    if (taken.has(s.spotId)) return false
+    taken.add(s.spotId)
+    return true
+  })
+}
+
 export interface ImportPlan {
   /** 手機裏還沒有、會加進去的章 */
   fresh: BackupStamp[]
@@ -169,12 +193,22 @@ export interface ImportPlan {
   /** 備份裏的地方（全部交給數據庫合併）；其中手機裏還沒亮的有幾個 */
   lit: Lit[]
   newPlaces: number
+  /** 手機裏還沒有、會加回來的相片 */
+  newPhotos: number
 }
 
 /** 算出導入會發生甚麼（導入前給用戶看，真正導入時在數據庫交易裏再算一次） */
-export function planImport(existing: Pick<Stamp, 'uid' | 'no' | 'test' | 'backfill'>[], existingLit: Lit[], incoming: BackupData): ImportPlan {
+export function planImport(
+  existing: Pick<Stamp, 'uid' | 'no' | 'test' | 'backfill' | 'spotId'>[],
+  existingLit: Lit[],
+  incoming: BackupData,
+  existingPhotos: Set<string> = new Set(),
+): ImportPlan {
   const have = new Set(existing.map((s) => s.uid))
-  const fresh = incoming.stamps.filter((s) => !have.has(s.uid))
+  const fresh = dropExtraBackfill(
+    existing,
+    incoming.stamps.filter((s) => !have.has(s.uid)),
+  )
   const nos = [...existing, ...fresh].filter(takesNo).map((s) => s.no)
   // 跟真正寫入時（importStamps）同一套規則：本來沒亮的、或本來只是測試亮的，都算會加進去
   const mine = new Map(existingLit.map((x) => [x.place, x]))
@@ -182,7 +216,8 @@ export function planImport(existing: Pick<Stamp, 'uid' | 'no' | 'test' | 'backfi
     const rec = mergeLit(mine.get(x.place), x)
     return !!rec && (!mine.has(x.place) || (mine.get(x.place)!.test && !rec.test))
   }).length
-  return { fresh, renumber: new Set(nos).size !== nos.length, lit: incoming.lit, newPlaces }
+  const newPhotos = incoming.photos.filter((p) => !existingPhotos.has(p.uid)).length
+  return { fresh, renumber: new Set(nos).size !== nos.length, lit: incoming.lit, newPlaces, newPhotos }
 }
 
 // ---------- 寫進手機 ----------
@@ -193,9 +228,13 @@ export function planImport(existing: Pick<Stamp, 'uid' | 'no' | 'test' | 'backfi
  * 合併後 No. 撞號（兩部手機各自從 No.1 數起）時，全部正式章按蓋章時間重新編號。
  * 地方：手機裏沒亮的加進去；兩邊都亮了，留較早那次（真的去過蓋過測試的）。
  */
-export async function importBackup(list: BackupStamp[], lit: Lit[] = [], photos: BackupPhoto[] = []): Promise<{ added: number; renumbered: boolean; places: number; photos: number }> {
-  if (stampsMocked()) return { added: 0, renumbered: false, places: 0, photos: 0 }
-  const res = { added: 0, renumbered: false, places: 0, photos: 0 }
+export async function importBackup(
+  list: BackupStamp[],
+  lit: Lit[] = [],
+  photos: BackupPhoto[] = [],
+): Promise<{ added: number; renumbered: boolean; places: number; photos: number; photosFailed: number }> {
+  if (stampsMocked()) return { added: 0, renumbered: false, places: 0, photos: 0, photosFailed: 0 }
+  const res = { added: 0, renumbered: false, places: 0, photos: 0, photosFailed: 0 }
   const release = holdUpdates() // 導入期間不讓自動更新重新載入頁面
   await transact<typeof res, [typeof STAMPS, typeof LIT]>([STAMPS, LIT], 'readwrite', ([store, litStore], done) => {
     done(res) // 下面的回呼會填好數字；交易寫完才交出去
@@ -203,7 +242,10 @@ export async function importBackup(list: BackupStamp[], lit: Lit[] = [], photos:
       const all = (e.target as IDBRequest<Stamp[]>).result
       const have = new Set(all.map((s) => s.uid))
       // 複製一份：重新編號會改 no，不要改到傳進來的（失敗重試時要用原來的）
-      const fresh = list.filter((s) => !have.has(s.uid)).map((s) => ({ ...s }))
+      const fresh = dropExtraBackfill(
+        all,
+        list.filter((s) => !have.has(s.uid)),
+      ).map((s) => ({ ...s }))
       const nos = [...all, ...fresh].filter(takesNo).map((s) => s.no)
       const renumbered = new Set(nos).size !== nos.length
       if (renumbered) {
@@ -227,12 +269,19 @@ export async function importBackup(list: BackupStamp[], lit: Lit[] = [], photos:
         }
       }
   }).finally(release)
-  // 相片另外寫（很大，不放進章的交易；已經有的按 uid 跳過）。章已經進了，相片寫不進只少了相片
+  // 相片另外寫（很大，不放進章的交易；已經有的按 uid 跳過）。章已經進了，相片寫不進只少了相片，並如實說幾張沒進
   if (photos.length) {
+    const ok: ReturnType<typeof photoFromBackup>[] = []
+    for (const p of photos)
+      try {
+        ok.push(photoFromBackup(p))
+      } catch {
+        res.photosFailed++ // 這一張的資料壞了：跳過，其他照樣加
+      }
     try {
-      res.photos = await putPhotos(photos.map(photoFromBackup))
+      res.photos = await putPhotos(ok)
     } catch {
-      /* 相片寫不進：章和地方已經在，回傳 0 張相片 */
+      res.photosFailed += ok.length // 寫不進（多數是手機空間不夠）
     }
   }
   await Promise.all([reloadStamps(), reloadLit()])
@@ -254,6 +303,7 @@ const read = () => {
 let last = read()
 
 export function markBackedUp() {
+  if (MOCK) return // 截圖用的假數據：不改這部手機的「上次備份」
   last = Date.now()
   try {
     localStorage.setItem(KEY, String(last))

@@ -71,7 +71,7 @@ export async function makeShareCard(districts: District[], places: PlaceGeo[], l
   // 先確定網頁字體載入了（canvas 用的字體要已經載入，不然會用系統字體）
   await Promise.all(
     [`900 80px 'Noto Serif TC'`, `700 40px 'Noto Serif TC'`, `500 24px 'Noto Sans TC'`, `700 24px 'Noto Sans TC'`].map((f) =>
-      document.fonts?.load(f, '點亮香港遊歷護照已區地方景點章枚0123456789./ ').catch(() => null),
+      document.fonts?.load(f, '點亮香港遊歷護照我的·已區地方景點章枚0123456789./ ').catch(() => null),
     ),
   )
   const canvas = document.createElement('canvas')
@@ -147,6 +147,9 @@ export async function makeShareCard(districts: District[], places: PlaceGeo[], l
   spaced(ctx, hkDate(now), W / 2, H - 92, 3, 'center')
 
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'))
+  // iPhone 的畫布記憶體有上限：用完馬上放掉
+  canvas.width = 0
+  canvas.height = 0
   return new File([blob], `點亮香港-${hkDate(now)}.png`, { type: 'image/png' })
 }
 
@@ -157,7 +160,8 @@ export async function shareCard(file: File): Promise<'shared' | 'downloaded' | '
       await navigator.share({ files: [file], title: '點亮香港' })
       return 'shared'
     } catch (e) {
-      if ((e as DOMException).name === 'AbortError') return 'cancelled'
+      const why = (e as DOMException).name
+      if (why === 'AbortError' || why === 'InvalidStateError') return 'cancelled'
     }
   }
   const url = URL.createObjectURL(file)

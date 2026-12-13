@@ -164,7 +164,7 @@ lib/（數據、規則、計算，不碰畫面）
 |---|---|---|
 | `db.ts` | IndexedDB 連接、升級（v1 → v3）、`transact(表名[], …)`（可以一個交易用幾個表） | 見第 6 節。iPhone 從後台回來連接會被關，有斷線重開 |
 | `stamps.ts` | 存章；`useStamps()`；`addStamp`；申請持久儲存 | No. 在寫入交易裏數；寫入期間 `holdUpdates()` |
-| `testData.ts` | `clearTestData()`：測試章 + 測試點亮的地方同一個交易清走 | |
+| `testData.ts` | `clearTestData()`：測試章 + 測試點亮的地方同一個交易清走；清完沒有正式章的景點，背面的相片一起清走 | |
 | `lit.ts` | 點亮的地方（M3）：`lightPlace`、`lightAtFix`（按位置點亮：誤差 ≤100m、人在哪一塊）、`useLit`（含讀取失敗 `error`）、`mergeLit`（真的蓋過測試的；同類留較早那次） | 只存地方編號 + 時間，不存位置 |
 | `places.ts` | 地方的形狀（動態載入 `places.json`）；`placeAt(lat, lng)`：投影到地圖座標 → 點在多邊形內；不在任何地方裏時 150 米內算最近那個 | 每次查約 0.04ms |
 | `catalog.ts` | 靜態資料：景點表 `SPOTS`、18 區 `DISTRICT_BASE`、地方名、景點 → 地方 `SPOT_PLACE`、`label` | 景點 → 地方用 `hkmap.json` 的 `spotPlace`（建圖時算好）；不 import 任何手機數據 |
@@ -174,14 +174,14 @@ lib/（數據、規則、計算，不碰畫面）
 | `range.ts` | 「站在這裏算不算到了」：到景點形狀（點 / 線 / 面）的距離 − 範圍米 − min(定位誤差, 50) | `MAX_COMP=50`。用戶看到的距離只有一種：到形狀本身的距離 |
 | `radar.ts` | 選最近 10 個、算方向（上北下南，不用指南針）、對數壓縮距離、排版不重疊、章的尺寸（用 canvas 量真字寬） | 章的框必須落在整數像素（iPhone 半像素會令虛線缺邊） |
 | `book.ts` | 印章冊分頁、`placeStamps`（章在紙上的位置；沒記位置的舊章按固定位置分散） | |
-| `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」；先只讀開頭 512 KB，開頭找不到 EXIF 才讀整張（有 EXIF 沒位置 = 拍的時候沒記位置，不再讀） | 相片不上傳、不存 |
+| `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」**＋後面緊接 TIFF 頭**（HEIC 開頭的 infe 盒也拼得出「Exif\0\0」，只認這幾個字會永遠讀不到 HEIC 原檔的位置；2026-12-13 修）；先只讀開頭 512 KB，開頭找不到 EXIF 才讀整張（有 EXIF 沒位置 = 拍的時候沒記位置，不再讀） | 相片不上傳、不存 |
 | `pageTurn.ts` | 翻頁幾何：紙角拉到 P → 沿 C、P 的垂直平分線摺；正面 / 翻起那塊的多邊形（clip-path）、背面的鏡像 matrix、沿摺線的漸變（摺痕暗、紙頂柔光、下頁影子）；`clampCorner`（紙連着書脊不會被拉長） |
 | `album.ts` | 紀念冊擺法 `albumLayout`：1 張正中、2 張左右岔開（左朝左上、右朝右上）、3–6 張按固定位置；保持相片比例，角度按相片編號定（每次一樣）；超過 6 張（舊資料）排格子 |
 | `useWidth.ts` | 量元素寬度（紙整張縮放用） |
 | `photos.ts` | 紀念冊相片：`usePhotos(spotId)`（用到哪個景點才讀）、`addPhotos`（讀拍攝時間、按方向轉正、縮到長邊 1600 的 JPEG，連着拍攝那天的章）、`deletePhoto`、備份用的 `photosForBackup` / `photoFromBackup` / `putPhotos` | 每個景點最多 6 張（2026-12-13 由 12 減：一頁紙鋪得下） |
 | `shareCard.ts` | 分享卡片：`makeShareCard`（1080 × 1350 PNG：地圖形狀先畫成 SVG 圖片，字用 canvas 寫——SVG 當圖片時用不到網頁字體）、`shareCard`（有分享選單用分享，沒有就下載） | 要在按鈕的 onClick 裏直接叫分享（iPhone 限制），所以先畫好給用戶看預覽 |
-| `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複）、`deleteBackfill`（只刪補錄章；景點沒有別的章就連相片一起刪；點亮的地方不熄） | 相片沒記誤差時當 20 米；香港範圍外的相略過 |
-| `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 `planImport`、寫入 `importBackup`（章 + 點亮的地方同一個交易；計劃和寫入用同一套 `mergeLit` 規則） | 見第 6 節 |
+| `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複）、`deleteBackfill`（只刪補錄章；景點沒有別的章就連相片一起刪；點亮的地方不熄） | 相片沒記誤差時當 20 米；**相片記下的誤差 > 100 米不算**（跟現場蓋章同一條線）；香港範圍外的相略過；已亮的地方只算正式的（不算測試） |
+| `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 `planImport`、寫入 `importBackup`（章 + 點亮的地方同一個交易；計劃和寫入用同一套 `mergeLit` 規則；補錄章照樣「一個景點最多一個、已有章不補錄」；相片逐張解碼，壞的 / 寫不進的照實報幾張）。匯出時檔案由一段段文字拼成（`makeBackup` 的 parts，相片一張一段），不先拼成一條大字串；只匯出跟匯出的章同一批景點的相片 | 見第 6 節 |
 | `pictos.ts` | 8 個按類型的通用章面圖案（100×100 線條路徑）+ 尖沙咀鐘樓專屬 | 將被每景點專屬圖案取代（見第 12 節） |
 | `updates.ts` | Service Worker 更新：新版接管後自動重新載入；`holdUpdates()` 在蓋章頁開着時延後 | |
 | `testMode.ts` | 測試模式、假位置（localStorage） | |
@@ -241,7 +241,7 @@ lib/（數據、規則、計算，不碰畫面）
 ### 6.1 IndexedDB
 - 數據庫 `light-up-hk`，**版本 4**（`src/lib/db.ts`）：表 `stamps`（keyPath `id` 自增），索引 `spotId`、`uid`（unique）；表 `lit`（keyPath `place`，v3 加）；表 `photos`（keyPath `uid`，索引 `spotId`，v4 加，2026-12-13 在預覽瀏覽器用真的 v3 數據庫升過，章和地方完整保留）。v1 → v2 時給舊章補 `uid`；v2 → v3 只加 `lit` 表（2026-11-24 在預覽瀏覽器用真的 v2 數據庫測過，舊章完整保留）。
 - `lit` 記錄：`{ place: 'p021', at: 第一次亮的毫秒, test?: true }`。一個地方一條；**不存位置**。真的去過蓋過測試的；同類留較早那次（`mergeLit`）。
-- `photos` 記錄（紀念冊，M4）：`{ uid, spotId, stampUid?（連着哪一次來）, at（拍攝時間）, added, w, h, blob（JPEG，長邊 ≤ 1600）}`。只有蓋過章（含補錄）的景點才有；每個景點最多 12 張；刪相片不動章。
+- `photos` 記錄（紀念冊，M4）：`{ uid, spotId, stampUid?（連着哪一次來）, at（拍攝時間）, added, w, h, blob（JPEG，長邊 ≤ 1600）}`。只有蓋過章（含補錄）的景點才有；每個景點最多 6 張（2026-12-13 由 12 減；舊資料或兩部手機合併可能超過，擺法照樣排得下）；刪相片不動章。
 - 「亮了的地方」= `lit` 表（測試的只在測試模式開着時算）∪ 蓋過章的景點所在的地方（由章推出來、不另存，所以 M3 之前的章也照樣點亮）。
 - 記錄（`Stamp`，`src/lib/stamps.ts`）：
 

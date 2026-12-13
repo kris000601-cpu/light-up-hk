@@ -13,6 +13,8 @@ export function ShareCardSheet({ open, onClose }: { open: boolean; onClose: () =
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  // 分享選單彈出來之前不准再按（連按兩下 iPhone 會報錯，以前會跌去多下載一次）
+  const [sharing, setSharing] = useState(false)
 
   // 打開時畫一次（進度在面板開着時不會變）
   useEffect(() => {
@@ -36,23 +38,29 @@ export function ShareCardSheet({ open, onClose }: { open: boolean; onClose: () =
   // 關掉時放掉預覽圖
   useEffect(() => {
     if (open || !url) return
-    URL.revokeObjectURL(url)
     setUrl(null)
     setFile(null)
   }, [open, url])
+  // 預覽圖換了、或者面板開着時整頁被切走：放掉舊的
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url)
+  }, [url])
 
   return (
     <Sheet open={open} label="分享這張地圖" onClose={onClose}>
       <div className="share-card">
-        {url ? <img src={url} alt="我的香港地圖分享卡片" /> : <p className="share-wait">{failed ? '畫不出來，再試一次。' : '畫緊……'}</p>}
+        {url ? <img src={url} alt="我的香港地圖分享卡片" /> : <p className="share-wait">{failed ? '畫不出來，再試一次。' : '正在畫…'}</p>}
         <div className="backup-btns">
           <button
             type="button"
             className="btn-primary"
-            disabled={!file}
+            disabled={!file || sharing}
             onClick={() => {
-              if (!file) return
-              shareCard(file).then((r) => r === 'downloaded' && setNote('已經存到「下載」。'))
+              if (!file || sharing) return
+              setSharing(true)
+              shareCard(file)
+                .then((r) => r === 'downloaded' && setNote('已經存到「下載」。'))
+                .finally(() => setSharing(false))
             }}
           >
             分享

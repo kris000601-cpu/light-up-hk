@@ -8,7 +8,8 @@ export function useWidth<T extends HTMLElement>() {
     const n = ref.current
     if (!n) return
     setW(n.clientWidth)
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width))
+    // 跟第一次一樣用 clientWidth（整數）：contentRect 是小數，半像素寬的螢幕會多畫一次
+    const ro = new ResizeObserver(() => setW(n.clientWidth))
     ro.observe(n)
     return () => ro.disconnect()
   }, [])

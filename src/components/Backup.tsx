@@ -6,7 +6,8 @@ import { isIOS } from '../lib/install'
 import { clearNav, navigate, useNavRequest } from '../lib/nav'
 import { useStamps } from '../lib/stamps'
 import { useTestMode } from '../lib/testMode'
-import { photosForBackup, usePhotoVersion, type BackupPhoto } from '../lib/photos'
+import { photoUids, photosForBackup, usePhotoVersion, type BackupPhoto } from '../lib/photos'
+import { MOCK } from '../lib/db'
 
 const ymd = (ms: number) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms).replace(/-/g, '.')
@@ -44,6 +45,8 @@ interface Pending {
   newPlaces: number
   /** 備份裏的相片（已經有的導入時按 uid 跳過） */
   photos: BackupPhoto[]
+  /** 其中手機裏還沒有的 */
+  newPhotos: number
 }
 
 /** 「我的」頁：備份卡 */
@@ -67,24 +70,40 @@ export function BackupCard() {
   }, [nav])
 
   // 相片先準備好（轉成 base64 要時間；iPhone 只准按了「匯出」馬上分享，不能按了才慢慢轉）
+  // 讀不到相片時不可以當成「沒有相片」照樣匯出（那份備份會悄悄少了全部相片），要說清楚、讓用戶再試
   const photoVer = usePhotoVersion()
   const [photoData, setPhotoData] = useState<BackupPhoto[] | null>(null)
+  const [photoError, setPhotoError] = useState(false)
+  const [photoRetry, setPhotoRetry] = useState(0)
   useEffect(() => {
     let alive = true
     setPhotoData(null)
+    setPhotoError(false)
     photosForBackup()
       .then((p) => alive && setPhotoData(p))
-      .catch(() => alive && setPhotoData([]))
+      .catch(() => alive && setPhotoError(true))
     return () => {
       alive = false
     }
-  }, [photoVer])
+  }, [photoVer, photoRetry])
+  // 只匯出跟這份備份的章對得上的相片（測試模式關着時，測試章那幾頁留下的相片不放進正式備份）
+  const spotsInList = new Set(list.map((s) => s.spotId))
+  const photosOut = photoData?.filter((p) => spotsInList.has(p.spotId)) ?? null
+  const [exporting, setExporting] = useState(false)
 
   const doExport = async () => {
+    if (exporting || !photosOut) return
     setMsg(null)
     setPending(null)
-    // 直接呼叫（中間不 await 別的），iPhone 才准彈分享選單
-    const r = await saveBackup(list, lits, photoData ?? [])
+    if (MOCK) return setMsg({ ok: false, text: '截圖模式（假數據）不能匯出。' })
+    setExporting(true)
+    let r: Awaited<ReturnType<typeof saveBackup>>
+    try {
+      // 直接呼叫（中間不 await 別的），iPhone 才准彈分享選單
+      r = await saveBackup(list, lits, photosOut)
+    } finally {
+      setExporting(false)
+    }
     if (r === 'cancelled') return
     markBackedUp()
     setMsg({
@@ -100,10 +119,15 @@ export function BackupCard() {
     if (!f) return
     setMsg(null)
     setPending(null)
+    if (MOCK) {
+      if (file.current) file.current.value = ''
+      return setMsg({ ok: false, text: '截圖模式（假數據）不能還原。' })
+    }
     try {
       const incoming = await readBackup(f)
       if (!incoming.stamps.length && !incoming.lit.length) return setMsg({ ok: false, text: '這個備份裏沒有章。' })
-      const plan = planImport(stamps, lit, incoming)
+      const have = incoming.photos.length ? await photoUids().catch(() => new Set<string>()) : new Set<string>()
+      const plan = planImport(stamps, lit, incoming, have)
       const times = [...incoming.stamps, ...incoming.lit].map((s) => s.at)
       setPending({ name: f.name, total: incoming.stamps.length, places: incoming.lit.length, from: Math.min(...times), to: Math.max(...times), ...plan, photos: incoming.photos })
     } catch (e) {
@@ -120,7 +144,14 @@ export function BackupCard() {
     try {
       const r = await importBackup(pending.fresh, pending.lit, pending.photos)
       setPending(null)
-      setMsg({ ok: true, text: `加入了 ${r.added} 個章${r.places ? `、${r.places} 個地方` : ''}${r.photos ? `、${r.photos} 張相片` : ''}。${r.renumbered ? '兩邊的章合併之後，No. 按蓋章日子重新排過。' : ''}` })
+      const parts = [r.added ? `${r.added} 個章` : '', r.places ? `${r.places} 個地方` : '', r.photos ? `${r.photos} 張相片` : ''].filter(Boolean)
+      setMsg({
+        ok: !r.photosFailed,
+        text:
+          (parts.length ? `加入了${parts.join('、')}。` : '沒有要加的（手機裏已經全部都有）。') +
+          (r.renumbered ? '兩邊的章合併之後，No. 按蓋章日子重新排過。' : '') +
+          (r.photosFailed ? `有 ${r.photosFailed} 張相片加不進（相片資料壞了，或者手機空間不夠）。` : ''),
+      })
     } catch {
       setMsg({ ok: false, text: '存不進手機，沒有匯入任何章。請再試一次。' })
     } finally {
@@ -134,7 +165,7 @@ export function BackupCard() {
         備份
       </h2>
       <p className="block-text small">
-        備份檔案存着你所有的章（日子、地點、蓋在紙上的位置）和點亮了的地方。換手機、清除了瀏覽器資料，或者想把瀏覽器裏蓋的章搬到主畫面 App，都可以用它還原。
+        備份檔案存着你所有的章（日子、地點、蓋在紙上的位置）、點亮了的地方，和紀念冊的相片。換手機、清除了瀏覽器資料，或者想把瀏覽器裏蓋的章搬到主畫面 App，都可以用它還原。
       </p>
       <p className="backup-state">
         {litError ? (
@@ -151,10 +182,18 @@ export function BackupCard() {
             : last
               ? `上次備份：${ymd(last)}${since ? `，之後蓋了 ${since} 個章` : '，之後沒有新的章'}`
               : `還沒備份過（手機裏有 ${list.length} 個章${lits.length ? `、${lits.length} 個亮了的地方` : ''}）`}
-        {ready && !!photoData?.length && `　連 ${photoData.length} 張相片`}
+        {ready && !!photosOut?.length && `　連 ${photosOut.length} 張相片`}
       </p>
-      <button type="button" className="btn-primary block" disabled={!ready || photoData === null || (!list.length && !lits.length)} onClick={doExport}>
-        {photoData === null ? '準備相片中…' : '匯出備份'}
+      {photoError && (
+        <p className="warn" role="status">
+          讀取不到紀念冊的相片，現在匯出會漏掉相片。{' '}
+          <button type="button" className="link" onClick={() => setPhotoRetry((n) => n + 1)}>
+            再試一次
+          </button>
+        </p>
+      )}
+      <button type="button" className="btn-primary block" disabled={!ready || !photosOut || exporting || (!list.length && !lits.length)} onClick={doExport}>
+        {photoError ? '讀取不到相片' : photoData === null ? '準備相片中…' : '匯出備份'}
       </button>
       <p className="fine">{isIOS ? '在彈出的選單裏選「儲存到檔案」，或者傳給自己。' : '檔案會存到「下載」。'}</p>
       <button type="button" className="btn-outline" disabled={!ready || busy} onClick={() => file.current?.click()}>
@@ -168,8 +207,12 @@ export function BackupCard() {
             這份備份有 <b>{pending.total}</b> 個章{pending.places ? `、${pending.places} 個亮了的地方` : ''}（{ymd(pending.from)}
             {pending.from !== pending.to && ` – ${ymd(pending.to)}`}）。
           </p>
-          {pending.photos.length > 0 && <p>連 {pending.photos.length} 張相片（手機裏已經有的會跳過）。</p>}
-          {pending.fresh.length || pending.newPlaces || pending.photos.length ? (
+          {pending.photos.length > 0 && (
+            <p>
+              連 {pending.photos.length} 張相片{pending.newPhotos < pending.photos.length ? `（手機裏已經有 ${pending.photos.length - pending.newPhotos} 張）` : ''}。
+            </p>
+          )}
+          {pending.fresh.length || pending.newPlaces || pending.newPhotos ? (
             <>
               <p>
                 {pending.fresh.length ? (
@@ -180,13 +223,13 @@ export function BackupCard() {
                 ) : pending.newPlaces ? (
                   <>章手機裏全部都有了，會加入 <b>{pending.newPlaces}</b> 個亮了的地方。</>
                 ) : (
-                  <>章和地方手機裏全部都有了，只會加回相片。</>
+                  <>章和地方手機裏全部都有了，會加回 <b>{pending.newPhotos}</b> 張相片。</>
                 )}
                 {pending.renumber ? '兩邊的章都從 No.1 數起，合併後會按蓋章日子重新編號；章本身不會刪走。' : '手機裏現有的章不會改動。'}
               </p>
               <div className="backup-btns">
                 <button type="button" className="btn-primary" disabled={busy} onClick={doImport}>
-                  {pending.fresh.length ? `加入 ${pending.fresh.length} 個章` : pending.newPlaces ? `加入 ${pending.newPlaces} 個地方` : '加回相片'}
+                  {pending.fresh.length ? `加入 ${pending.fresh.length} 個章` : pending.newPlaces ? `加入 ${pending.newPlaces} 個地方` : `加回 ${pending.newPhotos} 張相片`}
                 </button>
                 <button type="button" className="btn-small" disabled={busy} onClick={() => setPending(null)}>
                   取消
@@ -195,7 +238,7 @@ export function BackupCard() {
             </>
           ) : (
             <>
-              <p>這份備份裏的{pending.places ? '章和地方' : '章'}，手機裏全部都有了，不用還原。</p>
+              <p>這份備份裏的{pending.places ? '章和地方' : '章'}{pending.photos.length ? '和相片' : ''}，手機裏全部都有了，不用還原。</p>
               <div className="backup-btns">
                 <button type="button" className="btn-small" onClick={() => setPending(null)}>
                   好
@@ -214,7 +257,6 @@ export function BackupCard() {
   )
 }
 
-const MOCK = new URLSearchParams(window.location.search).get('mock') === '1'
 /** 沒備份的章到這個數目才提醒 */
 const REMIND_AT = 3
 

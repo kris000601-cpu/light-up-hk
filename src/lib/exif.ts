@@ -16,9 +16,20 @@ export interface PhotoMeta {
 
 const HEAD = 512 * 1024
 
+/**
+ * 找「Exif\0\0」+ TIFF 頭（II*\0 或 MM\0*）。只認「Exif\0\0」不夠：HEIC 開頭的 infe 盒寫着 item_type「Exif」，
+ * 後面是空名字（\0）和下一個盒的長度（第一個字節通常是 \0），剛好也拼出「Exif\0\0」，真正的 EXIF 在後面的 mdat 裏
+ * （2026-12-13 Gemini 審查指出；iPhone 選相通常轉成 JPEG 所以 Chris 測時沒碰到，但從「檔案」揀 HEIC 原檔就會）。
+ */
 function findExif(u8: Uint8Array): number {
-  for (let i = 0; i < u8.length - 6; i++)
-    if (u8[i] === 0x45 && u8[i + 1] === 0x78 && u8[i + 2] === 0x69 && u8[i + 3] === 0x66 && u8[i + 4] === 0 && u8[i + 5] === 0) return i + 6
+  for (let i = 0; i < u8.length - 10; i++)
+    if (u8[i] === 0x45 && u8[i + 1] === 0x78 && u8[i + 2] === 0x69 && u8[i + 3] === 0x66 && u8[i + 4] === 0 && u8[i + 5] === 0) {
+      const a = u8[i + 6]
+      const b = u8[i + 7]
+      const c = u8[i + 8]
+      const d = u8[i + 9]
+      if ((a === 0x49 && b === 0x49 && c === 0x2a && d === 0) || (a === 0x4d && b === 0x4d && c === 0 && d === 0x2a)) return i + 6
+    }
   return -1
 }
 
