@@ -27,8 +27,8 @@ export interface BackfillSpot {
   lng: number
   /** 有幾張相落在這個景點 */
   photos: number
-  /** 落在這個景點的相片（planBackfill 收到的列表裏的位置），放進紀念冊用 */
-  idx: number[]
+  /** 最早那張相（planBackfill 收到的列表裏的位置）：放進紀念冊只放這一張，同一個地方拍了二十張也不會全部塞進去 */
+  first: number
   /** new：可以補錄；stamped：已經現場蓋過章；backfilled：以前補錄過 */
   status: 'new' | 'stamped' | 'backfilled'
 }
@@ -64,11 +64,10 @@ export async function planBackfill(photos: PhotoMeta[], stamps: Stamp[], lit: Se
       if (metresToRange(p.lat, p.lng, acc, spot) > 0) continue
       const had = bySpot.get(spot.id)
       if (!had) {
-        bySpot.set(spot.id, { spot, at: p.at, lat: p.lat, lng: p.lng, photos: 1, idx: [p.i], status: live.has(spot.id) ? 'stamped' : filled.has(spot.id) ? 'backfilled' : 'new' })
+        bySpot.set(spot.id, { spot, at: p.at, lat: p.lat, lng: p.lng, photos: 1, first: p.i, status: live.has(spot.id) ? 'stamped' : filled.has(spot.id) ? 'backfilled' : 'new' })
       } else {
         had.photos++
-        had.idx.push(p.i)
-        if (p.at < had.at) Object.assign(had, { at: p.at, lat: p.lat, lng: p.lng })
+        if (p.at < had.at) Object.assign(had, { at: p.at, lat: p.lat, lng: p.lng, first: p.i })
       }
     }
     try {

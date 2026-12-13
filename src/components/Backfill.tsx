@@ -85,7 +85,7 @@ export function BackfillCard() {
         plan.spots.filter((x) => x.status === 'new' && picked.has(x.spot.id)),
         lightPlaces ? plan.places : [],
       )
-      // 相片放進紀念冊：揀了的補錄景點，和本來已經有章的景點（相片連着拍攝那天的那一次來）
+      // 相片放進紀念冊：揀了的補錄景點，和本來已經有章的景點，每個景點只放最早那一張（相片連着拍攝那天的那一次來）
       let saved = 0
       if (album) {
         const all = currentStamps()
@@ -93,7 +93,8 @@ export function BackfillCard() {
           if (x.status === 'new' && !picked.has(x.spot.id)) continue
           const mine = all.filter((s) => s.spotId === x.spot.id && !s.test)
           if (!mine.length) continue
-          saved += await addPhotos(x.spot.id, mine, x.idx.map((i) => picks.current[i]).filter(Boolean))
+          const one = picks.current[x.first]
+          if (one) saved += await addPhotos(x.spot.id, mine, [one])
         }
       }
       picks.current = []
@@ -197,7 +198,7 @@ export function BackfillCard() {
           )}
           <label className="bf-places">
             <input type="checkbox" checked={phase.album} onChange={() => setPhase({ ...phase, album: !phase.album })} />
-            <span>把這些相片也放進紀念冊（印章冊那一頁的背面，每個景點最多 12 張）</span>
+            <span>每個景點放一張相進紀念冊（最早那張，放在印章冊那一頁的背面）</span>
           </label>
           <div className="backup-btns">
             <button type="button" className="btn-primary" disabled={!phase.picked.size && !(phase.lightPlaces && phase.plan.places.length) && !(phase.album && phase.plan.spots.some((x) => x.status !== 'new'))} onClick={confirm}>
@@ -245,7 +246,7 @@ function diagText(files: File[], tap: number, got: number, readMs: number, planM
 
 /** 一個景點、一個新地方都找不到時，說清楚原因 */
 function emptyText(p: BackfillPlan): string {
-  if (!p.usable) return `揀了 ${p.total} 張，但相片裏都沒有位置（截圖、從網上存的相、或者拍的時候關了定位都沒有）。`
+  if (!p.usable) return `揀了 ${p.total} 張，但相片裏都沒有位置（截圖、從網上存的相、拍的時候關了定位，或者揀相時在「選項」裏關了「位置」，都會這樣）。`
   if (!p.inHK) return `揀了 ${p.total} 張，有位置的都不是在香港拍的。`
   if (p.spots.length) return `揀了 ${p.total} 張，落在 ${p.spots.length} 個景點範圍裏（${p.spots.map((x) => x.spot.name).slice(0, 3).join('、')}${p.spots.length > 3 ? '……' : ''}），但都已經蓋過章或補錄過了，相片所在的地方也已經亮了。`
   return `揀了 ${p.total} 張，${p.inHK} 張在香港拍，但都不在景點範圍裏，相片所在的地方也已經亮了。`
