@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 283 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 284 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -32,7 +32,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `CLAUDE.md` | 38 KB | 73 | 給 AI 助手的項目規則 + 路線圖看板（每個決定的原話和日期） |
+| `CLAUDE.md` | 39 KB | 74 | 給 AI 助手的項目規則 + 路線圖看板（每個決定的原話和日期） |
 
 ## data/
 
@@ -76,8 +76,8 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/ENGINEERING.md` | 43 KB | 395 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 22 KB | 213 | 本文件（自動生成） |
+| `docs/ENGINEERING.md` | 44 KB | 398 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 23 KB | 216 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 23 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 每日進展日誌 |
@@ -121,8 +121,8 @@
 |---|---|---|---|
 | `src/App.tsx` | 3 KB | 63 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
 | `src/components/Backfill.tsx` | 8 KB | 188 | 「我的」頁：補錄以前去過的地方（M4）。揀相 → 讀位置 → 列出找到的景點讓用戶揀 → 按了才寫進手機。 規則和寫入在 lib/backfill.ts，讀相片在 lib/exif.ts；這裏只管畫面。 |
-| `src/components/Backup.tsx` | 10 KB | 227 | 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。 |
-| `src/components/BookPaper.tsx` | 7 KB | 174 | 印章冊用到的紙和章：一頁紙（章按蓋的位置重現）、單獨一枚小章、沒去過的空章位、一頁的完整內容。 |
+| `src/components/Backup.tsx` | 11 KB | 248 | 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。 |
+| `src/components/BookPaper.tsx` | 7 KB | 195 | 印章冊用到的紙和章：一頁紙（章按蓋的位置重現）、單獨一枚小章、沒去過的空章位、一頁的完整內容。 |
 | `src/components/BrowserWarn.tsx` | 1 KB | 32 | iPhone 瀏覽器 / App 內置瀏覽器裏不能蓋章，要先加到主畫面。 原因：iPhone Safari 裏長按紙面會被系統搶走（Chris 2026-11-20 試過蓋不成）； 而且瀏覽器和主畫面 App 分開存印章，在瀏覽器裏蓋了也帶不過去。 安卓 Chrome 的瀏覽器和主畫面 App 共用儲存，照常可以蓋。 |
 | `src/components/DistrictSheet.tsx` | 4 KB | 93 | 區詳情：這個區的景點。蓋過章的左邊是最近那一枚（照蓋的角度），按一下跳到印章冊那一頁；沒去過的是虛線章位，右邊「帶我去」導航 |
 | `src/components/Dots.tsx` | 441 B | 13 | 一排小格：每格一個景點，蓋過的塗上該區的進度色 |
@@ -136,18 +136,19 @@
 | `src/components/TabBar.tsx` | 2 KB | 67 | 底部四格導航「蓋章 · 地圖 · 印章冊 · 我的」；首頁剛打開時先藏起來 |
 | `src/data/hkmap.json` | 178 KB | 1 | 由 npm run map 生成：18 區 SVG 路徑（由地方拼成、已裁海面、投影）、每區的地方、每個景點在哪個地方、投影參數；App 直接 import |
 | `src/data/places.json` | 293 KB | 1 | 由 npm run map 生成：152 個地方的 SVG 路徑（同一投影）；App 用到時才動態載入（src/lib/places.ts） |
-| `src/index.css` | 603 B | 16 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
+| `src/index.css` | 634 B | 17 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
 | `src/lib/backfill.ts` | 6 KB | 123 | 補錄以前去過的地方（M4，2026-11-24 朋友提議、Chris 定方向；2026-12-13 做）： 用戶在相簿裏揀以前在外面拍的相 → 讀相片的拍攝時間和位置（exif.ts）→ 位置落在景點範圍裏，就算去過。   · 補錄章：虛線、寫「補錄」、不佔 No.，日子是相片拍攝的那天；一個景點最多一個，已經現場蓋過章的不用補錄 |
-| `src/lib/backup.ts` | 11 KB | 259 | 備份：把手機裏的章導出成一個檔案；換手機、清了瀏覽器資料、或者把 iPhone Safari 裏蓋的章搬到主畫面 App 時，再導入。 |
+| `src/lib/backup.ts` | 13 KB | 293 | 備份：把手機裏的章導出成一個檔案；換手機、清了瀏覽器資料、或者把 iPhone Safari 裏蓋的章搬到主畫面 App 時，再導入。 |
 | `src/lib/book.ts` | 4 KB | 105 | 印章冊：每個景點一頁，章按蓋的時候在紙上的位置（px / py / rot）重現。 |
 | `src/lib/catalog.ts` | 2 KB | 68 | 靜態資料：景點、區、地方的名字和形狀（打包時就定好，App 運行時不會變）。 這裏不讀手機裏的章、不管測試模式——那些在 progress.ts。 想改「有哪些景點 / 區 / 地方」就改 data/ 和 tools/，這個檔案只是把生成好的數據交給 App。 |
-| `src/lib/db.ts` | 4 KB | 92 | 手機裏的數據庫（IndexedDB）：印章（stamps）和點亮的地方（lit）。不上網。 |
+| `src/lib/db.ts` | 4 KB | 96 | 手機裏的數據庫（IndexedDB）：印章（stamps）、點亮的地方（lit）、紀念冊的相片（photos）。不上網。 |
 | `src/lib/exif.ts` | 4 KB | 106 | 讀照片裏的拍攝時間和位置（EXIF），補錄以前去過的地方用（M4）。全部在手機裏讀，不上傳、不存相片。 |
 | `src/lib/face.ts` | 2 KB | 30 | 章面上寫甚麼（區名、日子、No.、景點名、圖案）：從一枚章的記錄算出來。 畫法在 components/StampArt.tsx；這裏只管「寫甚麼字」，印章冊、蓋章頁、預覽頁都用同一套。 |
 | `src/lib/format.ts` | 340 B | 7 | 「11.19」這種月·日寫法（香港時間） |
 | `src/lib/install.ts` | 3 KB | 84 | 「加到主畫面」：判斷現在是不是從主畫面打開、是甚麼手機，安卓 Chrome 還可以直接彈出安裝框。 |
 | `src/lib/lit.ts` | 4 KB | 121 | 點亮的地方（M3，2026-11-20 Chris 定「選 B」）： 按首頁正中那一點讀位置時，人在哪一個「地方」就順手點亮那一塊——不加按鈕、不加字，地圖上悄悄變色。 蓋章仍是唯一的儀式；蓋了章，景點所在的地方也算亮（那部分由章推出來，見 districts.ts，不另外存）。 |
 | `src/lib/locate.ts` | 5 KB | 117 | 讀位置：只在用戶按首頁正中那一點時開始，一次最多 10 秒，不在背景追蹤。 |
+| `src/lib/mapSeen.ts` | 1 KB | 26 | 地圖上「新亮的地方」：上次打開地圖之後才亮的地方，這次打開地圖時那一塊墨暈開一次（只一次）。 跟事件掛鈎（真的點亮了新地方），不是每次點區都播（2026-12-10 決定不做霧時說好的）。 只記在這部手機（localStorage）；從沒記過（第一次打開地圖、舊版升上來）就甚麼都不播，免得整張地圖一起暈開。 |
 | `src/lib/mockData.ts` | 3 KB | 77 | 設計稿截圖用的一套假印章（網址加 ?mock=1）。不會寫進手機。 |
 | `src/lib/nav.ts` | 1 KB | 41 | 跨分頁跳轉：例如在區詳情按一個蓋過章的景點，跳到印章冊的那一頁；首頁的備份提示跳到「我的」頁的備份 |
 | `src/lib/pictos-traced.ts` | 159 KB | 91 | 自動生成（node tools/trace-picto.mjs …），不要手改：由 design/gemini/out/sNNN.jpg 描出來的景點專屬圖案。 路徑在 100 × 100 的格子裏，跟 pictos.ts 的通用圖案一樣用粗細一樣的線畫。 |

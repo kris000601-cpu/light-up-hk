@@ -151,6 +151,7 @@ lib/（數據、規則、計算，不碰畫面）
 | `HKMap.tsx` | SVG 地圖，三墨上色；配合 `useMapZoom` 的捏合 / 拖動 / 慣性 |
 | `DistrictSheet.tsx`、`RegionSheet.tsx`、`Sheet.tsx` | 從底部彈出的面板 |
 | `Backup.tsx` | 備份卡（匯出 / 從備份還原）和首頁「還沒備份」提示 |
+| `PhotoBack.tsx` | 印章冊一頁的背面：相片格子、加相片、看大圖（刪除要按兩次；返回手勢關大圖）。`BookPaper.tsx` 的 `PageBody` 右下角紙角「相片 N / 翻回章」翻面（CSS 3D） |
 | `ShareCard.tsx` | 地圖頁「分享這張地圖」的預覽面板 |
 | `Backfill.tsx` | 「我的」頁「補錄以前去過的地方」卡：揀相 → 讀位置（顯示進度）→ 列出找到的景點讓用戶揀 → 寫進手機 |
 | `BrowserWarn.tsx` | iPhone 瀏覽器 / App 內置瀏覽器：一律要先加到主畫面才能蓋（只有「知道了」） |
@@ -173,6 +174,7 @@ lib/（數據、規則、計算，不碰畫面）
 | `radar.ts` | 選最近 10 個、算方向（上北下南，不用指南針）、對數壓縮距離、排版不重疊、章的尺寸（用 canvas 量真字寬） | 章的框必須落在整數像素（iPhone 半像素會令虛線缺邊） |
 | `book.ts` | 印章冊分頁、`placeStamps`（章在紙上的位置；沒記位置的舊章按固定位置分散） | |
 | `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」；先只讀開頭 512 KB | 相片不上傳、不存 |
+| `photos.ts` | 紀念冊相片：`usePhotos(spotId)`（用到哪個景點才讀）、`addPhotos`（讀拍攝時間、按方向轉正、縮到長邊 1600 的 JPEG，連着拍攝那天的章）、`deletePhoto`、備份用的 `photosForBackup` / `photoFromBackup` / `putPhotos` | 每個景點最多 12 張 |
 | `shareCard.ts` | 分享卡片：`makeShareCard`（1080 × 1350 PNG：地圖形狀先畫成 SVG 圖片，字用 canvas 寫——SVG 當圖片時用不到網頁字體）、`shareCard`（有分享選單用分享，沒有就下載） | 要在按鈕的 onClick 裏直接叫分享（iPhone 限制），所以先畫好給用戶看預覽 |
 | `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複） | 相片沒記誤差時當 20 米；香港範圍外的相略過 |
 | `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 `planImport`、寫入 `importBackup`（章 + 點亮的地方同一個交易；計劃和寫入用同一套 `mergeLit` 規則） | 見第 6 節 |
@@ -233,8 +235,9 @@ lib/（數據、規則、計算，不碰畫面）
 ## 6. 手機本地數據模型（改動要非常小心：關係到用戶已經蓋的章）
 
 ### 6.1 IndexedDB
-- 數據庫 `light-up-hk`，**版本 3**（`src/lib/db.ts`）：表 `stamps`（keyPath `id` 自增），索引 `spotId`、`uid`（unique）；表 `lit`（keyPath `place`，v3 加）。v1 → v2 時給舊章補 `uid`；v2 → v3 只加 `lit` 表（2026-11-24 在預覽瀏覽器用真的 v2 數據庫測過，舊章完整保留）。
+- 數據庫 `light-up-hk`，**版本 4**（`src/lib/db.ts`）：表 `stamps`（keyPath `id` 自增），索引 `spotId`、`uid`（unique）；表 `lit`（keyPath `place`，v3 加）；表 `photos`（keyPath `uid`，索引 `spotId`，v4 加，2026-12-13 在預覽瀏覽器用真的 v3 數據庫升過，章和地方完整保留）。v1 → v2 時給舊章補 `uid`；v2 → v3 只加 `lit` 表（2026-11-24 在預覽瀏覽器用真的 v2 數據庫測過，舊章完整保留）。
 - `lit` 記錄：`{ place: 'p021', at: 第一次亮的毫秒, test?: true }`。一個地方一條；**不存位置**。真的去過蓋過測試的；同類留較早那次（`mergeLit`）。
+- `photos` 記錄（紀念冊，M4）：`{ uid, spotId, stampUid?（連着哪一次來）, at（拍攝時間）, added, w, h, blob（JPEG，長邊 ≤ 1600）}`。只有蓋過章（含補錄）的景點才有；每個景點最多 12 張；刪相片不動章。
 - 「亮了的地方」= `lit` 表（測試的只在測試模式開着時算）∪ 蓋過章的景點所在的地方（由章推出來、不另存，所以 M3 之前的章也照樣點亮）。
 - 記錄（`Stamp`，`src/lib/stamps.ts`）：
 
@@ -255,7 +258,7 @@ lib/（數據、規則、計算，不碰畫面）
 - **iPhone 注意**：Safari 和主畫面 App 的儲存是分開的；系統在後台會關掉數據庫連接（已處理斷線重開）；長期不打開可能被系統清（所以有備份）。
 
 ### 6.2 備份檔（`src/lib/backup.ts`）
-- 檔名「點亮香港備份-YYYY-MM-DD.json」，格式 `{ format: 'light-up-hk/stamps', version: 3, ... stamps: [ Stamp 去掉 id ], lit: [ { place, at, test? } ] }`；測試章 / 測試點亮的只在測試模式開着時才匯出。**v1（沒有 lit）、v2 照樣能還原**；比 App 新的版本拒絕。v3（2026-12-13）只多了補錄章（`backfill: true`、`no: 0`）；舊版 App 讀到 v3 會說來自較新版本（不然會把 `no: 0` 當壞資料）。重新編號只算佔號的章（`takesNo`）。
+- 檔名「點亮香港備份-YYYY-MM-DD.json」，格式 `{ format: 'light-up-hk/stamps', version: 4, ... stamps: [ Stamp 去掉 id ], lit: [ { place, at, test? } ] }`；測試章 / 測試點亮的只在測試模式開着時才匯出。**v1（沒有 lit）、v2 照樣能還原**；比 App 新的版本拒絕。v3（2026-12-13）只多了補錄章（`backfill: true`、`no: 0`）；v4（同日）加 `photos: [ { uid, spotId, stampUid?, at, added, w, h, data: base64 JPEG } ]`，相片導入時在章的交易之後另外寫（按 uid 跳過已有的），檔案上限放寬到 300 MB；相片要在按「匯出」之前先轉好 base64（iPhone 只准按了馬上分享），所以備份卡打開時就準備，按鈕先寫「準備相片中…」；舊版 App 讀到 v3 會說來自較新版本（不然會把 `no: 0` 當壞資料）。重新編號只算佔號的章（`takesNo`）。
 - iPhone 用分享選單（`.json` 不給分享就退成 `text/plain`），其他平台直接下載。
 - 導入：先講清楚「這份有幾個章、手機裏已有幾個、會加入幾個」，按了才加；**只加不刪不覆蓋**（按 uid 去重）；兩邊各自從 No.1 數起而撞號時，全部正式章按蓋章時間重新編號（導入前就說明）。壞檔 / 別的檔 / 新版本的檔都拒絕，不導入半份。
 - 導入時章和地方在同一個交易裏寫（要麼全進，要麼全不進）；只有地方是新的也可以導入。

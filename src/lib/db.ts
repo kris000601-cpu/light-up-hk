@@ -1,14 +1,16 @@
-// 手機裏的數據庫（IndexedDB）：印章（stamps）和點亮的地方（lit）。不上網。
+// 手機裏的數據庫（IndexedDB）：印章（stamps）、點亮的地方（lit）、紀念冊的相片（photos）。不上網。
 //
 // 版本記錄（只能往上加，每一步都要能從舊版升上來，關係到用戶已經蓋的章）：
 // · v1：stamps 表（自增 id，按 spotId 索引）
 // · v2：每枚章補上全球唯一的 uid（舊記錄在升級時補）
 // · v3（M3，2026-11-24）：lit 表，一個地方一條（keyPath = place）
+// · v4（M4，2026-12-13）：photos 表，紀念冊的相片（keyPath = uid，按 spotId 索引）；只加新表，章和地方不動
 const DB_NAME = 'light-up-hk'
-const DB_VERSION = 3
+const DB_VERSION = 4
 export const STAMPS = 'stamps'
 export const LIT = 'lit'
-export type StoreName = typeof STAMPS | typeof LIT
+export const PHOTOS = 'photos'
+export type StoreName = typeof STAMPS | typeof LIT | typeof PHOTOS
 
 export function uuid(): string {
   if (crypto.randomUUID) return crypto.randomUUID()
@@ -40,6 +42,8 @@ function db(): Promise<IDBDatabase> {
       }
       // v3：點亮的地方
       if (e.oldVersion < 3) d.createObjectStore(LIT, { keyPath: 'place' })
+      // v4：紀念冊的相片
+      if (e.oldVersion < 4) d.createObjectStore(PHOTOS, { keyPath: 'uid' }).createIndex('spotId', 'spotId')
     }
     req.onsuccess = () => {
       const d = req.result

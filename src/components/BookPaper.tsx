@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode }
 import { PAPER_H, PAPER_W, faceOfStamp, fullDate, placeStamps, shortDistrict } from '../lib/book'
 import type { Stamp } from '../lib/stamps'
 import { DryStamp } from './StampArt'
+import { PhotoBack } from './PhotoBack'
+import { usePhotos } from '../lib/photos'
 
 /** 量一個元素的寬度（隨螢幕變） */
 function useWidth<T extends HTMLElement>() {
@@ -116,6 +118,24 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
     }
   }
   const focused = focus ? newest.findIndex((s) => s.uid === focus) : -1
+  // 紀念冊：紙角翻起，翻到背面是相片（乙「背面」）。只有蓋過章的景點才有
+  const [back, setBack] = useState(false)
+  const photos = usePhotos(n ? stamps[0].spotId : null)
+  const paper =
+    n > 1 ? (
+      <div className="pv-paper-tap" role="button" tabIndex={0} aria-label="逐個看清每個章" onClick={cycle} onKeyDown={onKey}>
+        <BookPaper stamps={stamps} ruled focus={focused >= 0 ? focus : null} />
+      </div>
+    ) : (
+      <BookPaper stamps={stamps} ruled>
+        {n === 0 && (
+          <span className="pv-empty">
+            <EmptyOct width={150} />
+            <span>到了這裏，在「蓋章」頁按一下中間的點就可以蓋章</span>
+          </span>
+        )}
+      </BookPaper>
+    )
   return (
     <div className="pv">
       <div className="pv-head">
@@ -125,21 +145,22 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
           {shortDistrict(district)} · {n ? `來過 ${n} 次` : '還沒來過'}
         </span>
       </div>
-      {n > 1 ? (
-        <div className="pv-paper-tap" role="button" tabIndex={0} aria-label="逐個看清每個章" onClick={cycle} onKeyDown={onKey}>
-          <BookPaper stamps={stamps} ruled focus={focused >= 0 ? focus : null} />
-        </div>
+      {n === 0 ? (
+        paper
       ) : (
-        <BookPaper stamps={stamps} ruled>
-          {n === 0 && (
-            <span className="pv-empty">
-              <EmptyOct width={150} />
-              <span>到了這裏，在「蓋章」頁按一下中間的點就可以蓋章</span>
-            </span>
-          )}
-        </BookPaper>
+        <div className={back ? 'pv-flip back' : 'pv-flip'}>
+          <div className="pv-face front" aria-hidden={back}>
+            {paper}
+          </div>
+          <div className="pv-face rear" aria-hidden={!back}>
+            {back && <PhotoBack spotId={stamps[0].spotId} stamps={stamps} />}
+          </div>
+          <button type="button" className="pv-corner" onClick={() => setBack(!back)} aria-pressed={back}>
+            {back ? '翻回章' : photos?.length ? `相片 ${photos.length}` : '相片'}
+          </button>
+        </div>
       )}
-      {n > 1 && (
+      {n > 1 && !back && (
         <p className="pv-hint" aria-live="polite">
           {focused < 0 ? '章疊在一起看不清？按一下紙面，逐個看' : `正在看第 ${n - focused} 次的章 · 再按看下一個`}
         </p>
