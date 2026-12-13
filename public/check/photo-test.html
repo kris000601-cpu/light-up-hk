@@ -7,13 +7,17 @@
 <!--
   內部測試頁（2026-11-24）：iPhone 用網頁選照片時，照片裏的位置（GPS）還在不在？
   決定「從相簿照片導入以前去過的地方」做不做得成。照片只在這部手機裏讀，不會上傳。
+  2026-12-13：第一次測試（accept="image/*"）讀得到位置，但揀完相要等好幾秒才有反應。
+  原因不是上傳：iPhone 把 HEIC 原相轉成 JPEG 才交給網頁（相片放在 iCloud 的話還要先下載原相）。
+  加了 B 按鈕：accept 列明 HEIC，看 iPhone 會不會直接交原檔、快很多；兩個按鈕都顯示由按下到出結果用了幾秒。
 -->
 <style>
   body { margin: 0; padding: 20px 16px 40px; background: #f3eddf; color: #1e2b3c; font: 15px/1.6 'Noto Sans TC', 'PingFang HK', sans-serif; }
   h1 { font-size: 20px; margin: 0 0 8px; }
   p { margin: 0 0 12px; }
   .small { font-size: 13px; color: #5c667a; }
-  label.btn { display: block; text-align: center; padding: 14px; margin: 16px 0; border-radius: 12px; background: #2d3e5c; color: #fbf8f0; font-weight: 700; }
+  label.btn { display: block; text-align: center; padding: 14px; margin: 16px 0 6px; border-radius: 12px; background: #2d3e5c; color: #fbf8f0; font-weight: 700; }
+  label.btn.b { background: #b9473a; }
   input { display: none; }
   .sum { padding: 12px; border-radius: 10px; background: #fbf8f0; border: 1px solid #c1c1be; margin: 12px 0; }
   .row { padding: 10px 0; border-bottom: 1px solid #c1c1be; font-size: 13px; }
@@ -27,11 +31,12 @@
 <h1>照片定位測試</h1>
 <p>看看網頁從 iPhone 選照片時，還讀不讀到照片拍攝的位置。<b>照片只在這部手機裏讀，不會上傳。</b></p>
 <ol class="small">
-  <li>按下面的按鈕，選「<b>照片圖庫</b>」，揀 3–5 張你肯定是在外面拍的相（例如去行山、去旅行時拍的）。</li>
-  <li>看結果，截圖給 Claude。</li>
-  <li>再按一次，這次選「<b>選擇檔案</b>」→ 進「照片」，揀同樣幾張，再截圖。</li>
+  <li>先按<b>紅色 B</b>，選「<b>照片圖庫</b>」，揀上次那兩張相，按「完成」後<b>只按一次，等它</b>。</li>
+  <li>再按<b>藍色 A</b>，揀同樣兩張，比較哪個快。</li>
+  <li>截圖給 Claude（結果最上面寫了用了幾秒、是甚麼格式）。</li>
 </ol>
-<label class="btn">選照片<input id="pick" type="file" accept="image/*" multiple></label>
+<label class="btn b" id="labB">B　保留原檔（HEIC）<input id="pickB" type="file" accept="image/heic,image/heif,image/jpeg,image/png" multiple></label>
+<label class="btn" id="labA">A　轉成 JPEG（上次的做法）<input id="pick" type="file" accept="image/*" multiple></label>
 <div id="out"></div>
 <script src="data.js"></script>
 <script>
@@ -77,8 +82,13 @@ const near = (lat, lng) => {
   for (const s of window.SPOTS || []) { const d = Math.hypot((s.lng - lng) * kx, (s.lat - lat) * 110574); if (d < bd) { bd = d; best = s } }
   return best ? { s: best, d: Math.round(bd) } : null
 }
-document.getElementById('pick').addEventListener('change', async (e) => {
+// 由按下按鈕到出結果用了幾秒（包括你在相簿裏揀相的時間，所以兩次要揀得差不多快）
+const tapped = {}
+document.getElementById('labA').addEventListener('click', () => (tapped.A = performance.now()))
+document.getElementById('labB').addEventListener('click', () => (tapped.B = performance.now()))
+const onPick = (which) => async (e) => {
   const files = [...e.target.files]
+  const got = performance.now()
   const out = document.getElementById('out')
   out.innerHTML = '讀取中…'
   const rows = []
@@ -94,9 +104,13 @@ document.getElementById('pick').addEventListener('change', async (e) => {
         ? `<span class="yes">有位置：${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}${n ? `（最近的景點：${n.s.name}，約 ${n.d >= 1000 ? (n.d / 1000).toFixed(1) + ' 公里' : n.d + ' 米'}）` : ''}</span>`
         : `<span class="no">沒有位置${r.exif ? '（有其他資料，但位置被去掉了）' : '（照片裏甚麼資料都沒有）'}</span>`) + '</div>')
   }
-  out.innerHTML = `<div class="sum">選了 ${files.length} 張，<b>${withGps} 張讀到位置</b>。</div>` + rows.join('')
+  const secs = tapped[which] ? ((got - tapped[which]) / 1000).toFixed(1) : '?'
+  const types = [...new Set(files.map((f) => f.type || '?'))].join('、')
+  out.innerHTML = `<div class="sum"><b>${which === 'B' ? 'B 保留原檔' : 'A 轉成 JPEG'}</b>：由按下到交給網頁 <b>${secs} 秒</b>（格式：${types}）<br>選了 ${files.length} 張，<b>${withGps} 張讀到位置</b>。</div>` + rows.join('')
   e.target.value = ''
-})
+}
+document.getElementById('pick').addEventListener('change', onPick('A'))
+document.getElementById('pickB').addEventListener('change', onPick('B'))
 </script>
 </body>
 </html>
