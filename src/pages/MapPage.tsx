@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { HKMap } from '../components/HKMap'
 import { RegionSheet } from '../components/RegionSheet'
 import { DistrictSheet } from '../components/DistrictSheet'
+import { ShareCardSheet } from '../components/ShareCard'
 import { InstallHint } from '../components/InstallHint'
 import { BackupHint } from '../components/Backup'
 import { REGIONS, SPOT_BY_ID, type Region } from '../lib/catalog'
@@ -62,6 +63,8 @@ export function MapPage() {
 
   const closeRegion = useCallback(() => setRegion(null), [])
   const closeDetail = useCallback(() => setDetailCode(null), [])
+  const [sharing, setSharing] = useState(false)
+  const closeShare = useCallback(() => setSharing(false), [])
 
   return (
     <>
@@ -140,6 +143,10 @@ export function MapPage() {
         })}
       </div>
 
+      <button type="button" className="btn-text share-map" onClick={() => setSharing(true)}>
+        分享這張地圖
+      </button>
+
       <p className="credit">
         區界、地方：選舉管理委員會、民政事務總署（DATA.GOV.HK）；海岸線、景點範圍：
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
@@ -158,6 +165,7 @@ export function MapPage() {
         }}
       />
       <DistrictSheet district={detail} onClose={closeDetail} />
+      <ShareCardSheet open={sharing} onClose={closeShare} />
     </>
   )
 }

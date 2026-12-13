@@ -151,6 +151,7 @@ lib/（數據、規則、計算，不碰畫面）
 | `HKMap.tsx` | SVG 地圖，三墨上色；配合 `useMapZoom` 的捏合 / 拖動 / 慣性 |
 | `DistrictSheet.tsx`、`RegionSheet.tsx`、`Sheet.tsx` | 從底部彈出的面板 |
 | `Backup.tsx` | 備份卡（匯出 / 從備份還原）和首頁「還沒備份」提示 |
+| `ShareCard.tsx` | 地圖頁「分享這張地圖」的預覽面板 |
 | `Backfill.tsx` | 「我的」頁「補錄以前去過的地方」卡：揀相 → 讀位置（顯示進度）→ 列出找到的景點讓用戶揀 → 寫進手機 |
 | `BrowserWarn.tsx` | iPhone 瀏覽器 / App 內置瀏覽器：一律要先加到主畫面才能蓋（只有「知道了」） |
 | `InstallHint.tsx` | 教加到主畫面（安卓可一鍵安裝） |
@@ -172,6 +173,7 @@ lib/（數據、規則、計算，不碰畫面）
 | `radar.ts` | 選最近 10 個、算方向（上北下南，不用指南針）、對數壓縮距離、排版不重疊、章的尺寸（用 canvas 量真字寬） | 章的框必須落在整數像素（iPhone 半像素會令虛線缺邊） |
 | `book.ts` | 印章冊分頁、`placeStamps`（章在紙上的位置；沒記位置的舊章按固定位置分散） | |
 | `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」；先只讀開頭 512 KB | 相片不上傳、不存 |
+| `shareCard.ts` | 分享卡片：`makeShareCard`（1080 × 1350 PNG：地圖形狀先畫成 SVG 圖片，字用 canvas 寫——SVG 當圖片時用不到網頁字體）、`shareCard`（有分享選單用分享，沒有就下載） | 要在按鈕的 onClick 裏直接叫分享（iPhone 限制），所以先畫好給用戶看預覽 |
 | `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複） | 相片沒記誤差時當 20 米；香港範圍外的相略過 |
 | `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 `planImport`、寫入 `importBackup`（章 + 點亮的地方同一個交易；計劃和寫入用同一套 `mergeLit` 規則） | 見第 6 節 |
 | `pictos.ts` | 8 個按類型的通用章面圖案（100×100 線條路徑）+ 尖沙咀鐘樓專屬 | 將被每景點專屬圖案取代（見第 12 節） |
