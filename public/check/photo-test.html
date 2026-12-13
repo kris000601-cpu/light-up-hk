@@ -10,6 +10,9 @@
   2026-12-13：第一次測試（accept="image/*"）讀得到位置，但揀完相要等好幾秒才有反應。
   原因不是上傳：iPhone 把 HEIC 原相轉成 JPEG 才交給網頁（相片放在 iCloud 的話還要先下載原相）。
   加了 B 按鈕：accept 列明 HEIC，看 iPhone 會不會直接交原檔、快很多；兩個按鈕都顯示由按下到出結果用了幾秒。
+  2026-12-13 後來查了 WebKit 源碼（WKFileUploadPanel.mm）：B 的想法不成立——列明格式一定拿「兼容格式」（轉 JPEG），
+  只有 accept 含 image/* 而且內部設定 PhotoPickerPrefersOriginalImageFormat 開着（預設關）才交原檔；而且相片是逐張準備、
+  全部好了才交給網頁。App 的補錄卡已改用 image/*，測試模式下自己會顯示每步耗時，這一頁不用再比較 A / B。
 -->
 <style>
   body { margin: 0; padding: 20px 16px 40px; background: #f3eddf; color: #1e2b3c; font: 15px/1.6 'Noto Sans TC', 'PingFang HK', sans-serif; }

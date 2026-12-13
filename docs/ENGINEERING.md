@@ -153,7 +153,7 @@ lib/（數據、規則、計算，不碰畫面）
 | `Backup.tsx` | 備份卡（匯出 / 從備份還原）和首頁「還沒備份」提示 |
 | `PhotoBack.tsx` | 印章冊一頁的背面：相片格子、加相片、看大圖（刪除要按兩次；返回手勢關大圖）。`BookPaper.tsx` 的 `PageBody` 右下角紙角「相片 N / 翻回章」翻面（CSS 3D） |
 | `ShareCard.tsx` | 地圖頁「分享這張地圖」的預覽面板 |
-| `Backfill.tsx` | 「我的」頁「補錄以前去過的地方」卡：揀相 → 讀位置（顯示進度）→ 列出找到的景點讓用戶揀 → 寫進手機 |
+| `Backfill.tsx` | 「我的」頁「補錄以前去過的地方」卡：揀相 → 讀位置（顯示進度）→ 列出找到的景點讓用戶揀 → 寫進手機。`accept="image/*"`（理由見第 11 節「揀相慢」）；測試模式下卡底寫出每一步用了多久、收到甚麼格式（`diagText`） |
 | `BrowserWarn.tsx` | iPhone 瀏覽器 / App 內置瀏覽器：一律要先加到主畫面才能蓋（只有「知道了」） |
 | `InstallHint.tsx` | 教加到主畫面（安卓可一鍵安裝） |
 | `TabBar.tsx`、`Dots.tsx` | 底部導航；進度小格 |
@@ -173,7 +173,7 @@ lib/（數據、規則、計算，不碰畫面）
 | `range.ts` | 「站在這裏算不算到了」：到景點形狀（點 / 線 / 面）的距離 − 範圍米 − min(定位誤差, 50) | `MAX_COMP=50`。用戶看到的距離只有一種：到形狀本身的距離 |
 | `radar.ts` | 選最近 10 個、算方向（上北下南，不用指南針）、對數壓縮距離、排版不重疊、章的尺寸（用 canvas 量真字寬） | 章的框必須落在整數像素（iPhone 半像素會令虛線缺邊） |
 | `book.ts` | 印章冊分頁、`placeStamps`（章在紙上的位置；沒記位置的舊章按固定位置分散） | |
-| `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」；先只讀開頭 512 KB | 相片不上傳、不存 |
+| `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」；先只讀開頭 512 KB，開頭找不到 EXIF 才讀整張（有 EXIF 沒位置 = 拍的時候沒記位置，不再讀） | 相片不上傳、不存 |
 | `photos.ts` | 紀念冊相片：`usePhotos(spotId)`（用到哪個景點才讀）、`addPhotos`（讀拍攝時間、按方向轉正、縮到長邊 1600 的 JPEG，連着拍攝那天的章）、`deletePhoto`、備份用的 `photosForBackup` / `photoFromBackup` / `putPhotos` | 每個景點最多 12 張 |
 | `shareCard.ts` | 分享卡片：`makeShareCard`（1080 × 1350 PNG：地圖形狀先畫成 SVG 圖片，字用 canvas 寫——SVG 當圖片時用不到網頁字體）、`shareCard`（有分享選單用分享，沒有就下載） | 要在按鈕的 onClick 裏直接叫分享（iPhone 限制），所以先畫好給用戶看預覽 |
 | `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複） | 相片沒記誤差時當 20 米；香港範圍外的相略過 |
@@ -322,6 +322,7 @@ lib/（數據、規則、計算，不碰畫面）
 | iPhone 瀏覽器不支援網頁震動 | — | 只在安卓震 |
 | Claude 預覽窗格隱藏時 `requestAnimationFrame` 不跑 | 背景頁 | 測試時改用 `setTimeout` 計時 |
 | 機場第三跑道被劃進屯門區 | 官方界畫於填海之前 | 地圖和地方腳本都歸回離島（`AIRPORT_IN_TUEN_MUN`） |
+| 補錄 / 紀念冊揀相：按「完成」後相簿停住，每張要等幾秒（Chris 2026-12-13：1 張 3–5 秒、2 張約 10 秒） | iPhone 那邊，不是我們：WebKit（`WKFileUploadPanel.mm`）**逐張**向系統要全尺寸相片（`_processPickerResults` 一張完了才下一張），全部準備好才關上相簿、一次過交給網頁；網頁不能「只要位置」。內部設定 `PhotoPickerPrefersOriginalImageFormat` 預設關，所以一律拿「兼容格式」（HEIC 轉 JPEG）；相片在 iCloud（「最佳化 iPhone 儲存空間」）還要先下載原相。我們自己讀很快：電腦上 40 張（228 MB）讀位置 89 毫秒、對景點 20 毫秒 | `accept="image/*"`（列明格式一定轉 JPEG，image/* 只在那個設定開着時才交原檔，不會更慢）；說明文字講清楚「相簿會停住一陣、按一次就好、同一個地方揀一張就夠」；測試模式顯示每步耗時。網頁讀不到整個相簿，「一鍵導入」做不到（見路線圖 M4 第 1 步） |
 
 ---
 

@@ -12,7 +12,8 @@ function useUrls(list: Photo[] | null): Map<string, string> {
   return urls
 }
 
-const ACCEPT = 'image/heic,image/heif,image/jpeg,image/png'
+/** 用 image/*：列明格式在 iPhone 上一定轉成 JPEG，image/* 才有機會交原檔（理由見 Backfill.tsx 的 ACCEPT） */
+const ACCEPT = 'image/*'
 
 export function PhotoBack({ spotId, stamps }: { spotId: string; stamps: Stamp[] }) {
   const photos = usePhotos(spotId)

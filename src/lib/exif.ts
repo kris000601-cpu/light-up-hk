@@ -93,11 +93,19 @@ export function parseExif(buf: ArrayBuffer): Omit<PhotoMeta, 'name'> | null {
   return out
 }
 
-/** 讀一張照片的拍攝時間和位置（先讀開頭，讀不到才讀整個檔案） */
+/**
+ * 讀一張照片的拍攝時間和位置（先讀開頭；開頭找不到 EXIF 才讀整個檔案）。
+ * 開頭已經有 EXIF 但沒有位置，就是拍的時候沒記位置（位置和時間在同一段 EXIF 裏），不用再讀整張。
+ */
 export async function readPhotoMeta(file: File): Promise<PhotoMeta> {
   try {
-    let r = parseExif(await file.slice(0, HEAD).arrayBuffer())
-    if ((!r || r.lat === undefined) && file.size > HEAD) r = parseExif(await file.arrayBuffer()) ?? r
+    let r: ReturnType<typeof parseExif> = null
+    try {
+      r = parseExif(await file.slice(0, HEAD).arrayBuffer())
+    } catch {
+      /* EXIF 剛好被開頭切斷：下面讀整個檔案 */
+    }
+    if (!r && file.size > HEAD) r = parseExif(await file.arrayBuffer())
     return { name: file.name, ...(r ?? {}) }
   } catch {
     return { name: file.name }

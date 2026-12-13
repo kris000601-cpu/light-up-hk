@@ -8,6 +8,7 @@ import { useLitPlaces } from '../lib/progress'
 import { currentStamps, useStamps } from '../lib/stamps'
 import { addPhotos } from '../lib/photos'
 import { fullDate } from '../lib/book'
+import { useTestMode } from '../lib/testMode'
 
 type Phase =
   | { k: 'idle' }
@@ -15,8 +16,14 @@ type Phase =
   | { k: 'plan'; plan: BackfillPlan; picked: Set<string>; lightPlaces: boolean; album: boolean }
   | { k: 'writing' }
 
-/** 列明 HEIC：iPhone 可能直接交原檔，不用先轉成 JPEG（轉格式是揀完相要等幾秒的主因，見 check/photo-test.html） */
-const ACCEPT = 'image/heic,image/heif,image/jpeg,image/png'
+/**
+ * 用 image/*，不要逐個列格式。2026-12-13 查過 WebKit 源碼（WKFileUploadPanel.mm 的 _preferredAssetRepresentationMode）：
+ * 列明格式（例如 image/heic,image/jpeg）一定拿「兼容格式」（iPhone 把 HEIC 轉成 JPEG）；只有 accept 含 image/*、
+ * 而且瀏覽器開了內部設定 PhotoPickerPrefersOriginalImageFormat（預設關）時才交原檔。所以 image/* 不會比較慢，有機會快。
+ * 揀完相要等幾秒的原因不在這裏：iPhone 逐張準備好全尺寸相片（轉格式、相片在 iCloud 就先下載）才關上相簿交給網頁，
+ * 網頁不能只要位置。測試模式下這張卡會寫出每一步用了多久（diagText）。
+ */
+const ACCEPT = 'image/*'
 
 export function BackfillCard() {
   const { stamps, ready } = useStamps()
@@ -25,6 +32,10 @@ export function BackfillCard() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   // 按了「揀相」到相片交過來之間（iPhone 在處理相片）：先顯示「準備中」，免得以為沒反應又再按
   const [waiting, setWaiting] = useState(false)
+  const test = useTestMode()
+  // 測試模式：按「揀相」的時間（Date.now），和揀相每一步用了多久
+  const tapAt = useRef(0)
+  const [diag, setDiag] = useState<string | null>(null)
   const file = useRef<HTMLInputElement>(null)
   // 揀了的相片（放進紀念冊時要用原檔）
   const picks = useRef<File[]>([])
@@ -38,6 +49,7 @@ export function BackfillCard() {
   }, [])
 
   const onPick = async (list: FileList | null) => {
+    const got = Date.now()
     setWaiting(false)
     const files = list ? [...list] : []
     if (file.current) file.current.value = ''
@@ -45,12 +57,15 @@ export function BackfillCard() {
     picks.current = files
     setMsg(null)
     setPhase({ k: 'reading', done: 0, total: files.length })
+    const t0 = performance.now()
     const metas = []
     for (let i = 0; i < files.length; i++) {
       metas.push(await readPhotoMeta(files[i]))
       setPhase({ k: 'reading', done: i + 1, total: files.length })
     }
+    const t1 = performance.now()
     const plan = await planBackfill(metas, stamps, lit)
+    setDiag(diagText(files, tapAt.current, got, t1 - t0, performance.now() - t1))
     const picked = new Set(plan.spots.filter((x) => x.status === 'new').map((x) => x.spot.id))
     // 一個景點、一個新地方都沒找到：直接說清楚。找到的景點都蓋過章的話，仍然可以把相片放進紀念冊
     if (!plan.spots.length && !plan.places.length) {
@@ -119,14 +134,16 @@ export function BackfillCard() {
         disabled={!ready || busy}
         onClick={() => {
           setMsg(null)
+          setDiag(null)
           setWaiting(true)
+          tapAt.current = Date.now()
           file.current?.click()
         }}
       >
         從相簿揀相
       </button>
       <input ref={file} type="file" accept={ACCEPT} multiple hidden onChange={(e) => onPick(e.target.files)} />
-      <p className="fine">可以一次揀很多張。揀完按「完成」之後，iPhone 要先處理相片，張數多要等幾秒，按一次就好。</p>
+      <p className="fine">揀完按一次「完成」就好：iPhone 要逐張準備相片，相簿會停住一陣才關上，張數越多越久。同一個地方揀一張就夠。</p>
       {waiting && phase.k === 'idle' && (
         <p className="backup-state" role="status">
           等相片……
@@ -197,8 +214,33 @@ export function BackfillCard() {
           {msg.text}
         </p>
       )}
+      {test && diag && <p className="fine">測試：{diag}</p>}
     </section>
   )
+}
+
+/**
+ * 測試模式：揀相每一步用了多久、iPhone 交過來的是甚麼格式（查「揀相慢」用，只有開了測試模式才顯示）。
+ * iPhone 逐張準備好相片才一次過交給網頁；如果檔案時間是這次揀相時才寫的，相鄰兩張相差多少就是準備一張用了多久。
+ */
+function diagText(files: File[], tap: number, got: number, readMs: number, planMs: number): string {
+  const sec = (ms: number) => (ms / 1000).toFixed(1)
+  const types = new Map<string, number>()
+  for (const f of files) types.set(f.type || '?', (types.get(f.type || '?') ?? 0) + 1)
+  const mb = files.reduce((n, f) => n + f.size, 0) / 1e6
+  const parts = [
+    `由按「從相簿揀相」到收到相片 ${tap ? sec(got - tap) : '?'} 秒（包括你揀相的時間）`,
+    `收到 ${files.length} 張：${[...types].map(([t, n]) => `${t} ×${n}`).join('、')}，共 ${mb.toFixed(1)} MB（例如 ${files[0].name}）`,
+  ]
+  const times = files.map((f) => f.lastModified).sort((a, b) => a - b)
+  if (tap && times[0] >= tap - 2000 && times[times.length - 1] <= got + 2000) {
+    const gaps = times.slice(1).map((t, i) => sec(t - times[i]))
+    parts.push(
+      `檔案寫好的時間：第一張在按掣後 ${sec(times[0] - tap)} 秒${gaps.length ? `，之後每張相隔 ${gaps.join('、')} 秒` : ''}，最後一張寫好到交給網頁 ${sec(got - times[times.length - 1])} 秒`,
+    )
+  } else parts.push('檔案時間是相片原本的時間，推算不到 iPhone 每張準備了多久')
+  parts.push(`這個 App 讀位置 ${Math.round(readMs)} 毫秒，對景點和地方 ${Math.round(planMs)} 毫秒`)
+  return parts.join('；') + '。'
 }
 
 /** 一個景點、一個新地方都找不到時，說清楚原因 */
