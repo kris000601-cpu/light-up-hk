@@ -5,6 +5,7 @@ import type { Stamp } from '../lib/stamps'
 import { DryStamp } from './StampArt'
 import { PhotoBack } from './PhotoBack'
 import { usePhotos } from '../lib/photos'
+import { deleteBackfill } from '../lib/backfill'
 
 /** 量一個元素的寬度（隨螢幕變） */
 function useWidth<T extends HTMLElement>() {
@@ -121,6 +122,21 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
   // 紀念冊：紙角翻起，翻到背面是相片（乙「背面」）。只有蓋過章的景點才有
   const [back, setBack] = useState(false)
   const photos = usePhotos(n ? stamps[0].spotId : null)
+  // 補錄章可以刪（一個景點最多一個；現場蓋的不能刪）：按一次問清楚，再按才刪
+  const filled = stamps.find((s) => s.backfill)
+  const [sure, setSure] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const dropFilled = async () => {
+    if (!filled || deleting) return
+    if (!sure) return setSure(true)
+    setDeleting(true)
+    try {
+      await deleteBackfill(filled)
+    } finally {
+      setDeleting(false)
+      setSure(false)
+    }
+  }
   const paper =
     n > 1 ? (
       <div className="pv-paper-tap" role="button" tabIndex={0} aria-label="逐個看清每個章" onClick={cycle} onKeyDown={onKey}>
@@ -188,6 +204,15 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
             )
           })}
         </ol>
+      )}
+      {filled && !back && (
+        <p className="pv-del">
+          <button type="button" className={sure ? 'link danger' : 'link'} disabled={deleting} onClick={dropFilled}>
+            {sure
+              ? `確定刪除補錄章？${n > 1 ? '現場蓋的章不會刪' : photos?.length ? `這一頁和 ${photos.length} 張相會一起拿走` : '這一頁會一起拿走'}`
+              : '刪除補錄章'}
+          </button>
+        </p>
       )}
     </div>
   )

@@ -176,7 +176,7 @@ lib/（數據、規則、計算，不碰畫面）
 | `exif.ts` | 讀相片的拍攝時間（含時區，沒有就當香港時間）、GPS、定位誤差；JPEG 和 HEIC 都找「Exif\0\0」；先只讀開頭 512 KB，開頭找不到 EXIF 才讀整張（有 EXIF 沒位置 = 拍的時候沒記位置，不再讀） | 相片不上傳、不存 |
 | `photos.ts` | 紀念冊相片：`usePhotos(spotId)`（用到哪個景點才讀）、`addPhotos`（讀拍攝時間、按方向轉正、縮到長邊 1600 的 JPEG，連着拍攝那天的章）、`deletePhoto`、備份用的 `photosForBackup` / `photoFromBackup` / `putPhotos` | 每個景點最多 12 張 |
 | `shareCard.ts` | 分享卡片：`makeShareCard`（1080 × 1350 PNG：地圖形狀先畫成 SVG 圖片，字用 canvas 寫——SVG 當圖片時用不到網頁字體）、`shareCard`（有分享選單用分享，沒有就下載） | 要在按鈕的 onClick 裏直接叫分享（iPhone 限制），所以先畫好給用戶看預覽 |
-| `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複） | 相片沒記誤差時當 20 米；香港範圍外的相略過 |
+| `backfill.ts` | 補錄：`planBackfill`（相片位置落在哪些景點範圍、哪些地方，按景點分組，標出已蓋過 / 已補錄）、`writeBackfill`（補錄章 + 地方同一個交易，交易裏再查一次重複）、`deleteBackfill`（只刪補錄章；景點沒有別的章就連相片一起刪；點亮的地方不熄） | 相片沒記誤差時當 20 米；香港範圍外的相略過 |
 | `backup.ts` | 備份檔格式、匯出（iPhone 用分享選單）、讀檔驗證、導入計劃 `planImport`、寫入 `importBackup`（章 + 點亮的地方同一個交易；計劃和寫入用同一套 `mergeLit` 規則） | 見第 6 節 |
 | `pictos.ts` | 8 個按類型的通用章面圖案（100×100 線條路徑）+ 尖沙咀鐘樓專屬 | 將被每景點專屬圖案取代（見第 12 節） |
 | `updates.ts` | Service Worker 更新：新版接管後自動重新載入；`holdUpdates()` 在蓋章頁開着時延後 | |

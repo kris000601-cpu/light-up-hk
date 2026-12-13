@@ -171,6 +171,20 @@ button.pv-row {
   color: var(--sub);
   font-size: 12px;
 }
+/* 刪除補錄章：很淡的一行字，按一次變成問句（不用紅色：紅色只留給蓋章） */
+.pv-del {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12px;
+}
+.pv-del .link {
+  min-height: 32px;
+  color: var(--sub);
+}
+.pv-del .link.danger {
+  color: var(--ink);
+  font-weight: 700;
+}
 
 /* 翻頁 */
 .flip-top {

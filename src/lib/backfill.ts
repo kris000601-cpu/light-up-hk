@@ -5,9 +5,10 @@
 //   · 先列出找到的景點，讓用戶自己揀要哪幾個，按了才寫進手機
 // 全部在手機上計算，相片不上傳、不存起來（照片紀念冊另外做）。
 import { SPOTS, type Spot } from './catalog'
-import { LIT, STAMPS, transact, uuid } from './db'
+import { LIT, PHOTOS, STAMPS, transact, uuid } from './db'
 import type { PhotoMeta } from './exif'
 import { mergeLit, reloadLit, type Lit } from './lit'
+import { reloadPhotos } from './photos'
 import { placeAt } from './places'
 import { metresToRange } from './range'
 import { reloadStamps, requestPersist, stampsMocked, type Stamp } from './stamps'
@@ -122,4 +123,36 @@ export async function writeBackfill(spots: BackfillSpot[], places: { id: string;
   await Promise.all([reloadStamps(), reloadLit()])
   if (res.stamps || res.places) requestPersist()
   return res
+}
+
+/**
+ * 刪一個補錄章（2026-12-13：補錄錯了要改得回，例如朋友傳來的相、坐車經過拍的相）。現場蓋的章不能刪。
+ * 這個景點刪完就沒有章的話，印章冊那一頁會消失，所以那一頁的相片也一起刪（不然看不到又佔地方）；還有別的章就留着相片。
+ * 地圖上已經點亮的地方不熄：跟其他情況一樣，地方一亮就不會熄；只是由這個章推出來的那一塊會跟着章消失。
+ */
+export async function deleteBackfill(stamp: Stamp): Promise<void> {
+  if (!stamp.backfill || stampsMocked()) return
+  const release = holdUpdates()
+  try {
+    await transact<void, [typeof STAMPS, typeof PHOTOS]>([STAMPS, PHOTOS], 'readwrite', ([store, photoStore], done) => {
+      done()
+      store.getAll().onsuccess = (e) => {
+        const all = (e.target as IDBRequest<Stamp[]>).result
+        const mine = all.find((s) => s.uid === stamp.uid && s.backfill)
+        if (!mine) return
+        store.delete(mine.id)
+        if (all.some((s) => s.spotId === stamp.spotId && s.uid !== stamp.uid)) return
+        photoStore.index('spotId').openKeyCursor(IDBKeyRange.only(stamp.spotId)).onsuccess = (ev) => {
+          const cur = (ev.target as IDBRequest<IDBCursor | null>).result
+          if (!cur) return
+          photoStore.delete(cur.primaryKey)
+          cur.continue()
+        }
+      }
+    })
+  } finally {
+    release()
+  }
+  await reloadStamps()
+  reloadPhotos()
 }
