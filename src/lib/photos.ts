@@ -8,6 +8,7 @@ import { MOCK, PHOTOS, transact, uuid } from './db'
 import { readPhotoMeta } from './exif'
 import type { Stamp } from './stamps'
 import { holdUpdates } from './updates'
+import type { Place } from './album'
 
 export interface Photo {
   uid: string
@@ -20,6 +21,8 @@ export interface Photo {
   added: number
   w: number
   h: number
+  /** 在紀念冊那一頁人手擺過的位置（沒有 = 按張數自動擺）；2026-12-13 加，不用升數據庫版本 */
+  place?: Place
   /** 縮好的 JPEG */
   blob: Blob
 }
@@ -199,6 +202,35 @@ export async function addPhotos(spotId: string, stamps: Stamp[], files: File[], 
   else load(spotId)
   emit()
   return list.length
+}
+
+/** 記下相片在紙上的位置（拖動、縮放之後）。先改畫面（放手時相片不會跳回去），再寫進數據庫 */
+export async function savePlaces(spotId: string, places: Map<string, Place>): Promise<void> {
+  const next = (cache.get(spotId) ?? []).map((p) => (places.has(p.uid) ? { ...p, place: places.get(p.uid) } : p))
+  cache.set(spotId, next)
+  emit()
+  if (MOCK) return
+  try {
+    await transact<void, [typeof PHOTOS]>([PHOTOS], 'readwrite', ([s], done) => {
+      done()
+      for (const p of next) if (places.has(p.uid)) s.put(p)
+    })
+  } catch {
+    // 寫不進：重新讀，畫面回到數據庫裏的樣子（不要讓你以為擺好了）
+    cache.delete(spotId)
+    load(spotId)
+  }
+}
+
+/** 放回剛刪掉的相片（拖去刪除之後按「復原」） */
+export async function restorePhoto(p: Photo): Promise<void> {
+  if (!MOCK)
+    await transact<void, [typeof PHOTOS]>([PHOTOS], 'readwrite', ([s], done) => {
+      done()
+      s.put(p)
+    })
+  cache.set(p.spotId, [...(cache.get(p.spotId) ?? []).filter((x) => x.uid !== p.uid), p].sort((a, b) => a.at - b.at))
+  emit()
 }
 
 /** 刪一張相片（只刪相片，章不動） */

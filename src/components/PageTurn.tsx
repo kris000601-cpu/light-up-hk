@@ -47,6 +47,7 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
   const frontEl = useRef<HTMLDivElement>(null)
   const frontShade = useRef<HTMLDivElement>(null)
   const flapEl = useRef<HTMLDivElement>(null)
+  const flapIn = useRef<HTMLDivElement>(null)
   const flapShade = useRef<HTMLDivElement>(null)
   const band = useRef<HTMLDivElement>(null)
   const size = useRef({ w: 0, h: 0 })
@@ -77,19 +78,36 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     const { w, h } = size.current
     const fe = frontEl.current
     const fl = flapEl.current
-    if (!fe || !fl || !w) return
+    const fi = flapIn.current
+    if (!fe || !fl || !fi || !w) return
     const f = turnFrame(p, w, h)
-    if (!f) {
+    if (!f || f.flap.length < 3) {
       fe.style.clipPath = 'none'
       fl.style.visibility = 'hidden'
+      fl.style.width = fl.style.height = '0'
       if (band.current) band.current.style.background = 'none'
       return
     }
     const L = f.lift
     fe.style.clipPath = polygon(f.front)
+    // 翻起那一塊的盒子只包住翻起的部分（不是整張紙）：鏡像之後整張紙的盒子會伸到紙的右邊、下面很遠，
+    // clip-path 只管畫不畫，不管頁面有多大——以前整頁因此可以向右、向下捲出一大片空白（2026-12-13 Chris 截圖）
+    const xs = f.flap.map((q) => q.x)
+    const ys = f.flap.map((q) => q.y)
+    const bx = Math.floor(Math.min(...xs))
+    const by = Math.floor(Math.min(...ys))
     fl.style.visibility = 'visible'
-    fl.style.clipPath = polygon(f.flap)
+    fl.style.left = `${bx}px`
+    fl.style.top = `${by}px`
+    fl.style.width = `${Math.ceil(Math.max(...xs)) - bx}px`
+    fl.style.height = `${Math.ceil(Math.max(...ys)) - by}px`
+    fl.style.transformOrigin = `${-bx}px ${-by}px`
+    fl.style.clipPath = polygon(f.flap.map((q) => ({ x: q.x - bx, y: q.y - by })))
     fl.style.transform = `matrix(${f.matrix.map((v) => v.toFixed(5)).join(',')})`
+    fi.style.left = `${-bx}px`
+    fi.style.top = `${-by}px`
+    fi.style.width = `${w}px`
+    fi.style.height = `${h}px`
     // 紙背：摺痕最暗，旁邊一道柔光（紙卷起的頂），越遠越暗
     if (flapShade.current)
       flapShade.current.style.background = along(f.n, f.m, w, h, [
@@ -310,8 +328,10 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
       {showFront && (
         <div className="turn-flap-wrap" aria-hidden="true">
           <div ref={flapEl} className="turn-flap">
-            {backside}
-            <div ref={flapShade} className="turn-shade" />
+            <div ref={flapIn} className="turn-flap-in">
+              {backside}
+              <div ref={flapShade} className="turn-shade" />
+            </div>
           </div>
         </div>
       )}

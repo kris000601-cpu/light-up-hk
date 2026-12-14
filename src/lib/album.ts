@@ -2,12 +2,26 @@
 // 一張放正中；兩張左右岔開（左邊朝左上斜、右邊朝右上斜）；再多就按固定的位置擺開，每張有少少歪、少少錯開，
 // 但不會亂：位置是按張數定好的，歪多少由相片編號算出來（每次打開都一樣，不會跳）。
 // 座標用紙的邏輯尺寸（PAPER_W × PAPER_H，跟章一樣），畫的時候整張縮放。
+//
+// 2026-12-13 Chris：相片可以像 IG 限時動態那樣長按拖動、兩指縮放（同時可以轉）、拖到下面刪除。
+// 一頁裏只要有一張被人手擺過，這一頁全部相片的位置就記下來（place），以後 App 不會再替你重排；
+// 之後再加的相片放在紙中間（疊在最上面，幾張就錯開一點），由你拖去想放的地方。
 import { PAPER_H, PAPER_W } from './book'
+
+/** 人手擺過的位置（紙的邏輯尺寸）：中心、闊、角度、疊放次序（大的在上面） */
+export interface Place {
+  x: number
+  y: number
+  w: number
+  rot: number
+  z: number
+}
 
 export interface AlbumItem {
   uid: string
   w: number
   h: number
+  place?: Place
 }
 
 export interface Placed {
@@ -18,6 +32,8 @@ export interface Placed {
   w: number
   h: number
   rot: number
+  /** 疊放次序：小的先畫（在下面） */
+  z: number
 }
 
 /** [中心 x, 中心 y（佔紙的比例）, 相片可以佔的闊, 高（比例）, 角度] */
@@ -77,12 +93,28 @@ function hash01(s: string, salt: number): number {
   return ((x >>> 0) % 10007) / 10007
 }
 
-/** 相片按先後排好傳進來（舊的先擺，新的疊在上面） */
+const aspect = (it: AlbumItem) => (it.w > 0 && it.h > 0 ? it.w / it.h : 4 / 3)
+
+/** 相片最小、最大可以多大（闊，邏輯單位） */
+export const MIN_W = 0.2 * PAPER_W
+export const MAX_W = PAPER_W
+
+/** 人手擺完：大小限在範圍裏（高也不超過紙）、中心不離開紙、接近水平就擺正 */
+export function tidyPlace(p: Place, ar: number): Place {
+  let w = Math.min(MAX_W, Math.max(MIN_W, p.w))
+  if (w / ar > PAPER_H) w = PAPER_H * ar
+  let rot = ((((p.rot + 180) % 360) + 360) % 360) - 180
+  if (Math.abs(rot) < 2.5) rot = 0
+  return { x: Math.min(PAPER_W, Math.max(0, p.x)), y: Math.min(PAPER_H, Math.max(0, p.y)), w, rot, z: p.z }
+}
+
+/** 相片按先後排好傳進來（舊的先擺，新的疊在上面）；回傳按疊放次序排好（下面的先） */
 export function albumLayout(items: AlbumItem[]): Placed[] {
+  if (items.some((it) => it.place)) return freeLayout(items)
   const slots = SLOTS[items.length] ?? gridSlots(items.length)
   return items.map((it, i) => {
     const [cx, cy, bw, bh, rot] = slots[i]
-    const ar = it.w > 0 && it.h > 0 ? it.w / it.h : 4 / 3
+    const ar = aspect(it)
     // 放進格子裏，不變形；直相片橫相片都不超出
     let w = bw * PAPER_W
     let h = w / ar
@@ -93,6 +125,29 @@ export function albumLayout(items: AlbumItem[]): Placed[] {
     const jx = (hash01(it.uid, 1) - 0.5) * 0.02 * PAPER_W
     const jy = (hash01(it.uid, 2) - 0.5) * 0.02 * PAPER_H
     const jr = (hash01(it.uid, 3) - 0.5) * 2
-    return { uid: it.uid, x: cx * PAPER_W + jx, y: cy * PAPER_H + jy, w, h, rot: rot + jr }
+    return { uid: it.uid, x: cx * PAPER_W + jx, y: cy * PAPER_H + jy, w, h, rot: rot + jr, z: i }
   })
+}
+
+/** 有人手擺過：擺過的照放；新加的放在紙中間、疊在最上面，幾張就錯開一點 */
+function freeLayout(items: AlbumItem[]): Placed[] {
+  let top = Math.max(0, ...items.map((it) => it.place?.z ?? 0))
+  let k = 0
+  return items
+    .map((it): Placed => {
+      const ar = aspect(it)
+      if (it.place) {
+        const p = it.place
+        return { uid: it.uid, x: p.x, y: p.y, w: p.w, h: p.w / ar, rot: p.rot, z: p.z }
+      }
+      let w = 0.46 * PAPER_W
+      let h = w / ar
+      if (h > 0.5 * PAPER_H) {
+        h = 0.5 * PAPER_H
+        w = h * ar
+      }
+      const off = k++ * 14
+      return { uid: it.uid, x: PAPER_W / 2 + off, y: PAPER_H / 2 + off, w, h, rot: (hash01(it.uid, 3) - 0.5) * 8, z: ++top }
+    })
+    .sort((a, b) => a.z - b.z)
 }

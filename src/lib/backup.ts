@@ -131,6 +131,10 @@ function cleanPhoto(x: unknown): BackupPhoto | null {
   if (typeof p.data !== 'string' || p.data.length < 100 || !/^[A-Za-z0-9+/=]+$/.test(p.data.slice(0, 200))) return null
   const out: BackupPhoto = { uid: p.uid as string, spotId: p.spotId as string, at: p.at as number, added: p.added as number, w: p.w as number, h: p.h as number, data: p.data }
   if (str(p.stampUid)) out.stampUid = p.stampUid as string
+  // 紀念冊裏人手擺過的位置（2026-12-13 起；沒有或壞了就當自動擺，不影響還原）
+  const pl = p.place as Record<string, unknown> | undefined
+  if (pl && typeof pl === 'object' && [pl.x, pl.y, pl.w, pl.rot, pl.z].every(num))
+    out.place = { x: pl.x as number, y: pl.y as number, w: pl.w as number, rot: pl.rot as number, z: pl.z as number }
   return out
 }
 

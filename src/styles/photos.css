@@ -76,11 +76,19 @@
   overflow: visible;
   z-index: 2;
 }
+/* 只包住翻起那一塊（大小、位置每一格由 PageTurn 設定）；裏面 .turn-flap-in 是整張紙的背面 */
 .turn-flap {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
   transform-origin: 0 0;
   visibility: hidden;
+}
+.turn-flap-in {
+  position: absolute;
   background: var(--card);
 }
 /* 翻緊 / 拉緊紙角時才提示瀏覽器（平時不佔顯示記憶體） */
@@ -168,6 +176,87 @@
 .album .album-photo {
   pointer-events: auto;
 }
+/* 拖相片（AlbumEdit.tsx）：浮在最上面的替身 + 下面的垃圾桶 */
+.album-edit {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.album-ghost {
+  position: fixed;
+}
+.album-ghost-in {
+  width: 100%;
+  height: 100%;
+  transform: scale(1.05);
+  box-shadow: 0 12px 30px rgba(20, 26, 36, 0.28), 0 2px 6px rgba(20, 26, 36, 0.18);
+  transition:
+    transform 0.18s ease,
+    opacity 0.18s ease;
+  animation: album-lift 0.18s ease;
+}
+@keyframes album-lift {
+  from {
+    transform: scale(1);
+  }
+}
+/* 拖到垃圾桶上面：縮小、變淡（放手就刪） */
+.album-ghost-in.gone {
+  transform: scale(0.42);
+  opacity: 0.55;
+}
+.album-ghost-in img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.album-trash {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 64px + 26px);
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(251, 248, 240, 0.94);
+  color: var(--navy);
+  box-shadow: 0 2px 10px rgba(20, 26, 36, 0.12);
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    color 0.18s ease;
+  animation: album-trash-in 0.22s ease;
+}
+.album-trash.on {
+  transform: scale(1.25);
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--card);
+}
+@keyframes album-trash-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.album-undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+
 /* 紙底淡淡一行（加緊相片 / 滿了），過一陣消失 */
 .album-status {
   position: absolute;

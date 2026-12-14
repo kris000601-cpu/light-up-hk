@@ -58,6 +58,8 @@ button {
 .page {
   flex: 1;
   overflow-y: auto;
+  /* 只准上下捲：有東西伸出右邊（例如翻頁時紙角）也不會整頁被掃到旁邊 */
+  overflow-x: hidden;
   padding: calc(env(safe-area-inset-top) + 40px) 16px 20px;
 }
 

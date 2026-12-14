@@ -5,10 +5,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PAPER_H, PAPER_W, fullDate } from '../lib/book'
-import { albumLayout } from '../lib/album'
-import { MAX_PER_SPOT, addPhotos, deletePhoto, type Photo } from '../lib/photos'
+import { albumLayout, tidyPlace, type Place } from '../lib/album'
+import { MAX_PER_SPOT, addPhotos, deletePhoto, restorePhoto, savePlaces, type Photo } from '../lib/photos'
 import type { Stamp } from '../lib/stamps'
 import { useWidth } from '../lib/useWidth'
+import { useAlbumEdit, type AlbumEditResult } from './AlbumEdit'
 
 const NO_URLS = new Map<string, string>()
 
@@ -71,6 +72,7 @@ export function usePhotoPicker(spotId: string, stamps: Stamp[]) {
  * 紀念冊那一頁：相片鋪在紙上；沒有相時中間一個「＋ 加相片」。
  * 已經有相時不再寫「加相片」（2026-12-13 Chris）：按紙上任何空白的地方就揀相；按相片看大圖。
  * 加緊相片、滿了這些只在紙底淡淡寫一行，過一陣就消失。
+ * 相片可以長按拖動、兩指縮放 / 轉、拖到下面的圓圈刪除（像 IG 限時動態，見 AlbumEdit.tsx）；刪了之後紙底有「復原」。
  */
 export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | null; onAdd: () => void; busy: string | null; asleep?: boolean }) {
   // asleep：還在章那一頁、沒碰過紙角——只畫紙，不開相片（左右掃着看章時不用在背後解碼大相片）
@@ -92,6 +94,33 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
   const status = busy ?? note
   const placed = useMemo(() => albumLayout(photos ?? []), [photos])
   const byUid = useMemo(() => new Map((photos ?? []).map((p) => [p.uid, p])), [photos])
+
+  // 剛拖去刪除的相片：幾秒內可以按「復原」放回去
+  const [undo, setUndo] = useState<Photo | null>(null)
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => setUndo(null), 5000)
+    return () => clearTimeout(t)
+  }, [undo])
+  /** 擺好一張：這一頁全部相片的位置都記下來（以後不再自動重排），擺的那張放到最上面 */
+  const onMove = (r: AlbumEditResult) => {
+    const ph = byUid.get(r.uid)
+    if (!ph) return
+    const z = Math.max(0, ...placed.map((o) => o.z)) + 1
+    const m = new Map<string, Place>()
+    for (const o of placed) if (!byUid.get(o.uid)?.place) m.set(o.uid, { x: o.x, y: o.y, w: o.w, rot: o.rot, z: o.z })
+    m.set(r.uid, tidyPlace({ x: r.x, y: r.y, w: r.w, rot: r.rot, z }, ph.w > 0 && ph.h > 0 ? ph.w / ph.h : 4 / 3))
+    savePlaces(ph.spotId, m)
+  }
+  const onDelete = (uid: string) => {
+    const ph = byUid.get(uid)
+    if (!ph) return
+    deletePhoto(ph).then(
+      () => setUndo(ph),
+      () => setNote('刪不到，再試一次。'),
+    )
+  }
+  const { editing, layer } = useAlbumEdit(ref, { enabled: !asleep && placed.length > 0, placed, urls, onMove, onDelete })
   return (
     <div ref={ref} className="paper ruled album" style={{ aspectRatio: `${PAPER_W} / ${PAPER_H}` }}>
       {!asleep && placed.length > 0 && <button type="button" className="album-tap" aria-label="加相片" onClick={tapPaper} />}
@@ -104,7 +133,15 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
                 key={o.uid}
                 type="button"
                 className="album-photo"
-                style={{ left: o.x - o.w / 2, top: o.y - o.h / 2, width: o.w, height: o.h, transform: `rotate(${o.rot.toFixed(2)}deg)` }}
+                data-uid={o.uid}
+                style={{
+                  left: o.x - o.w / 2,
+                  top: o.y - o.h / 2,
+                  width: o.w,
+                  height: o.h,
+                  transform: `rotate(${o.rot.toFixed(2)}deg)`,
+                  visibility: o.uid === editing ? 'hidden' : undefined,
+                }}
                 onClick={() => setOpen(p)}
                 aria-label={`看大圖：${fullDate(p.at)}`}
               >
@@ -122,11 +159,28 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
           <span>{busy ?? '加相片'}</span>
         </button>
       )}
-      {!asleep && placed.length > 0 && (
-        <p className={status ? 'album-status on' : 'album-status'} aria-live="polite">
-          {status && <span>{status}</span>}
+      {!asleep && (placed.length > 0 || undo) && (
+        <p className={status || undo ? 'album-status on' : 'album-status'} aria-live="polite">
+          {undo && !status ? (
+            <span>
+              已刪除一張相 ·{' '}
+              <button
+                type="button"
+                className="album-undo"
+                onClick={() => {
+                  restorePhoto(undo).catch(() => setNote('放不回去，再試一次。'))
+                  setUndo(null)
+                }}
+              >
+                復原
+              </button>
+            </span>
+          ) : (
+            status && <span>{status}</span>
+          )}
         </p>
       )}
+      {layer}
       {open && createPortal(<PhotoViewer photo={open} url={urls.get(open.uid)} onClose={() => setOpen(null)} />, document.body)}
     </div>
   )
