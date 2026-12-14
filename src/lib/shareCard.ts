@@ -4,6 +4,7 @@
 import { MAP_H, MAP_W } from './catalog'
 import type { District } from './progress'
 import type { PlaceGeo } from './places'
+import { loadSvg, type ShareContent } from './shareFrames'
 
 const W = 1080
 const H = 1350
@@ -36,6 +37,33 @@ ${districts.map((d) => `<path d="${d.d}" fill="${complete.has(d.code) ? SEAL : C
 ${litShapes.map((p) => `<path d="${p.d}" fill="${PLACE_FILL}"/>`).join('')}
 ${districts.map((d) => `<path d="${d.d}" fill="none" stroke="${NAVY}" stroke-width="${1.6 * k}" stroke-linejoin="round"/>`).join('')}
 </svg>`
+}
+
+/** 邊框用的地圖內容（lib/shareFrames.ts）：地圖先畫成一張 1200 闊的圖，三個數字另外給邊框寫 */
+export async function mapContent(districts: District[], places: PlaceGeo[], lit: Set<string>, stats: CardStats, now = Date.now()): Promise<ShareContent> {
+  const w = 1200
+  const h = Math.round((w * MAP_H) / MAP_W)
+  const img = await loadSvg(mapSvg(districts, places, lit, w * 0.75))
+  const cv = document.createElement('canvas')
+  cv.width = w
+  cv.height = h
+  cv.getContext('2d')!.drawImage(img, 0, 0, w, h)
+  return {
+    kind: 'map',
+    img: cv,
+    w,
+    h,
+    title: '點亮香港',
+    eyebrow: '遊歷護照 · 我的香港',
+    stats: [
+      ['已點亮', String(stats.lit), '/ 18 區'],
+      ['地方', String(stats.places), `/ ${stats.placeTotal}`],
+      ['景點章', String(stats.stamps), `/ ${stats.total}`],
+    ],
+    line: `${stats.lit} 區 · ${stats.places} 個地方 · ${stats.stamps} 枚章`,
+    date: now,
+    complete: stats.places >= stats.placeTotal,
+  }
 }
 
 const loadImage = (src: string) =>
@@ -154,15 +182,28 @@ export async function makeShareCard(districts: District[], places: PlaceGeo[], l
   return new File([blob], `點亮香港-${hkDate(now)}.png`, { type: 'image/png' })
 }
 
-/** 分享（手機）或存起來（電腦）。要在按鈕的 onClick 裏直接叫（iPhone 只准按了馬上分享） */
-export async function shareCard(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  if (navigator.canShare?.({ files: [file] })) {
+/** App 的網址（分享時附上，朋友按了就打開） */
+export const appLink = () => new URL(import.meta.env.BASE_URL, location.origin).href
+
+/**
+ * 分享（手機）或存起來（電腦）。要在按鈕的 onClick 裏直接叫（iPhone 只准按了馬上分享）。
+ * 圖 + 一句帶網址的字一起送（WhatsApp 會連網址一起發）；同時把網址複製好——IG 限時動態網頁沒法自動附連結，
+ * 用戶加 IG 的「連結」貼紙、長按貼上就行。2026-12-14 Chris 在 iPhone 用測試頁（public/check/share-test.html）試過：
+ * 先叫複製（不等）、馬上叫分享，兩樣都成功；IG 照樣在分享選單裏。
+ */
+export async function shareCard(file: File, text: string): Promise<{ result: 'shared' | 'downloaded' | 'cancelled'; copied: boolean }> {
+  const copying = navigator.clipboard?.writeText(appLink()).then(
+    () => true,
+    () => false,
+  ) ?? Promise.resolve(false)
+  const data = navigator.canShare?.({ files: [file], text }) ? { files: [file], text } : navigator.canShare?.({ files: [file] }) ? { files: [file] } : null
+  if (data) {
     try {
-      await navigator.share({ files: [file], title: '點亮香港' })
-      return 'shared'
+      await navigator.share(data)
+      return { result: 'shared', copied: await copying }
     } catch (e) {
       const why = (e as DOMException).name
-      if (why === 'AbortError' || why === 'InvalidStateError') return 'cancelled'
+      if (why === 'AbortError' || why === 'InvalidStateError') return { result: 'cancelled', copied: await copying }
     }
   }
   const url = URL.createObjectURL(file)
@@ -173,5 +214,5 @@ export async function shareCard(file: File): Promise<'shared' | 'downloaded' | '
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
-  return 'downloaded'
+  return { result: 'downloaded', copied: await copying }
 }

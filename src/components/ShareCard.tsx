@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { loadPlaces } from '../lib/places'
-import { makeShareCard, shareCard } from '../lib/shareCard'
+import { appLink, makeShareCard, shareCard } from '../lib/shareCard'
 import { summary, useDistricts, useLitPlaces } from '../lib/progress'
 
 export function ShareCardSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -71,8 +71,12 @@ export function ShareCardSheet({ open, onClose }: { open: boolean; onClose: () =
             onClick={() => {
               if (!file || sharing) return
               setSharing(true)
-              shareCard(file)
-                .then((r) => r === 'downloaded' && setNote('已經存到「下載」。'))
+              shareCard(file, `我的香港地圖 · 點亮香港 ${appLink()}`)
+                .then(({ result, copied }) => {
+                  if (result === 'downloaded') setNote('已經存到「下載」。')
+                  // IG 限時動態不會自動帶網址：告訴用戶網址已經複製好，加「連結」貼紙貼上就行
+                  else if (result === 'shared' && copied) setNote('網址已複製，發限時動態時加「連結」貼紙就可以貼上。')
+                })
                 .finally(() => setSharing(false))
             }}
           >

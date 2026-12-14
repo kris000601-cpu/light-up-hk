@@ -6,6 +6,7 @@ import { MePage } from './pages/MePage'
 import { BookPage } from './pages/BookPage'
 import { HOME_MOCK_REVEALED, HerePage } from './pages/HerePage'
 import { StampPreview } from './pages/StampPreview'
+import { FramePreview } from './pages/FramePreview'
 import { mockStamps } from './lib/stamps'
 import { MOCK_LIT, MOCK_STAMPS, manyStamps } from './lib/mockData'
 import { mockLit } from './lib/lit'
@@ -16,6 +17,8 @@ import { takeReopen } from './lib/updates'
 const params = new URLSearchParams(window.location.search)
 // 內部預覽：網址加 ?stamps=preview 看 8 個章面圖案（App 裏沒有入口）
 const PREVIEW = params.get('stamps') === 'preview'
+// 內部預覽：?frames=preview（配 ?mock=1）看分享卡片的六款邊框
+const FRAME_PREVIEW = params.get('frames') === 'preview'
 // 設計稿截圖：?mock=1 用假印章（&many=1 = 每個景點兩個章，測章多了會不會慢）；?tab=book / me / map 直接打開那一格（地圖的 ?d=E 也會打開地圖）
 if (params.get('mock') === '1') {
   mockStamps(params.get('many') === '1' ? manyStamps() : MOCK_STAMPS)
@@ -47,6 +50,7 @@ export default function App() {
     if (!nav.spotId && !nav.anchor) clearNav()
   }, [nav])
   if (PREVIEW) return <StampPreview />
+  if (FRAME_PREVIEW) return <FramePreview />
 
   return (
     <div className="app">
