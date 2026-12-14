@@ -1,6 +1,6 @@
 // 測試數據（測試模式蓋的章、用假位置點亮的地方）：一鍵清走。
 // 章、地方、相片在同一個交易裏刪，要麼全刪，要麼都不刪。開關測試模式本身在 testMode.ts。
-import { LIT, PHOTOS, STAMPS, transact } from './db'
+import { LIT, PHOTOS, PLACES, STAMPS, transact } from './db'
 import { reloadLit } from './lit'
 import { reloadPhotos } from './photos'
 import { reloadStamps, stampsMocked, type Stamp } from './stamps'
@@ -15,7 +15,7 @@ export async function clearTestData() {
     await Promise.all([reloadStamps({ dropTest: true }), reloadLit({ dropTest: true })])
     return
   }
-  await transact<void, [typeof STAMPS, typeof LIT, typeof PHOTOS]>([STAMPS, LIT, PHOTOS], 'readwrite', ([store, litStore, photoStore], done) => {
+  await transact<void, [typeof STAMPS, typeof LIT, typeof PHOTOS, typeof PLACES]>([STAMPS, LIT, PHOTOS, PLACES], 'readwrite', ([store, litStore, photoStore, placeStore], done) => {
     done()
     store.getAll().onsuccess = (e) => {
       const all = (e.target as IDBRequest<Stamp[]>).result
@@ -24,7 +24,10 @@ export async function clearTestData() {
       photoStore.openCursor().onsuccess = (ev) => {
         const cur = (ev.target as IDBRequest<IDBCursorWithValue | null>).result
         if (!cur) return
-        if (!keep.has(cur.value.spotId)) cur.delete()
+        if (!keep.has(cur.value.spotId)) {
+          cur.delete()
+          placeStore.delete(cur.primaryKey) // 它在紀念冊的位置
+        }
         cur.continue()
       }
     }

@@ -146,6 +146,23 @@
   background: none;
   box-shadow: 0 1px 2px rgba(20, 26, 36, 0.22), 0 6px 14px rgba(20, 26, 36, 0.1);
 }
+.album-photo,
+.album-photo img {
+  /* iPhone：長按相片不要變成系統的「拖走圖片」（會打斷我們的拖動） */
+  -webkit-user-drag: none;
+}
+/* 測試模式：紙頂一行除錯（最近一下怎樣判斷、存好了沒有；見 PhotoBack.tsx） */
+.album-debug {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 4px;
+  z-index: 2;
+  font: 10px/1.4 ui-monospace, Menlo, monospace;
+  color: var(--sub);
+  pointer-events: none;
+  word-break: break-all;
+}
 .album-photo img {
   display: block;
   width: 100%;

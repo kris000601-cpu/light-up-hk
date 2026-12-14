@@ -1,16 +1,20 @@
-// 手機裏的數據庫（IndexedDB）：印章（stamps）、點亮的地方（lit）、紀念冊的相片（photos）。不上網。
+// 手機裏的數據庫（IndexedDB）：印章（stamps）、點亮的地方（lit）、紀念冊的相片（photos）和相片的位置（places）。不上網。
 //
 // 版本記錄（只能往上加，每一步都要能從舊版升上來，關係到用戶已經蓋的章）：
 // · v1：stamps 表（自增 id，按 spotId 索引）
 // · v2：每枚章補上全球唯一的 uid（舊記錄在升級時補）
 // · v3（M3，2026-11-24）：lit 表，一個地方一條（keyPath = place）
 // · v4（M4，2026-12-13）：photos 表，紀念冊的相片（keyPath = uid，按 spotId 索引）；只加新表，章和地方不動
+// · v5（2026-12-14）：places 表，紀念冊裏人手擺過的位置（keyPath = 相片 uid，按 spotId 索引；一條只有幾個數字）。
+//   以前位置存在相片那條記錄裏，每擺一次就要連相片（Blob）一起重寫：iPhone 重寫從數據庫讀出來的 Blob 有時會失敗
+//   （WebKit bug 235687），失敗了整頁相片就退回上次存好的位置——即「拖完彈回去」。舊記錄裏的 place 照讀（沒有新記錄時用）
 const DB_NAME = 'light-up-hk'
-const DB_VERSION = 4
+const DB_VERSION = 5
 export const STAMPS = 'stamps'
 export const LIT = 'lit'
 export const PHOTOS = 'photos'
-export type StoreName = typeof STAMPS | typeof LIT | typeof PHOTOS
+export const PLACES = 'places'
+export type StoreName = typeof STAMPS | typeof LIT | typeof PHOTOS | typeof PLACES
 
 export function uuid(): string {
   if (crypto.randomUUID) return crypto.randomUUID()
@@ -44,6 +48,8 @@ function db(): Promise<IDBDatabase> {
       if (e.oldVersion < 3) d.createObjectStore(LIT, { keyPath: 'place' })
       // v4：紀念冊的相片
       if (e.oldVersion < 4) d.createObjectStore(PHOTOS, { keyPath: 'uid' }).createIndex('spotId', 'spotId')
+      // v5：紀念冊相片的位置（跟相片分開存：擺相片時不用重寫相片）
+      if (e.oldVersion < 5) d.createObjectStore(PLACES, { keyPath: 'uid' }).createIndex('spotId', 'spotId')
     }
     req.onsuccess = () => {
       const d = req.result

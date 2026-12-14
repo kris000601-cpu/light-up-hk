@@ -5,7 +5,7 @@
 //   · 先列出找到的景點，讓用戶自己揀要哪幾個，按了才寫進手機
 // 全部在手機上計算，相片不上傳、不存起來（照片紀念冊另外做）。
 import { SPOTS, type Spot } from './catalog'
-import { LIT, PHOTOS, STAMPS, transact, uuid } from './db'
+import { LIT, PHOTOS, PLACES, STAMPS, transact, uuid } from './db'
 import type { PhotoMeta } from './exif'
 import { mergeLit, reloadLit, type Lit } from './lit'
 import { reloadPhotos } from './photos'
@@ -139,7 +139,7 @@ export async function deleteBackfill(stamp: Stamp): Promise<void> {
   if (!stamp.backfill || stampsMocked()) return
   const release = holdUpdates()
   try {
-    await transact<void, [typeof STAMPS, typeof PHOTOS]>([STAMPS, PHOTOS], 'readwrite', ([store, photoStore], done) => {
+    await transact<void, [typeof STAMPS, typeof PHOTOS, typeof PLACES]>([STAMPS, PHOTOS, PLACES], 'readwrite', ([store, photoStore, placeStore], done) => {
       done()
       store.getAll().onsuccess = (e) => {
         const all = (e.target as IDBRequest<Stamp[]>).result
@@ -151,6 +151,7 @@ export async function deleteBackfill(stamp: Stamp): Promise<void> {
           const cur = (ev.target as IDBRequest<IDBCursor | null>).result
           if (!cur) return
           photoStore.delete(cur.primaryKey)
+          placeStore.delete(cur.primaryKey) // 相片在紀念冊的位置（places 表的 key 也是相片 uid）
           cur.continue()
         }
       }

@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PAPER_H, PAPER_W, fullDate } from '../lib/book'
 import { albumLayout, type Place } from '../lib/album'
-import { MAX_PER_SPOT, addPhotos, deletePhoto, restorePhoto, savePlaces, type Photo } from '../lib/photos'
+import { MAX_PER_SPOT, addPhotos, deletePhoto, keepForUndo, restorePhoto, savePlaces, type Photo } from '../lib/photos'
 import type { Stamp } from '../lib/stamps'
+import { useTestMode } from '../lib/testMode'
 import { useWidth } from '../lib/useWidth'
 import { useAlbumEdit, type AlbumEditResult } from './AlbumEdit'
 
@@ -102,44 +103,65 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
     const t = setTimeout(() => setUndo(null), 5000)
     return () => clearTimeout(t)
   }, [undo])
-  /** 擺好一張：這一頁全部相片的位置都記下來（以後不再自動重排），擺的那張放到最上面 */
+  // 測試模式：紙下面一行寫出最近一下怎樣判斷、存好了沒有（iPhone 上再遇到怪事，截圖這一行就知道是哪一步）
+  const test = useTestMode()
+  const [debug, setDebug] = useState('')
+  /** 擺好一張：這一頁全部相片的位置都記下來（以後不再自動重排），擺的那張放到最上面。位置一定照放手的地方 */
   const onMove = (r: AlbumEditResult) => {
     const ph = byUid.get(r.uid)
     if (!ph || !photos) return
     const base = new Map<string, Place>()
     for (const o of placed) base.set(o.uid, byUid.get(o.uid)?.place ?? { x: o.x, y: o.y, w: o.w, rot: o.rot, z: o.z })
+    const was = base.get(r.uid)!
     const zs = [...base.values()].map((p) => p.z)
     const top = Math.max(0, ...zs) + 1
     const bottom = Math.min(0, ...zs) - 1
     const pose = { x: r.x, y: r.y, w: r.w, rot: r.rot } // AlbumEdit 已經按放手的地方整理好（tidyPlace）
-    // 拖過 / 捏過 → 最上面。長按不動 = 換層（2026-12-14 Chris：「換位或者換回來」）：
-    // 先試放到最上面；畫面上的疊法沒變（本來就在上面、或者上來會蓋死別的相、被 reachableOrder 放回去）就試放到最下面；都不變就不用存
-    let z = top
+    const same = Math.abs(pose.x - was.x) < 0.01 && Math.abs(pose.y - was.y) < 0.01 && Math.abs(pose.w - was.w) < 0.01 && Math.abs(pose.rot - was.rot) < 0.01
+    const now = placed.map((o) => o.uid).join()
+    const shown = (zz: number) =>
+      albumLayout(photos.map((p) => ({ ...p, place: p.uid === r.uid ? { ...pose, z: zz } : base.get(p.uid) })))
+        .map((o) => o.uid)
+        .join()
+    // 拖過 / 捏過 → 最上面（本來就在最上面就不用改次序）。長按不動 = 換層（2026-12-14 Chris：「換位或者換回來」）：
+    // 先試放到最上面；畫面上的疊法沒變（本來就在上面、或者上來會蓋死別的相、被 reachableOrder 放回去）就試放到最下面；都不變就照舊
+    let z = placed.at(-1)?.uid === r.uid && was.z === Math.max(...zs) ? was.z : top
+    let what = '放上面'
     if (r.still) {
-      const shown = (zz: number) =>
-        albumLayout(photos.map((p) => ({ ...p, place: p.uid === r.uid ? { ...pose, z: zz } : base.get(p.uid) })))
-          .map((o) => o.uid)
-          .join()
-      const now = placed.map((o) => o.uid).join()
       if (shown(top) !== now) z = top
-      else if (shown(bottom) !== now) z = bottom
-      else return
+      else if (shown(bottom) !== now) {
+        z = bottom
+        what = '換到下面'
+      } else {
+        z = was.z
+        what = '次序不變'
+      }
+    }
+    if (same && z === was.z) {
+      if (test) setDebug(`${r.info} · 沒有變`)
+      return
     }
     const m = new Map<string, Place>()
     for (const o of placed) if (!byUid.get(o.uid)?.place) m.set(o.uid, base.get(o.uid)!)
     m.set(r.uid, { ...pose, z })
-    savePlaces(ph.spotId, m)
+    const line = `${r.info} · ${what}`
+    if (test) setDebug(`${line} · 存緊`)
+    savePlaces(ph.spotId, m).then((ok) => {
+      if (test) setDebug(`${line} · ${ok ? '已存' : '未存到，會再試（畫面不變）'}`)
+    })
   }
   // 拖去刪除、數據庫還在刪的那張：先藏着（不然替身一收起，它會在原位閃一下才消失）
   const [dropping, setDropping] = useState<string | null>(null)
-  const onDelete = (uid: string) => {
+  const onDelete = async (uid: string) => {
     const ph = byUid.get(uid)
     if (!ph) return
     setDropping(uid)
+    // 「復原」用的那份先讀進記憶體（刪了之後就讀不到；原樣寫回去在 iPhone 上也可能失敗）
+    const keep = await keepForUndo(ph).catch(() => null)
     deletePhoto(ph).then(
       () => {
         setDropping(null)
-        setUndo(ph)
+        if (keep) setUndo(keep)
       },
       () => {
         setDropping(null)
@@ -206,6 +228,11 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
             status && <span>{status}</span>
           )}
         </p>
+      )}
+      {test && !asleep && placed.length > 0 && (
+        <div className="album-debug" aria-hidden="true">
+          {__BUILD__} · {debug || '長按相片拖動'}
+        </div>
       )}
       {layer}
       {open && createPortal(<PhotoViewer photo={open} url={urls.get(open.uid)} onClose={() => setOpen(null)} />, document.body)}

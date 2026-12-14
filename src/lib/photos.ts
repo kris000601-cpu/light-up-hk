@@ -4,7 +4,7 @@
 // · 相片只存在這部手機（IndexedDB 的 photos 表），縮到長邊最多 1600 像素的 JPEG，不上傳
 // · 跟章一起備份（備份 v4，見 backup.ts）
 import { useSyncExternalStore } from 'react'
-import { MOCK, PHOTOS, transact, uuid } from './db'
+import { MOCK, PHOTOS, PLACES, transact, uuid } from './db'
 import { readPhotoMeta } from './exif'
 import type { Stamp } from './stamps'
 import { holdUpdates } from './updates'
@@ -46,6 +46,26 @@ const inflight = new Set<string>()
 /** 讀失敗的景點：當沒有相片顯示，回到前台時再讀（iPhone 從後台回來，數據庫連接可能剛斷過） */
 const failed = new Set<string>()
 
+/** places 表的一條：一張相片在紀念冊那一頁的位置（keyPath = 相片 uid） */
+interface PlaceRec {
+  uid: string
+  spotId: string
+  place: Place
+}
+
+/**
+ * 擺好了、還沒確定寫進數據庫的位置（相片 uid → 記錄）。畫面一直照這裏顯示：
+ * 寫不進就過一陣再寫，永遠不把畫面退回去（2026-12-14 Chris：「拖動後直接彈回去」）
+ */
+const pending = new Map<string, PlaceRec>()
+
+/** 相片記錄 + places 表的位置（新的優先）+ 還沒寫進去的位置（最新） */
+function withPlaces(list: Photo[], recs: PlaceRec[]): Photo[] {
+  const at = new Map(recs.map((r) => [r.uid, r.place]))
+  for (const [uid, r] of pending) at.set(uid, r.place)
+  return list.map((p) => (at.has(p.uid) ? { ...p, place: at.get(p.uid) } : p))
+}
+
 async function load(spotId: string) {
   if (MOCK) {
     if (!cache.has(spotId)) {
@@ -57,8 +77,11 @@ async function load(spotId: string) {
   if (inflight.has(spotId)) return
   inflight.add(spotId)
   try {
-    const list = await transact<Photo[], [typeof PHOTOS]>([PHOTOS], 'readonly', ([s], done) => {
-      s.index('spotId').getAll(spotId).onsuccess = (e) => done((e.target as IDBRequest<Photo[]>).result)
+    const list = await transact<Photo[], [typeof PHOTOS, typeof PLACES]>([PHOTOS, PLACES], 'readonly', ([s, pl], done) => {
+      s.index('spotId').getAll(spotId).onsuccess = (e) => {
+        const photos = (e.target as IDBRequest<Photo[]>).result
+        pl.index('spotId').getAll(spotId).onsuccess = (ev) => done(withPlaces(photos, (ev.target as IDBRequest<PlaceRec[]>).result))
+      }
     })
     cache.set(spotId, list.sort((a, b) => a.at - b.at))
     failed.delete(spotId)
@@ -73,7 +96,9 @@ async function load(spotId: string) {
 
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !failed.size) return
+    if (document.visibilityState !== 'visible') return
+    if (pending.size) flushPlaces() // 上次寫不進的位置：回到前台再寫
+    if (!failed.size) return
     const ids = [...failed]
     failed.clear()
     ids.forEach((id) => {
@@ -100,11 +125,14 @@ export function usePhotos(spotId: string | null): Photo[] | null {
   return got
 }
 
-/** 全部相片（備份用） */
+/** 全部相片（備份用；連最新的位置） */
 export async function allPhotos(): Promise<Photo[]> {
   if (MOCK) return [...cache.values()].flat()
-  return transact<Photo[], [typeof PHOTOS]>([PHOTOS], 'readonly', ([s], done) => {
-    s.getAll().onsuccess = (e) => done((e.target as IDBRequest<Photo[]>).result)
+  return transact<Photo[], [typeof PHOTOS, typeof PLACES]>([PHOTOS, PLACES], 'readonly', ([s, pl], done) => {
+    s.getAll().onsuccess = (e) => {
+      const photos = (e.target as IDBRequest<Photo[]>).result
+      pl.getAll().onsuccess = (ev) => done(withPlaces(photos, (ev.target as IDBRequest<PlaceRec[]>).result))
+    }
   })
 }
 
@@ -204,42 +232,92 @@ export async function addPhotos(spotId: string, stamps: Stamp[], files: File[], 
   return list.length
 }
 
-/** 記下相片在紙上的位置（拖動、縮放之後）。先改畫面（放手時相片不會跳回去），再寫進數據庫 */
-export async function savePlaces(spotId: string, places: Map<string, Place>): Promise<void> {
+/** 正在寫位置；寫的途中又擺了：寫完再寫一次 */
+let writing: Promise<boolean> | null = null
+let again = false
+let retryTimer = 0
+let retries = 0
+
+/** 把還沒寫進去的位置寫進 places 表（只寫幾個數字，不碰相片）。回傳寫進去沒有 */
+function flushPlaces(): Promise<boolean> {
+  if (MOCK || !pending.size) return Promise.resolve(true)
+  if (writing) {
+    again = true
+    return writing
+  }
+  clearTimeout(retryTimer)
+  const batch = [...pending.values()]
+  writing = transact<void, [typeof PLACES]>([PLACES], 'readwrite', ([s], done) => {
+    done()
+    for (const r of batch) s.put(r)
+  }).then(
+    () => {
+      // 寫進去了：寫的途中沒有再擺過的才可以拿走（再擺過的是新的位置，下一次寫）
+      for (const r of batch) if (pending.get(r.uid) === r) pending.delete(r.uid)
+      retries = 0
+      return true
+    },
+    () => {
+      // 寫不進（例如 iPhone 剛在後台關了數據庫連接）：畫面不動，過一陣再寫；回到前台也會再寫
+      retries++
+      retryTimer = window.setTimeout(flushPlaces, Math.min(30_000, 1000 * 2 ** Math.min(retries, 5)))
+      return false
+    },
+  )
+  const w = writing
+  return w.finally(() => {
+    writing = null
+    if (again) {
+      again = false
+      flushPlaces()
+    }
+  })
+}
+
+/**
+ * 記下相片在紙上的位置（拖動、縮放之後）。畫面馬上改，之後才寫進數據庫；寫不進也不會把畫面退回去，會再寫。
+ * 回傳第一次寫進去沒有（測試模式的除錯行用）
+ */
+export function savePlaces(spotId: string, places: Map<string, Place>): Promise<boolean> {
   const next = (cache.get(spotId) ?? []).map((p) => (places.has(p.uid) ? { ...p, place: places.get(p.uid) } : p))
   cache.set(spotId, next)
   emit()
-  if (MOCK) return
-  try {
-    await transact<void, [typeof PHOTOS]>([PHOTOS], 'readwrite', ([s], done) => {
-      done()
-      for (const p of next) if (places.has(p.uid)) s.put(p)
-    })
-  } catch {
-    // 寫不進：重新讀，畫面回到數據庫裏的樣子（不要讓你以為擺好了）
-    cache.delete(spotId)
-    load(spotId)
-  }
+  if (MOCK) return Promise.resolve(true)
+  for (const [uid, place] of places) pending.set(uid, { uid, spotId, place })
+  return flushPlaces()
 }
 
-/** 放回剛刪掉的相片（拖去刪除之後按「復原」） */
+/**
+ * 準備「復原」用的相片：先把相片讀進記憶體（要在刪之前做）。
+ * 從數據庫讀出來的 Blob 刪了之後可能讀不到，原樣寫回去在 iPhone 上也可能失敗（WebKit bug 235687）
+ */
+export async function keepForUndo(p: Photo): Promise<Photo> {
+  if (MOCK) return p
+  const blob = new Blob([await p.blob.arrayBuffer()], { type: p.blob.type || 'image/jpeg' })
+  return { ...p, blob }
+}
+
+/** 放回剛刪掉的相片（拖去刪除之後按「復原」；p 由 keepForUndo 準備） */
 export async function restorePhoto(p: Photo): Promise<void> {
   if (!MOCK)
-    await transact<void, [typeof PHOTOS]>([PHOTOS], 'readwrite', ([s], done) => {
+    await transact<void, [typeof PHOTOS, typeof PLACES]>([PHOTOS, PLACES], 'readwrite', ([s, pl], done) => {
       done()
       s.put(p)
+      if (p.place) pl.put({ uid: p.uid, spotId: p.spotId, place: p.place } satisfies PlaceRec)
     })
   cache.set(p.spotId, [...(cache.get(p.spotId) ?? []).filter((x) => x.uid !== p.uid), p].sort((a, b) => a.at - b.at))
   emit()
 }
 
-/** 刪一張相片（只刪相片，章不動） */
+/** 刪一張相片（只刪相片和它的位置，章不動） */
 export async function deletePhoto(p: Photo): Promise<void> {
   if (!MOCK)
-    await transact<void, [typeof PHOTOS]>([PHOTOS], 'readwrite', ([s], done) => {
+    await transact<void, [typeof PHOTOS, typeof PLACES]>([PHOTOS, PLACES], 'readwrite', ([s, pl], done) => {
       done()
       s.delete(p.uid)
+      pl.delete(p.uid)
     })
+  pending.delete(p.uid)
   cache.set(p.spotId, (cache.get(p.spotId) ?? []).filter((x) => x.uid !== p.uid))
   emit()
 }
