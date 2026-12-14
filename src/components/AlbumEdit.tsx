@@ -3,6 +3,7 @@
 // · 兩隻手指 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按。只要有一隻按在相片上就算：
 //   兩隻同時落下、先後落下、另一隻在紙外都可以（相片大過紙時，兩指張開去縮，常常是這樣）
 // · 提起之後下面出現一個圓圈（垃圾桶），拖到上面放手 = 刪除（紙底會有「復原」）
+// · 長按放手、沒有動 = 換層：能上來就上來，上來了畫面也不變就放到最下面（見 finish、PhotoBack 的 onMove）
 // · 輕按一下照舊看大圖；沒有長按的橫掃照舊翻頁、上下捲照舊捲
 //
 // 不設限制（2026-12-14 Chris：「愛拉到哪兒拉到哪兒，拉出去了就顯示一半，像 IG；整個動線絲滑就行」）：
@@ -68,6 +69,9 @@ interface Gesture {
   /** 紙在畫面上的範圍（提起時量一次：提起後頁面不會捲） */
   box: Box
   armed: boolean
+  /** 提起之後手指走得最遠的距離（像素），和有沒有用過兩隻手指：用來分「換層」（長按不動）和「擺位置」 */
+  far: number
+  two: boolean
 }
 
 export interface AlbumEditResult {
@@ -77,6 +81,8 @@ export interface AlbumEditResult {
   y: number
   w: number
   rot: number
+  /** 長按放手、沒有動過 = 換層（位置不變）：由 PhotoBack 決定上來還是下去 */
+  still?: boolean
 }
 
 /** 紙在畫面上的範圍（紙的內框：相片按這裏畫、也按這裏裁） */
@@ -242,16 +248,30 @@ export function useAlbumEdit(
       }
       const r = x.box
       const k = x.k
-      const p = moved(x)
-        ? tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw, r.height / k)
-        : null
-      // 放下：替身回到紙上的樣子（1.05 倍 → 1、陰影變淺）；整張拖出了紙外的話同時挪回來露出一截。
-      // 角度只是化成 ±180，樣子一樣，不用動
-      const to = p ? { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: x.cur.rot } : x.cur
+      // 疊放次序（2026-12-14 Chris：「不管在上在下，還是換位或者換回來，都可以隨意挪動」）：
+      // · 拖過、捏過 → 放到最上面
+      // · 長按放手、沒有動（只用一隻手指，手指晃不夠 SLOP）= 換層，位置一點不變：
+      //   能上來就上來；上來了畫面也不會變（已經在上面、或者上來會蓋死別的相）就放到最下面，露出下面那張
+      //   （兩張都大到蓋滿整張紙時，下面那張一點都露不出來，只有這樣才拿得到它；長按一下換過來，再長按一下換回去）。PhotoBack 決定
+      const still = !x.two && x.far <= SLOP
+      const placed = o.current.placed
+      const was = placed.find((q) => q.uid === x.uid)
+      const onTop = placed.at(-1)?.uid === x.uid
+      let p: { x: number; y: number; w: number; rot: number } | null = null
+      let to = x.cur
+      if (still && was) {
+        if (placed.length > 1) p = { x: was.x, y: was.y, w: was.w, rot: was.rot }
+        to = x.start // 手指晃過的那幾像素不算：放回原位
+      } else if (moved(x) || !onTop) {
+        p = tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw, r.height / k)
+        // 放下：替身回到紙上的樣子（1.05 倍 → 1、陰影變淺）；整張拖出了紙外的話同時挪回來露出一截。
+        // 角度只是化成 ±180，樣子一樣，不用動
+        to = { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: x.cur.rot }
+      }
       gh?.classList.add('settle')
       drawPose(to, x.hw)
       settling.current = window.setTimeout(() => {
-        if (p) o.current.onMove({ uid: x.uid, x: p.x, y: p.y, w: p.w, rot: p.rot })
+        if (p) o.current.onMove({ uid: x.uid, x: p.x, y: p.y, w: p.w, rot: p.rot, still })
         done(r)
       }, LAND_MS)
     }
@@ -286,6 +306,7 @@ export function useAlbumEdit(
       const x = g.current
       if (x) {
         x.last = t
+        if (t.length >= 2) x.two = true
         if (!x.on && t.length >= 2) {
           // 第二隻手指在長按之前落下：兩隻手指一起決定捏哪一張（先落下那隻只早了幾毫秒，不算數）
           clearTimeout(x.timer)
@@ -316,6 +337,8 @@ export function useAlbumEdit(
         k: 1,
         box: { left: 0, top: 0, width: 0, height: 0 },
         armed: false,
+        far: 0,
+        two,
       }
       if (two) {
         lift() // 兩指一起落下：馬上縮放
@@ -342,10 +365,12 @@ export function useAlbumEdit(
         return
       }
       e.preventDefault()
+      if (t.length >= 2) x.two = true
       // 先量垃圾桶（讀），再改替身（寫）：不要每一格都逼瀏覽器重新排版
       const tr = trash.current?.getBoundingClientRect()
       if (!x.grip || x.grip.n !== Math.min(2, t.length)) regrip(x, t)
       follow(x, t)
+      x.far = Math.max(x.far, Math.hypot(x.cur.cx - x.start.cx, x.cur.cy - x.start.cy))
       draw()
       const arm = !!tr && t.length === 1 && Math.hypot(t[0].x - (tr.left + tr.width / 2), t[0].y - (tr.top + tr.height / 2)) < TRASH_R
       if (arm !== x.armed) {

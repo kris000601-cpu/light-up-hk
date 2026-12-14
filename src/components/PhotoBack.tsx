@@ -105,11 +105,29 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
   /** 擺好一張：這一頁全部相片的位置都記下來（以後不再自動重排），擺的那張放到最上面 */
   const onMove = (r: AlbumEditResult) => {
     const ph = byUid.get(r.uid)
-    if (!ph) return
-    const z = Math.max(0, ...placed.map((o) => o.z)) + 1
+    if (!ph || !photos) return
+    const base = new Map<string, Place>()
+    for (const o of placed) base.set(o.uid, byUid.get(o.uid)?.place ?? { x: o.x, y: o.y, w: o.w, rot: o.rot, z: o.z })
+    const zs = [...base.values()].map((p) => p.z)
+    const top = Math.max(0, ...zs) + 1
+    const bottom = Math.min(0, ...zs) - 1
+    const pose = { x: r.x, y: r.y, w: r.w, rot: r.rot } // AlbumEdit 已經按放手的地方整理好（tidyPlace）
+    // 拖過 / 捏過 → 最上面。長按不動 = 換層（2026-12-14 Chris：「換位或者換回來」）：
+    // 先試放到最上面；畫面上的疊法沒變（本來就在上面、或者上來會蓋死別的相、被 reachableOrder 放回去）就試放到最下面；都不變就不用存
+    let z = top
+    if (r.still) {
+      const shown = (zz: number) =>
+        albumLayout(photos.map((p) => ({ ...p, place: p.uid === r.uid ? { ...pose, z: zz } : base.get(p.uid) })))
+          .map((o) => o.uid)
+          .join()
+      const now = placed.map((o) => o.uid).join()
+      if (shown(top) !== now) z = top
+      else if (shown(bottom) !== now) z = bottom
+      else return
+    }
     const m = new Map<string, Place>()
-    for (const o of placed) if (!byUid.get(o.uid)?.place) m.set(o.uid, { x: o.x, y: o.y, w: o.w, rot: o.rot, z: o.z })
-    m.set(r.uid, { x: r.x, y: r.y, w: r.w, rot: r.rot, z }) // AlbumEdit 已經按放手的地方整理好（tidyPlace）
+    for (const o of placed) if (!byUid.get(o.uid)?.place) m.set(o.uid, base.get(o.uid)!)
+    m.set(r.uid, { ...pose, z })
     savePlaces(ph.spotId, m)
   }
   // 拖去刪除、數據庫還在刪的那張：先藏着（不然替身一收起，它會在原位閃一下才消失）
