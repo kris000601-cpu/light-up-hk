@@ -15,6 +15,8 @@ export function ShareCardSheet({ open, onClose }: { open: boolean; onClose: () =
   const [note, setNote] = useState<string | null>(null)
   // 分享選單彈出來之前不准再按（連按兩下 iPhone 會報錯，以前會跌去多下載一次）
   const [sharing, setSharing] = useState(false)
+  // 畫不出來時按「再試一次」重畫
+  const [attempt, setAttempt] = useState(0)
 
   // 打開時畫一次（進度在面板開着時不會變）
   useEffect(() => {
@@ -33,8 +35,8 @@ export function ShareCardSheet({ open, onClose }: { open: boolean; onClose: () =
     return () => {
       alive = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在打開時畫
-  }, [open])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在打開時（或按了再試一次）畫
+  }, [open, attempt])
   // 關掉時放掉預覽圖
   useEffect(() => {
     if (open || !url) return
@@ -49,7 +51,18 @@ export function ShareCardSheet({ open, onClose }: { open: boolean; onClose: () =
   return (
     <Sheet open={open} label="分享這張地圖" onClose={onClose}>
       <div className="share-card">
-        {url ? <img src={url} alt="我的香港地圖分享卡片" /> : <p className="share-wait">{failed ? '畫不出來，再試一次。' : '正在畫…'}</p>}
+        {url ? (
+          <img src={url} alt="我的香港地圖分享卡片" />
+        ) : failed ? (
+          <p className="share-wait">
+            畫不出來。
+            <button type="button" className="btn-text" onClick={() => setAttempt((n) => n + 1)}>
+              再試一次
+            </button>
+          </p>
+        ) : (
+          <p className="share-wait">正在畫…</p>
+        )}
         <div className="backup-btns">
           <button
             type="button"

@@ -143,9 +143,12 @@ export function MapPage() {
         })}
       </div>
 
-      <button type="button" className="btn-text share-map" disabled={!ready} onClick={() => setSharing(true)}>
-        分享這張地圖
-      </button>
+      {/* 一塊都沒亮時沒有東西好分享（全是 0 的卡片），等亮了第一塊才出現 */}
+      {ready && s.places > 0 && (
+        <button type="button" className="btn-text share-map" onClick={() => setSharing(true)}>
+          分享這張地圖
+        </button>
+      )}
 
       <p className="credit">
         區界、地方：選舉管理委員會、民政事務總署（DATA.GOV.HK）；海岸線、景點範圍：

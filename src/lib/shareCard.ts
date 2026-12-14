@@ -132,7 +132,8 @@ export async function makeShareCard(districts: District[], places: PlaceGeo[], l
     const sw = ctx.measureText(' ' + small).width
     const left = cx - (bw + sw) / 2
     ctx.textAlign = 'left'
-    ctx.fillStyle = i === 0 && stats.lit === 18 ? SEAL : INK
+    // 紅色 = 全部集齊（三墨規則）。「已點亮」只要一區有一塊亮了就算，18 區都碰過不等於集齊，所以看全部地方
+    ctx.fillStyle = i === 0 && stats.places >= stats.placeTotal ? SEAL : INK
     ctx.font = `900 64px ${SERIF}`
     ctx.fillText(big, left, y0 + 78)
     ctx.fillStyle = SUB
