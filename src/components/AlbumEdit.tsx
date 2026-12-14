@@ -262,6 +262,24 @@ export function useAlbumEdit(
       return ph && el.contains(ph) ? ph.dataset.uid : undefined
     }
 
+    /**
+     * 兩隻手指要捏哪一張相（每一張相都一樣，不論疊在上面還是下面）：
+     * · 兩隻都按在同一張 → 那一張
+     * · 只有一隻按在相上（另一隻在空白處、紙外）→ 那一張
+     * · 兩隻按在兩張不同的相上（例如想捏下面那張，一隻按到了疊在上面那張的邊）→ 兩指中點下面那張：
+     *   人捏的時候會把兩隻手指放在想捏的東西兩邊；中點不在這兩張上，就揀上面那張
+     * （2026-12-14 Chris：「只有最上面的圖片正常，底下的呢」——以前誰先排在 touches 第一個就捏誰，常常捏到上面那張）
+     */
+    const pickPhoto = (touches: TouchList): string | undefined => {
+      const two = Array.from(touches).slice(0, 2)
+      const [a, b] = two.map((tc) => photoOf(tc.target))
+      if (!a || !b || a === b) return a ?? b
+      const mid = photoOf(document.elementFromPoint((two[0].clientX + two[1].clientX) / 2, (two[0].clientY + two[1].clientY) / 2))
+      if (mid === a || mid === b) return mid
+      const order = Array.from(el.querySelectorAll<HTMLElement>('.album-photo'), (n) => n.dataset.uid)
+      return order.indexOf(a) > order.indexOf(b) ? a : b
+    }
+
     const start = (e: TouchEvent) => {
       if (settling.current) return
       const t = touchPts(e)
@@ -269,16 +287,17 @@ export function useAlbumEdit(
       if (x) {
         x.last = t
         if (!x.on && t.length >= 2) {
+          // 第二隻手指在長按之前落下：兩隻手指一起決定捏哪一張（先落下那隻只早了幾毫秒，不算數）
           clearTimeout(x.timer)
+          x.uid = pickPhoto(e.touches) ?? x.uid
           lift() // 兩指：不用等長按，馬上可以縮放
-        } else if (x.on) regrip(x, t)
+        } else if (x.on) regrip(x, t) // 已經提起（長按了）：加手指也是繼續擺同一張
         if (g.current?.on) e.preventDefault()
         return
       }
-      // 哪一隻手指按在相片上都可以：兩隻同時落下、先按紙外再按相片、一隻在紙外，都算按着這張相
+      // 哪一隻手指按在相片上都可以：兩隻同時落下、先按紙外再按相片、一隻在紙外，都算
       // （2026-12-14 Chris：放大到出界之後，兩指張開去縮，常常同時落下或者有一隻在紙外，以前只認「先一隻按在相上」，縮不回來）
-      let uid: string | undefined
-      for (const tc of Array.from(e.touches)) uid ??= photoOf(tc.target)
+      const uid = pickPhoto(e.touches)
       if (!uid) return
       const zero = { cx: 0, cy: 0, w: 1, rot: 0 }
       const two = t.length >= 2
@@ -312,6 +331,7 @@ export function useAlbumEdit(
       if (!x.on) {
         if (t.length >= 2) {
           clearTimeout(x.timer)
+          x.uid = pickPhoto(e.touches) ?? x.uid
           lift()
           e.preventDefault()
         } else if (Math.hypot(t[0].x - x.sx, t[0].y - x.sy) > SLOP) {
