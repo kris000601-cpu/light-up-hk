@@ -9,14 +9,14 @@
 // 放手再把位置換算回紙上（邏輯尺寸），由 AlbumPage 存起來。
 // 紙有邊，伸出紙外的部分看不到：
 // · 兩指放大最多放到整張相（連轉出來的角）剛好放得進紙（2026-12-13 Chris：做不到的就不要讓它看起來做得到）
-// · 但位置照手指放的地方，可以一半伸出紙外、被紙邊裁掉，放手不彈回（2026-12-13 Chris：IG 也不彈回）；
-//   提起時紙以外的地方蒙上一層紙色，伸出紙外那部分跟着變淡——看到的就是放手後的樣子。
-//   左、右、上拖到只剩一截在紙上就停住（像碰到牆，放手不用彈回）；向下不擋（要拖得到垃圾桶），
-//   向下拖出紙外又沒放到垃圾桶上，放手時才收回來留一截在紙上（lib/album.ts 的 placeBounds、tidyPlace）
+// · 拖的時候可以隨便拖出紙外（像 IG）；提起時紙以外蒙上一層紙色，伸出紙外的部分跟着變淡。
+//   放手時整張相一定回到紙裏面，但不是整張彈回去（2026-12-14 Chris：大了一點也整張彈回，要拖得剛剛好，不人性化）：
+//   拖出紙外 = 想放到紙邊——按紙裏面看得到的那一塊縮細，貼着紙邊放，紙裏面那條邊留在原位，0.2 秒縮過去
+//   （lib/album.ts 的 tidyPlace）
 // · 兩指轉到接近水平即時「吸」正（放手時不會再跳）
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { MIN_W, maxWidth, placeBounds, snapRot, tidyPlace, type Placed } from '../lib/album'
+import { MIN_W, maxWidth, snapRot, tidyPlace, type Placed } from '../lib/album'
 import { PAPER_W } from '../lib/book'
 
 /** 按住多久算長按 */
@@ -57,9 +57,8 @@ interface Gesture {
   hw: number
   /** 紙的縮放（每個邏輯單位幾像素） */
   k: number
-  /** 紙的左上角（畫面座標） */
-  ox: number
-  oy: number
+  /** 紙實際露出來多高（邏輯單位；紙底有一點被框線擠掉） */
+  ph: number
   armed: boolean
 }
 
@@ -107,7 +106,7 @@ function follow(g: Gesture, t: Pt[]) {
     const d = Math.hypot(t[1].x - t[0].x, t[1].y - t[0].y)
     const da = Math.atan2(t[1].y - t[0].y, t[1].x - t[0].x) - r.a
     const rot = snapRot(b.rot + (da * 180) / Math.PI)
-    const w = Math.min(maxWidth(rot, 1 / g.hw) * g.k, Math.max(MIN_W * g.k, (b.w * d) / r.d))
+    const w = Math.min(maxWidth(rot, 1 / g.hw, g.ph) * g.k, Math.max(MIN_W * g.k, (b.w * d) / r.d))
     const s = w / b.w
     const vx = b.cx - r.mx
     const vy = b.cy - r.my
@@ -119,10 +118,6 @@ function follow(g: Gesture, t: Pt[]) {
   } else {
     g.cur = { ...b, cx: b.cx + t[0].x - r.x, cy: b.cy + t[0].y - r.y }
   }
-  // 左、右、上碰到紙邊（只剩一截在紙上）就停，像碰到牆；向下不擋，要拖得到垃圾桶
-  const lim = placeBounds(g.cur.w / g.k, g.cur.rot, 1 / g.hw)
-  g.cur.cx = g.ox + g.k * Math.min(lim.maxX, Math.max(lim.minX, (g.cur.cx - g.ox) / g.k))
-  g.cur.cy = g.oy + g.k * Math.max(lim.minY, (g.cur.cy - g.oy) / g.k)
 }
 
 const moved = (g: Gesture) =>
@@ -141,7 +136,7 @@ export function useAlbumEdit(
   const [editing, setEditing] = useState<string | null>(null)
   const [armed, setArmed] = useState(false)
   const g = useRef<Gesture | null>(null)
-  /** 放手後替身正在滑回紙裏：這段時間不接新的手勢 */
+  /** 放手後替身正在縮到紙邊：這段時間不接新的手勢 */
   const settling = useRef(0)
   const ghost = useRef<HTMLDivElement | null>(null)
   const veil = useRef<HTMLDivElement | null>(null)
@@ -193,8 +188,7 @@ export function useAlbumEdit(
       }
       const r = paperBox(el)
       x.k = r.width / PAPER_W
-      x.ox = r.left
-      x.oy = r.top
+      x.ph = r.height / x.k
       x.hw = pl.h / pl.w
       x.cur = { cx: r.left + pl.x * x.k, cy: r.top + pl.y * x.k, w: pl.w * x.k, rot: pl.rot }
       x.start = { ...x.cur }
@@ -219,7 +213,7 @@ export function useAlbumEdit(
       if (!moved(x)) return done()
       const r = paperBox(el)
       const k = r.width / PAPER_W
-      const p = tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw)
+      const p = tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw, r.height / k)
       const put = () => {
         o.current.onMove({ uid: x.uid, x: p.x, y: p.y, w: p.w, rot: p.rot })
         done()
@@ -228,7 +222,7 @@ export function useAlbumEdit(
       const to = { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: x.cur.rot }
       const off = Math.hypot(to.cx - x.cur.cx, to.cy - x.cur.cy) + Math.abs(to.w - x.cur.w)
       if (off < 1 || !ghost.current) return put()
-      // 差不多整張拖出了紙外：替身先滑回來留一截在紙上，再換回紙上那張
+      // 有一部分拖出了紙外：替身先縮到貼着紙邊的樣子，再換回紙上那張
       g.current = { ...x, cur: to }
       ghost.current.classList.add('settle')
       draw()
@@ -253,7 +247,7 @@ export function useAlbumEdit(
       const uid = (e.target as Element | null)?.closest<HTMLElement>('.album-photo')?.dataset.uid
       if (!uid) return
       const zero = { cx: 0, cy: 0, w: 1, rot: 0 }
-      g.current = { uid, on: false, timer: window.setTimeout(lift, HOLD_MS), sx: t[0].x, sy: t[0].y, last: t, start: zero, base: zero, grip: null, cur: zero, hw: 1, k: 1, ox: 0, oy: 0, armed: false }
+      g.current = { uid, on: false, timer: window.setTimeout(lift, HOLD_MS), sx: t[0].x, sy: t[0].y, last: t, start: zero, base: zero, grip: null, cur: zero, hw: 1, k: 1, ph: 1, armed: false }
     }
 
     const move = (e: TouchEvent) => {

@@ -209,7 +209,7 @@
 .album-edit.armed .album-ghost {
   z-index: 3;
 }
-/* 差不多整張拖出紙外：滑回來留一截在紙上 */
+/* 有一部分拖出了紙外：放手時縮到貼着紙邊的樣子（同時放下：提起時的 1.05 倍回到 1） */
 .album-ghost.settle {
   transition:
     left 0.2s ease,
@@ -217,6 +217,9 @@
     width 0.2s ease,
     height 0.2s ease,
     transform 0.2s ease;
+}
+.album-ghost.settle .album-ghost-in {
+  transform: scale(1);
 }
 .album-ghost-in {
   width: 100%;
