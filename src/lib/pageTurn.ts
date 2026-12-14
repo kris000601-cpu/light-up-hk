@@ -126,6 +126,23 @@ export function turnFrame(p: Pt, w: number, h: number): TurnFrame | null {
   }
 }
 
+/**
+ * 左右反過來的一格（翻回去用：紀念冊那一頁的左下角摺起，向右翻開，露出下面章那一頁——跟向前翻一模一樣，只是鏡像）。
+ * 計算照樣用「右下角」的模型，畫之前才把全部座標 x → w − x；鏡子的 matrix 也要跟着換（F·R·F）。
+ */
+export function mirrorFrame(f: TurnFrame, w: number): TurnFrame {
+  const X = (q: Pt): Pt => ({ x: w - q.x, y: q.y })
+  const [a, b, c, d, e, g] = f.matrix
+  return {
+    front: f.front.map(X),
+    flap: f.flap.map(X),
+    matrix: [a, -b, -c, d, w - a * w - e, b * w + g],
+    m: X(f.m),
+    n: { x: -f.n.x, y: f.n.y },
+    lift: f.lift,
+  }
+}
+
 export const polygon = (pts: Pt[]) => (pts.length < 3 ? 'polygon(0 0, 0 0, 0 0)' : `polygon(${pts.map((q) => `${q.x.toFixed(2)}px ${q.y.toFixed(2)}px`).join(', ')})`)
 
 /**

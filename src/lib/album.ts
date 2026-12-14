@@ -95,17 +95,34 @@ function hash01(s: string, salt: number): number {
 
 const aspect = (it: AlbumItem) => (it.w > 0 && it.h > 0 ? it.w / it.h : 4 / 3)
 
-/** 相片最小、最大可以多大（闊，邏輯單位） */
+/** 相片最小可以多細（闊，邏輯單位） */
 export const MIN_W = 0.2 * PAPER_W
-export const MAX_W = PAPER_W
+/** 相片離紙邊最少留多少（邏輯單位） */
+const EDGE = 3
 
-/** 人手擺完：大小限在範圍裏（高也不超過紙）、中心不離開紙、接近水平就擺正 */
+/**
+ * 相片轉了 rot 度時最大可以多闊：整張（連轉出來的角）都要放得進紙裏。
+ * 紙有邊（overflow hidden），伸出紙外的部分本來就看不到——所以縮放時也不准大過這個（2026-12-13 Chris）。
+ */
+export function maxWidth(rot: number, ar: number): number {
+  const c = Math.abs(Math.cos((rot * Math.PI) / 180))
+  const s = Math.abs(Math.sin((rot * Math.PI) / 180))
+  return Math.max(MIN_W, Math.min((PAPER_W - 2 * EDGE) / (c + s / ar), (PAPER_H - 2 * EDGE) / (s + c / ar)))
+}
+
+/** 人手擺完：接近水平就擺正、大小限在範圍裏、整張相（連轉出來的角）都在紙裏面 */
 export function tidyPlace(p: Place, ar: number): Place {
-  let w = Math.min(MAX_W, Math.max(MIN_W, p.w))
-  if (w / ar > PAPER_H) w = PAPER_H * ar
   let rot = ((((p.rot + 180) % 360) + 360) % 360) - 180
   if (Math.abs(rot) < 2.5) rot = 0
-  return { x: Math.min(PAPER_W, Math.max(0, p.x)), y: Math.min(PAPER_H, Math.max(0, p.y)), w, rot, z: p.z }
+  const w = Math.min(maxWidth(rot, ar), Math.max(MIN_W, p.w))
+  const h = w / ar
+  const c = Math.abs(Math.cos((rot * Math.PI) / 180))
+  const s = Math.abs(Math.sin((rot * Math.PI) / 180))
+  const ex = (w * c + h * s) / 2 + EDGE
+  const ey = (w * s + h * c) / 2 + EDGE
+  const x = Math.min(PAPER_W - ex, Math.max(ex, p.x))
+  const y = Math.min(PAPER_H - ey, Math.max(ey, p.y))
+  return { x, y, w, rot, z: p.z }
 }
 
 /** 相片按先後排好傳進來（舊的先擺，新的疊在上面）；回傳按疊放次序排好（下面的先） */

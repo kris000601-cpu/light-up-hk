@@ -7,9 +7,11 @@
 // 所以 touchmove 用非 passive 的原生監聽（React 的觸摸事件是 passive，preventDefault 無效）。
 // 拖的時候畫的是一張浮在最上面的「替身」（position: fixed），可以拖出紙外、拖到垃圾桶；原來那張先藏起來，
 // 放手再把位置換算回紙上（邏輯尺寸），由 AlbumPage 存起來。
+// 紙有邊，伸出紙外的部分看不到：所以兩指放大最多放到整張相（連轉出來的角）剛好放得進紙；
+// 放手時有一部分在紙外的話，替身先滑回紙裏面再放下（2026-12-13 Chris：做不到的就不要讓它看起來做得到）。
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { MAX_W, MIN_W, type Placed } from '../lib/album'
+import { MIN_W, maxWidth, tidyPlace, type Placed } from '../lib/album'
 import { PAPER_W } from '../lib/book'
 
 /** 按住多久算長按 */
@@ -90,13 +92,14 @@ function follow(g: Gesture, t: Pt[]) {
     const my = (t[0].y + t[1].y) / 2
     const d = Math.hypot(t[1].x - t[0].x, t[1].y - t[0].y)
     const da = Math.atan2(t[1].y - t[0].y, t[1].x - t[0].x) - r.a
-    const w = Math.min(MAX_W * g.k, Math.max(MIN_W * g.k, (b.w * d) / r.d))
+    const rot = b.rot + (da * 180) / Math.PI
+    const w = Math.min(maxWidth(rot, 1 / g.hw) * g.k, Math.max(MIN_W * g.k, (b.w * d) / r.d))
     const s = w / b.w
     const vx = b.cx - r.mx
     const vy = b.cy - r.my
     const cos = Math.cos(da)
     const sin = Math.sin(da)
-    g.cur = { cx: mx + s * (vx * cos - vy * sin), cy: my + s * (vx * sin + vy * cos), w, rot: b.rot + (da * 180) / Math.PI }
+    g.cur = { cx: mx + s * (vx * cos - vy * sin), cy: my + s * (vx * sin + vy * cos), w, rot }
   } else {
     g.cur = { ...b, cx: b.cx + t[0].x - r.x, cy: b.cy + t[0].y - r.y }
   }
@@ -118,6 +121,8 @@ export function useAlbumEdit(
   const [editing, setEditing] = useState<string | null>(null)
   const [armed, setArmed] = useState(false)
   const g = useRef<Gesture | null>(null)
+  /** 放手後替身正在滑回紙裏：這段時間不接新的手勢 */
+  const settling = useRef(0)
   const ghost = useRef<HTMLDivElement | null>(null)
   const trash = useRef<HTMLDivElement>(null)
   // 原生監聽裏讀最新的 props
@@ -167,17 +172,36 @@ export function useAlbumEdit(
       const x = g.current
       g.current = null
       if (!x) return
-      if (x.armed && !cancelled) o.current.onDelete(x.uid)
-      else if (moved(x)) {
-        const r = el.getBoundingClientRect()
-        const k = r.width / PAPER_W
-        o.current.onMove({ uid: x.uid, x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot })
+      const done = () => {
+        settling.current = 0
+        setArmed(false)
+        setEditing(null)
       }
-      setArmed(false)
-      setEditing(null)
+      if (x.armed && !cancelled) {
+        o.current.onDelete(x.uid)
+        return done()
+      }
+      if (!moved(x)) return done()
+      const r = el.getBoundingClientRect()
+      const k = r.width / PAPER_W
+      const p = tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw)
+      const put = () => {
+        o.current.onMove({ uid: x.uid, x: p.x, y: p.y, w: p.w, rot: p.rot })
+        done()
+      }
+      const to = { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: p.rot }
+      const off = Math.hypot(to.cx - x.cur.cx, to.cy - x.cur.cy) + Math.abs(to.w - x.cur.w) + Math.abs(to.rot - x.cur.rot)
+      if (off < 1 || !ghost.current) return put()
+      // 有一部分在紙外（或者擺正了）：替身先滑到最後的位置，再換回紙上那張
+      g.current = { ...x, cur: to }
+      ghost.current.classList.add('settle')
+      draw()
+      g.current = null
+      settling.current = window.setTimeout(put, 200)
     }
 
     const start = (e: TouchEvent) => {
+      if (settling.current) return
       const t = touchPts(e)
       const x = g.current
       if (x) {
@@ -263,6 +287,8 @@ export function useAlbumEdit(
       el.removeEventListener('contextmenu', menu)
       if (g.current) clearTimeout(g.current.timer)
       g.current = null
+      clearTimeout(settling.current)
+      settling.current = 0
       setEditing(null)
       setArmed(false)
     }

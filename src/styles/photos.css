@@ -56,16 +56,27 @@
   position: relative;
   touch-action: pan-y;
 }
-.turn-under,
-.turn-top {
-  position: relative;
+/* 兩頁疊在一起，只換誰在上面（翻回去也是同一套，見 PageTurn.tsx） */
+.turn-page {
   background: var(--paper);
 }
-.turn-top,
+.turn-a {
+  position: relative;
+}
+.turn-b {
+  position: absolute;
+  inset: 0;
+}
 .turn-band,
 .turn-flap-wrap {
   position: absolute;
   inset: 0;
+}
+.turn-band {
+  z-index: 1;
+}
+.turn-page.is-top {
+  z-index: 2;
 }
 .turn-band,
 .turn-flap-wrap,
@@ -74,7 +85,7 @@
 }
 .turn-flap-wrap {
   overflow: visible;
-  z-index: 2;
+  z-index: 3;
 }
 /* 只包住翻起那一塊（大小、位置每一格由 PageTurn 設定）；裏面 .turn-flap-in 是整張紙的背面 */
 .turn-flap {
@@ -107,7 +118,7 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  z-index: 3;
+  z-index: 4;
   width: 64px;
   height: 64px;
   padding: 0;
@@ -116,15 +127,10 @@
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-.turn-ear {
-  position: absolute;
+/* 紀念冊那一頁在上面：紙角在左下（整套左右反過來） */
+.turn.mirror .turn-corner {
+  right: auto;
   left: 0;
-  bottom: 0;
-  z-index: 3;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: linear-gradient(45deg, var(--card) 0 34%, rgba(20, 26, 36, 0.12) 36%, transparent 48%);
 }
 .album {
   background: var(--paper);
@@ -185,6 +191,15 @@
 }
 .album-ghost {
   position: fixed;
+}
+/* 放手時滑回紙裏面 */
+.album-ghost.settle {
+  transition:
+    left 0.2s ease,
+    top 0.2s ease,
+    width 0.2s ease,
+    height 0.2s ease,
+    transform 0.2s ease;
 }
 .album-ghost-in {
   width: 100%;

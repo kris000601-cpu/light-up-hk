@@ -3,16 +3,20 @@
 // 放手時拉過了一半（或者用力一揮）就翻過去，不然輕輕落回原位。按一下紙角也會自己翻。
 // 紙角向哪裏拉都跟着手（2026-12-13 Chris：向下拉也要摺，手指拉出紙、拉到螢幕底都照樣跟）；
 // 只是紙連着書脊，拉到盡頭紙角就停在離手指最近的地方；剛起角時向下拉會重一點（lib/pageTurn.ts 的 followFinger）。
-// 翻過去之後，左下角露出上一頁的一角，按它（或者向右掃）就翻回章那一頁。
+//
+// 翻回來跟翻過去是同一套（2026-12-13 Chris：翻回來不是同樣的構造）：翻過去之後，紀念冊那一頁的「左下角」
+// 一樣微微摺起，拉住它（或者按一下、向右掃）紙就向右卷開、翻過去，露出下面章那一頁——整套是向前翻的鏡像：
+// 計算照用「右下角」的模型，畫之前左右反過來（lib/pageTurn.ts 的 mirrorFrame），手指的 x 也反過來。
+// 兩頁一直都在（不會因為換了上下而重新載入相片），翻完只是換誰在上面；換了之後新的那頁角落再輕輕提起。
 // 幾何和陰影的計算在 lib/pageTurn.ts；這裏只管手勢、動畫，每一格直接改元素的 style（不經 React，才夠順）。
 //
 // 2026-12-13 Gemini 審查後加固：示範動畫不會打斷真的翻頁（以前會卡死）；動畫一結束 raf 歸零；
-// 手指被系統搶走（lostpointercapture）時紙落回原位；停住再放手不按舊速度翻；只認一隻手指的橫掃；
-// 看不見的那一頁 inert（點不到、鍵盤和讀屏也去不到）；還沒碰過紙角時下面那頁先不畫相片（省得白解碼）。
+// 手指被系統搶走（lostpointercapture）時當放手；停住再放手不按舊速度翻；只認一隻手指的橫掃；
+// 下面那一頁 inert（點不到、鍵盤和讀屏也去不到）；還沒碰過紙角時紀念冊那頁先不畫相片（省得白解碼）。
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent } from 'react'
-import { along, arcPoint, easeTurn, foldedShare, followFinger, polygon, turnFrame, type Pt } from '../lib/pageTurn'
+import { along, arcPoint, easeTurn, foldedShare, followFinger, mirrorFrame, polygon, turnFrame, type Pt } from '../lib/pageTurn'
 
-/** 右下角平時摺起多少（像素，由角量起） */
+/** 角落平時摺起多少（像素，由角量起） */
 const REST = { x: 30, y: 24 }
 /** 這次打開 App 有沒有示範過紙角可以拉（只示範一次） */
 let hinted = false
@@ -22,10 +26,11 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
 interface Props {
   /** 章那一頁 */
   front: ReactNode
-  /** 紀念冊那一頁（在下面）；awake = false 時只畫紙、不畫相片（還沒碰過紙角） */
+  /** 紀念冊那一頁；awake = false 時只畫紙、不畫相片（還沒碰過紙角） */
   back: (awake: boolean) => ReactNode
-  /** 紙的背面（翻起來時看到；淡淡透出反過來的章） */
+  /** 章那一頁的背面（翻起來時看到；淡淡透出反過來的章）。紀念冊那一頁的背面是白紙（相片不會透過來） */
   backside: ReactNode
+  /** true = 紀念冊那一頁在上面 */
   turned: boolean
   onTurned: (turned: boolean) => void
 }
@@ -44,52 +49,59 @@ interface Drag {
 
 export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
   const stage = useRef<HTMLDivElement>(null)
-  const frontEl = useRef<HTMLDivElement>(null)
-  const frontShade = useRef<HTMLDivElement>(null)
+  const pageA = useRef<HTMLDivElement>(null)
+  const pageB = useRef<HTMLDivElement>(null)
+  const shadeA = useRef<HTMLDivElement>(null)
+  const shadeB = useRef<HTMLDivElement>(null)
   const flapEl = useRef<HTMLDivElement>(null)
   const flapIn = useRef<HTMLDivElement>(null)
   const flapShade = useRef<HTMLDivElement>(null)
   const band = useRef<HTMLDivElement>(null)
   const size = useRef({ w: 0, h: 0 })
+  /** 上面那頁的角在哪（「右下角」模型的座標；翻回去時畫之前才左右反過來） */
   const cur = useRef<Pt | null>(null)
   /** 正在跑的動畫（0 = 沒有） */
   const raf = useRef(0)
   const drag = useRef<Drag | null>(null)
   const swipe = useRef<{ x: number; y: number } | null>(null)
-  const goingBack = useRef(false)
   const hintTimer = useRef(0)
-  // 翻緊（包括翻回來）：章那一頁和紙背要畫出來
+  const mounted = useRef(false)
+  // 翻緊：兩頁都不給按
   const [moving, setMoving] = useState(false)
   // 計時器、ResizeObserver 裏讀最新的狀態（閉包裏的是舊的）
   const turnedRef = useRef(turned)
   turnedRef.current = turned
   const movingRef = useRef(moving)
   movingRef.current = moving
-  // 碰過紙角（或者已經翻過去）才畫下面那頁的相片：只是左右掃着看章時，不用在背後解碼一堆大相片
+  // 碰過紙角（或者已經翻過去）才畫紀念冊的相片：只是左右掃着看章時，不用在背後解碼一堆大相片
   const [woke, setWoke] = useState(turned)
-  const showFront = !turned || moving
 
   const rest = (): Pt => ({ x: size.current.w - REST.x, y: size.current.h - REST.y })
   const end = (): Pt => ({ x: -size.current.w, y: size.current.h })
+  /** 畫面上的 x → 模型裏的 x（翻回去時左右反過來） */
+  const mx = (x: number) => (turnedRef.current ? size.current.w - x : x)
 
-  /** 右下角在 p 時，把正面、紙背、陰影畫出來 */
+  /** 上面那頁的角在 p 時，把正面、紙背、陰影畫出來 */
   const apply = (p: Pt) => {
     cur.current = p
     const { w, h } = size.current
-    const fe = frontEl.current
+    const top = turnedRef.current ? pageB.current : pageA.current
+    const topShade = turnedRef.current ? shadeB.current : shadeA.current
     const fl = flapEl.current
     const fi = flapIn.current
-    if (!fe || !fl || !fi || !w) return
-    const f = turnFrame(p, w, h)
+    if (!top || !fl || !fi || !w) return
+    let f = turnFrame(p, w, h)
     if (!f || f.flap.length < 3) {
-      fe.style.clipPath = 'none'
+      top.style.clipPath = 'none'
       fl.style.visibility = 'hidden'
       fl.style.width = fl.style.height = '0'
       if (band.current) band.current.style.background = 'none'
+      if (topShade) topShade.style.background = 'none'
       return
     }
+    if (turnedRef.current) f = mirrorFrame(f, w)
     const L = f.lift
-    fe.style.clipPath = polygon(f.front)
+    top.style.clipPath = polygon(f.front)
     // 翻起那一塊的盒子只包住翻起的部分（不是整張紙）：鏡像之後整張紙的盒子會伸到紙的右邊、下面很遠，
     // clip-path 只管畫不畫，不管頁面有多大——以前整頁因此可以向右、向下捲出一大片空白（2026-12-13 Chris 截圖）
     const xs = f.flap.map((q) => q.x)
@@ -117,8 +129,8 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
         [0.7 * w, `rgba(30,43,60,${(0.1 * L).toFixed(3)})`],
       ])
     // 正面靠摺線的地方微微拱起：淡淡一道暗
-    if (frontShade.current)
-      frontShade.current.style.background = along({ x: -f.n.x, y: -f.n.y }, f.m, w, h, [
+    if (topShade)
+      topShade.style.background = along({ x: -f.n.x, y: -f.n.y }, f.m, w, h, [
         [0, `rgba(30,43,60,${(0.04 + 0.16 * L).toFixed(3)})`],
         [0.1 * w, 'rgba(30,43,60,0)'],
       ])
@@ -165,8 +177,9 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
 
   const cancelHint = () => clearTimeout(hintTimer.current)
 
-  const turnOver = () => {
-    if (movingRef.current || turnedRef.current) return
+  /** 把上面那頁翻過去（兩個方向都是這一個） */
+  const turn = () => {
+    if (movingRef.current) return
     cancelHint()
     setWoke(true)
     const from = cur.current ?? rest()
@@ -174,16 +187,9 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     const left = Math.hypot(from.x - e.x, from.y - e.y) / Math.hypot(rest().x - e.x, rest().y - e.y)
     setMoving(true)
     animate(from, e, 360 + 440 * left, true, () => {
-      onTurned(true)
+      onTurned(!turnedRef.current)
       setMoving(false)
     })
-  }
-
-  const turnBack = () => {
-    if (movingRef.current || !turnedRef.current) return
-    cancelHint()
-    goingBack.current = true
-    setMoving(true) // 先把章那一頁畫出來（在左邊外面），下面的 layout effect 接着開始動畫
   }
 
   // 量大小；換了大小就按現在的狀態重畫（沒在動的時候）
@@ -192,7 +198,7 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     if (!n) return
     const measure = () => {
       size.current = { w: n.clientWidth, h: n.clientHeight }
-      if (!raf.current && !drag.current) apply(turnedRef.current ? end() : rest())
+      if (!raf.current && !drag.current) apply(rest())
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -201,21 +207,21 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 章那一頁（重新）出現時：放到該在的位置；要翻回來的話由左邊外面開始動畫
+  // 翻完換了上下：下面那頁攤平；新的上面那頁先是平的（跟翻完那一刻一樣），再把角輕輕提起
   useLayoutEffect(() => {
-    if (!showFront) return
-    if (goingBack.current) {
-      goingBack.current = false
-      apply(end())
-      animate(end(), rest(), 760, true, () => {
-        onTurned(false)
-        setMoving(false)
-      })
+    if (!mounted.current) {
+      mounted.current = true
       return
     }
-    if (!moving) apply(rest())
+    const under = turned ? pageA.current : pageB.current
+    const underShade = turned ? shadeA.current : shadeB.current
+    if (under) under.style.clipPath = 'none'
+    if (underShade) underShade.style.background = 'none'
+    const flat = { x: size.current.w, y: size.current.h }
+    apply(flat)
+    animate(flat, rest(), 340, false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showFront])
+  }, [turned])
 
   // 第一次見到這一頁：紙角自己提起一下再落下，示範可以拉（每次打開 App 只示範一次）。
   // 用戶在這之前已經碰了紙角、或者在翻，就不示範（以前會把正在翻的動畫打斷，翻頁從此卡住）
@@ -240,9 +246,9 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     [],
   )
 
-  // ---- 拉紙角 ----
+  // ---- 拉紙角（兩頁都一樣；翻回去時 x 左右反過來） ----
   const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (turnedRef.current || movingRef.current) return
+    if (movingRef.current) return
     cancelHint()
     stopAnim()
     setWoke(true)
@@ -254,7 +260,8 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     live(true)
     const r = stage.current!.getBoundingClientRect()
     const p = cur.current ?? rest()
-    drag.current = { id: e.pointerId, left: r.left, top: r.top, ox: p.x - (e.clientX - r.left), oy: p.y - (e.clientY - r.top), sx: e.clientX, sy: e.clientY, moved: false, hist: [{ t: performance.now(), x: e.clientX }] }
+    const x = mx(e.clientX - r.left)
+    drag.current = { id: e.pointerId, left: r.left, top: r.top, ox: p.x - x, oy: p.y - (e.clientY - r.top), sx: e.clientX, sy: e.clientY, moved: false, hist: [{ t: performance.now(), x }] }
   }
   const move = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const d = drag.current
@@ -262,25 +269,26 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) d.moved = true
     if (!d.moved) return
     const { w, h } = size.current
-    apply(followFinger({ x: e.clientX - d.left + d.ox, y: e.clientY - d.top + d.oy }, w, h))
-    d.hist.push({ t: performance.now(), x: e.clientX })
+    const x = mx(e.clientX - d.left)
+    apply(followFinger({ x: x + d.ox, y: e.clientY - d.top + d.oy }, w, h))
+    d.hist.push({ t: performance.now(), x })
     if (d.hist.length > 6) d.hist.shift()
   }
   const up = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
     drag.current = null
-    if (!d.moved) return turnOver() // 按一下：自己翻
+    if (!d.moved) return turn() // 按一下：自己翻
     const a = d.hist[0]
     const b = d.hist[d.hist.length - 1]
-    // 像素 / 毫秒，負數 = 向左揮；停住了一陣才放手就不算揮（不然拉起偷看兩秒再放手，會按兩秒前的速度翻過去）
+    // 像素 / 毫秒，負數 = 向書脊那邊揮；停住了一陣才放手就不算揮（不然拉起偷看兩秒再放手，會按兩秒前的速度翻過去）
     settle(b.t > a.t && performance.now() - b.t < 80 ? (b.x - a.x) / (b.t - a.t) : 0)
   }
-  /** 放手：紙角過了紙的一半、或者翻起了一半以上、或者向左一揮 → 翻過去；不然落回原位 */
+  /** 放手：紙角過了紙的一半、或者翻起了一半以上、或者向書脊那邊一揮 → 翻過去；不然落回原位 */
   const settle = (v: number) => {
     const p = cur.current ?? rest()
     const { w, h } = size.current
-    if (p.x < w * 0.55 || foldedShare(p, w, h) > 0.5 || v < -0.45) turnOver()
+    if (p.x < w * 0.55 || foldedShare(p, w, h) > 0.5 || v < -0.45) turn()
     else animate(p, rest(), 320, false)
   }
   /** 手指被系統搶走（拉出螢幕底、通知橫幅、系統手勢）：當放手處理 */
@@ -294,7 +302,7 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
   // 拉紙角時不要讓印章冊當成「掃去下一頁」
   const stop = (e: TouchEvent) => e.stopPropagation()
 
-  // ---- 翻過去之後：向右掃 = 翻回章那一頁（向左掃照舊交給印章冊去下一個景點）；翻緊的時候兩邊都不交出去 ----
+  // ---- 紀念冊那一頁在上面時：向右掃 = 翻回章那一頁（向左掃照舊交給印章冊去下一個景點）；翻緊的時候兩邊都不交出去 ----
   const swipeStart = (e: TouchEvent) => {
     if (movingRef.current) return e.stopPropagation()
     swipe.current = turnedRef.current && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
@@ -308,38 +316,36 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
     const dy = e.changedTouches[0].clientY - s.y
     if (dx > 50 && dx > Math.abs(dy) * 1.5) {
       e.stopPropagation()
-      turnBack()
+      turn()
     }
   }
 
+  const aTop = !turned
   return (
-    <div ref={stage} className="turn" onTouchStart={swipeStart} onTouchEnd={swipeEnd} onTouchCancel={() => (swipe.current = null)}>
-      {/* 看不見（或者正在翻）的那一頁：inert = 點不到、鍵盤和讀屏也去不到（紙被裁開的地方不會點穿到下面） */}
-      <div className="turn-under" inert={!turned || moving}>
-        {back(woke)}
+    <div ref={stage} className={turned ? 'turn mirror' : 'turn'} onTouchStart={swipeStart} onTouchEnd={swipeEnd} onTouchCancel={() => (swipe.current = null)}>
+      {/* 兩頁一直都在，只換誰在上面。下面那頁（和翻緊時兩頁）inert = 點不到、鍵盤和讀屏也去不到 */}
+      <div ref={pageA} className={aTop ? 'turn-page turn-a is-top' : 'turn-page turn-a'} inert={!aTop || moving}>
+        {front}
+        <div ref={shadeA} className="turn-shade" />
       </div>
-      {showFront && <div ref={band} className="turn-band" aria-hidden="true" />}
-      {showFront && (
-        <div ref={frontEl} className="turn-top" inert={turned || moving}>
-          {front}
-          <div ref={frontShade} className="turn-shade" />
-        </div>
-      )}
-      {showFront && (
-        <div className="turn-flap-wrap" aria-hidden="true">
-          <div ref={flapEl} className="turn-flap">
-            <div ref={flapIn} className="turn-flap-in">
-              {backside}
-              <div ref={flapShade} className="turn-shade" />
-            </div>
+      <div ref={pageB} className={aTop ? 'turn-page turn-b' : 'turn-page turn-b is-top'} inert={aTop || moving}>
+        {back(woke || turned)}
+        <div ref={shadeB} className="turn-shade" />
+      </div>
+      <div ref={band} className="turn-band" aria-hidden="true" />
+      <div className="turn-flap-wrap" aria-hidden="true">
+        <div ref={flapEl} className="turn-flap">
+          <div ref={flapIn} className="turn-flap-in">
+            {aTop ? backside : null}
+            <div ref={flapShade} className="turn-shade" />
           </div>
         </div>
-      )}
-      {!turned && !moving && (
+      </div>
+      {!moving && (
         <button
           type="button"
           className="turn-corner"
-          aria-label="翻到下一頁看相片"
+          aria-label={turned ? '翻回章那一頁' : '翻到下一頁看相片'}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -347,10 +353,9 @@ export function PageTurn({ front, back, backside, turned, onTurned }: Props) {
           onLostPointerCapture={cancel}
           onTouchStart={stop}
           onTouchEnd={stop}
-          onClick={(e) => e.detail === 0 && turnOver()}
+          onClick={(e) => e.detail === 0 && turn()}
         />
       )}
-      {turned && !moving && <button type="button" className="turn-ear" aria-label="翻回章那一頁" onClick={turnBack} />}
     </div>
   )
 }
