@@ -7,11 +7,16 @@
 // 所以 touchmove 用非 passive 的原生監聽（React 的觸摸事件是 passive，preventDefault 無效）。
 // 拖的時候畫的是一張浮在最上面的「替身」（position: fixed），可以拖出紙外、拖到垃圾桶；原來那張先藏起來，
 // 放手再把位置換算回紙上（邏輯尺寸），由 AlbumPage 存起來。
-// 紙有邊，伸出紙外的部分看不到：所以兩指放大最多放到整張相（連轉出來的角）剛好放得進紙；
-// 放手時有一部分在紙外的話，替身先滑回紙裏面再放下（2026-12-13 Chris：做不到的就不要讓它看起來做得到）。
+// 紙有邊，伸出紙外的部分看不到：
+// · 兩指放大最多放到整張相（連轉出來的角）剛好放得進紙（2026-12-13 Chris：做不到的就不要讓它看起來做得到）
+// · 但位置照手指放的地方，可以一半伸出紙外、被紙邊裁掉，放手不彈回（2026-12-13 Chris：IG 也不彈回）；
+//   提起時紙以外的地方蒙上一層紙色，伸出紙外那部分跟着變淡——看到的就是放手後的樣子。
+//   左、右、上拖到只剩一截在紙上就停住（像碰到牆，放手不用彈回）；向下不擋（要拖得到垃圾桶），
+//   向下拖出紙外又沒放到垃圾桶上，放手時才收回來留一截在紙上（lib/album.ts 的 placeBounds、tidyPlace）
+// · 兩指轉到接近水平即時「吸」正（放手時不會再跳）
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { MIN_W, maxWidth, tidyPlace, type Placed } from '../lib/album'
+import { MIN_W, maxWidth, placeBounds, snapRot, tidyPlace, type Placed } from '../lib/album'
 import { PAPER_W } from '../lib/book'
 
 /** 按住多久算長按 */
@@ -52,6 +57,9 @@ interface Gesture {
   hw: number
   /** 紙的縮放（每個邏輯單位幾像素） */
   k: number
+  /** 紙的左上角（畫面座標） */
+  ox: number
+  oy: number
   armed: boolean
 }
 
@@ -62,6 +70,12 @@ export interface AlbumEditResult {
   y: number
   w: number
   rot: number
+}
+
+/** 紙在畫面上的範圍（紙的內框：相片按這裏畫、也按這裏裁） */
+function paperBox(el: HTMLElement) {
+  const r = el.getBoundingClientRect()
+  return { left: r.left + el.clientLeft, top: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight }
 }
 
 const touchPts = (e: TouchEvent): Pt[] =>
@@ -92,17 +106,23 @@ function follow(g: Gesture, t: Pt[]) {
     const my = (t[0].y + t[1].y) / 2
     const d = Math.hypot(t[1].x - t[0].x, t[1].y - t[0].y)
     const da = Math.atan2(t[1].y - t[0].y, t[1].x - t[0].x) - r.a
-    const rot = b.rot + (da * 180) / Math.PI
+    const rot = snapRot(b.rot + (da * 180) / Math.PI)
     const w = Math.min(maxWidth(rot, 1 / g.hw) * g.k, Math.max(MIN_W * g.k, (b.w * d) / r.d))
     const s = w / b.w
     const vx = b.cx - r.mx
     const vy = b.cy - r.my
-    const cos = Math.cos(da)
-    const sin = Math.sin(da)
+    // 縮放和轉都以兩指中點為準（轉的角度用吸正之後的，相片才不會在手指下面滑開）
+    const ra = ((rot - b.rot) * Math.PI) / 180
+    const cos = Math.cos(ra)
+    const sin = Math.sin(ra)
     g.cur = { cx: mx + s * (vx * cos - vy * sin), cy: my + s * (vx * sin + vy * cos), w, rot }
   } else {
     g.cur = { ...b, cx: b.cx + t[0].x - r.x, cy: b.cy + t[0].y - r.y }
   }
+  // 左、右、上碰到紙邊（只剩一截在紙上）就停，像碰到牆；向下不擋，要拖得到垃圾桶
+  const lim = placeBounds(g.cur.w / g.k, g.cur.rot, 1 / g.hw)
+  g.cur.cx = g.ox + g.k * Math.min(lim.maxX, Math.max(lim.minX, (g.cur.cx - g.ox) / g.k))
+  g.cur.cy = g.oy + g.k * Math.max(lim.minY, (g.cur.cy - g.oy) / g.k)
 }
 
 const moved = (g: Gesture) =>
@@ -124,6 +144,7 @@ export function useAlbumEdit(
   /** 放手後替身正在滑回紙裏：這段時間不接新的手勢 */
   const settling = useRef(0)
   const ghost = useRef<HTMLDivElement | null>(null)
+  const veil = useRef<HTMLDivElement | null>(null)
   const trash = useRef<HTMLDivElement>(null)
   // 原生監聽裏讀最新的 props
   const o = useRef(opts)
@@ -134,6 +155,14 @@ export function useAlbumEdit(
     const el = ghost.current
     if (!x || !el) return
     const p = x.cur
+    const pe = paper.current
+    if (pe && veil.current) {
+      const b = paperBox(pe)
+      veil.current.style.left = `${b.left}px`
+      veil.current.style.top = `${b.top}px`
+      veil.current.style.width = `${b.width}px`
+      veil.current.style.height = `${b.height}px`
+    }
     el.style.left = `${p.cx}px`
     el.style.top = `${p.cy}px`
     el.style.width = `${p.w}px`
@@ -142,6 +171,10 @@ export function useAlbumEdit(
   }
   const setGhost = (el: HTMLDivElement | null) => {
     ghost.current = el
+    draw()
+  }
+  const setVeil = (el: HTMLDivElement | null) => {
+    veil.current = el
     draw()
   }
 
@@ -158,8 +191,10 @@ export function useAlbumEdit(
         g.current = null
         return
       }
-      const r = el.getBoundingClientRect()
+      const r = paperBox(el)
       x.k = r.width / PAPER_W
+      x.ox = r.left
+      x.oy = r.top
       x.hw = pl.h / pl.w
       x.cur = { cx: r.left + pl.x * x.k, cy: r.top + pl.y * x.k, w: pl.w * x.k, rot: pl.rot }
       x.start = { ...x.cur }
@@ -182,17 +217,18 @@ export function useAlbumEdit(
         return done()
       }
       if (!moved(x)) return done()
-      const r = el.getBoundingClientRect()
+      const r = paperBox(el)
       const k = r.width / PAPER_W
       const p = tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw)
       const put = () => {
         o.current.onMove({ uid: x.uid, x: p.x, y: p.y, w: p.w, rot: p.rot })
         done()
       }
-      const to = { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: p.rot }
-      const off = Math.hypot(to.cx - x.cur.cx, to.cy - x.cur.cy) + Math.abs(to.w - x.cur.w) + Math.abs(to.rot - x.cur.rot)
+      // 角度只是化成 −180～180（樣子一樣），比的時候不算
+      const to = { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: x.cur.rot }
+      const off = Math.hypot(to.cx - x.cur.cx, to.cy - x.cur.cy) + Math.abs(to.w - x.cur.w)
       if (off < 1 || !ghost.current) return put()
-      // 有一部分在紙外（或者擺正了）：替身先滑到最後的位置，再換回紙上那張
+      // 差不多整張拖出了紙外：替身先滑回來留一截在紙上，再換回紙上那張
       g.current = { ...x, cur: to }
       ghost.current.classList.add('settle')
       draw()
@@ -217,7 +253,7 @@ export function useAlbumEdit(
       const uid = (e.target as Element | null)?.closest<HTMLElement>('.album-photo')?.dataset.uid
       if (!uid) return
       const zero = { cx: 0, cy: 0, w: 1, rot: 0 }
-      g.current = { uid, on: false, timer: window.setTimeout(lift, HOLD_MS), sx: t[0].x, sy: t[0].y, last: t, start: zero, base: zero, grip: null, cur: zero, hw: 1, k: 1, armed: false }
+      g.current = { uid, on: false, timer: window.setTimeout(lift, HOLD_MS), sx: t[0].x, sy: t[0].y, last: t, start: zero, base: zero, grip: null, cur: zero, hw: 1, k: 1, ox: 0, oy: 0, armed: false }
     }
 
     const move = (e: TouchEvent) => {
@@ -298,7 +334,8 @@ export function useAlbumEdit(
   const url = editing ? opts.urls.get(editing) : undefined
   const layer = editing
     ? createPortal(
-        <div className="album-edit" aria-hidden="true">
+        <div className={armed ? 'album-edit armed' : 'album-edit'} aria-hidden="true">
+          <div ref={setVeil} className="album-veil" />
           <div ref={trash} className={armed ? 'album-trash on' : 'album-trash'}>
             <svg viewBox="0 0 24 24" width="22" height="22">
               <path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9L17.5 7M10.3 10.5v5.6M13.7 10.5v5.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />

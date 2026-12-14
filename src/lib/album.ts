@@ -110,19 +110,40 @@ export function maxWidth(rot: number, ar: number): number {
   return Math.max(MIN_W, Math.min((PAPER_W - 2 * EDGE) / (c + s / ar), (PAPER_H - 2 * EDGE) / (s + c / ar)))
 }
 
-/** 人手擺完：接近水平就擺正、大小限在範圍裏、整張相（連轉出來的角）都在紙裏面 */
-export function tidyPlace(p: Place, ar: number): Place {
-  let rot = ((((p.rot + 180) % 360) + 360) % 360) - 180
-  if (Math.abs(rot) < 2.5) rot = 0
-  const w = Math.min(maxWidth(rot, ar), Math.max(MIN_W, p.w))
+/** 角度化成 −180～180；接近水平（±2.5°）就是 0。兩指轉的時候即時用（像 IG 那樣「吸」到水平），放手時不會再跳 */
+export function snapRot(rot: number): number {
+  const r = ((((rot + 180) % 360) + 360) % 360) - 180
+  return Math.abs(r) < 2.5 ? 0 : r
+}
+
+/** 最少要有多少（邏輯單位）留在紙上：整張拖到紙外就再也按不到了 */
+const KEEP = 40
+
+/**
+ * 相片（闊 w、轉了 rot 度）的中心可以在哪個範圍：可以伸出紙外，但最少留 KEEP 在紙上。
+ * 拖的時候左、右、上碰到就停（像碰到牆，放手不用彈回）；向下不擋（要拖得到下面的垃圾桶），放手時才收回來。
+ */
+export function placeBounds(w: number, rot: number, ar: number) {
   const h = w / ar
   const c = Math.abs(Math.cos((rot * Math.PI) / 180))
   const s = Math.abs(Math.sin((rot * Math.PI) / 180))
-  const ex = (w * c + h * s) / 2 + EDGE
-  const ey = (w * s + h * c) / 2 + EDGE
-  const x = Math.min(PAPER_W - ex, Math.max(ex, p.x))
-  const y = Math.min(PAPER_H - ey, Math.max(ey, p.y))
-  return { x, y, w, rot, z: p.z }
+  const ex = (w * c + h * s) / 2
+  const ey = (w * s + h * c) / 2
+  const kx = Math.min(KEEP, ex)
+  const ky = Math.min(KEEP, ey)
+  return { minX: kx - ex, maxX: PAPER_W + ex - kx, minY: ky - ey, maxY: PAPER_H + ey - ky }
+}
+
+/**
+ * 人手擺完放下。大小、角度在手勢裏已經限好（兩指放大最多到 maxWidth、接近水平即時擺正），這裏不再改；
+ * 位置照放手的地方——可以有一部分伸出紙外、被紙邊裁掉，像 IG 限時動態那樣，不會彈回（2026-12-13 Chris）；
+ * 只有向下拖出紙外、沒放到垃圾桶上時，才收回來留 KEEP 在紙上。
+ */
+export function tidyPlace(p: Place, ar: number): Place {
+  const rot = ((((p.rot + 180) % 360) + 360) % 360) - 180
+  const w = Math.min(1.5 * PAPER_W, Math.max(MIN_W / 2, p.w))
+  const b = placeBounds(w, rot, ar)
+  return { x: Math.min(b.maxX, Math.max(b.minX, p.x)), y: Math.min(b.maxY, Math.max(b.minY, p.y)), w, rot, z: p.z }
 }
 
 /** 相片按先後排好傳進來（舊的先擺，新的疊在上面）；回傳按疊放次序排好（下面的先） */

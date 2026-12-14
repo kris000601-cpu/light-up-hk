@@ -189,10 +189,27 @@
   z-index: 50;
   pointer-events: none;
 }
+/* 提起相片時：紙以外的地方蒙上一層紙色（中間挖空的就是紙），伸出紙外的那部分相片跟着變淡——
+   放手後紙邊會把它裁掉，現在看到的就是放下後的樣子。層次：相片 < 紙色 < 垃圾桶；拖到垃圾桶上時相片浮到最上面 */
+.album-veil {
+  position: fixed;
+  z-index: 1;
+  box-shadow: 0 0 0 200vmax rgba(243, 237, 223, 0.66);
+  animation: album-veil-in 0.18s ease;
+}
+@keyframes album-veil-in {
+  from {
+    box-shadow: 0 0 0 200vmax rgba(243, 237, 223, 0);
+  }
+}
 .album-ghost {
   position: fixed;
+  z-index: 0;
 }
-/* 放手時滑回紙裏面 */
+.album-edit.armed .album-ghost {
+  z-index: 3;
+}
+/* 差不多整張拖出紙外：滑回來留一截在紙上 */
 .album-ghost.settle {
   transition:
     left 0.2s ease,
@@ -229,6 +246,7 @@
 }
 .album-trash {
   position: fixed;
+  z-index: 2;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 64px + 26px);
   width: 52px;

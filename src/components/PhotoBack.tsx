@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PAPER_H, PAPER_W, fullDate } from '../lib/book'
-import { albumLayout, tidyPlace, type Place } from '../lib/album'
+import { albumLayout, type Place } from '../lib/album'
 import { MAX_PER_SPOT, addPhotos, deletePhoto, restorePhoto, savePlaces, type Photo } from '../lib/photos'
 import type { Stamp } from '../lib/stamps'
 import { useWidth } from '../lib/useWidth'
@@ -109,15 +109,24 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
     const z = Math.max(0, ...placed.map((o) => o.z)) + 1
     const m = new Map<string, Place>()
     for (const o of placed) if (!byUid.get(o.uid)?.place) m.set(o.uid, { x: o.x, y: o.y, w: o.w, rot: o.rot, z: o.z })
-    m.set(r.uid, tidyPlace({ x: r.x, y: r.y, w: r.w, rot: r.rot, z }, ph.w > 0 && ph.h > 0 ? ph.w / ph.h : 4 / 3))
+    m.set(r.uid, { x: r.x, y: r.y, w: r.w, rot: r.rot, z }) // AlbumEdit 已經按放手的地方整理好（tidyPlace）
     savePlaces(ph.spotId, m)
   }
+  // 拖去刪除、數據庫還在刪的那張：先藏着（不然替身一收起，它會在原位閃一下才消失）
+  const [dropping, setDropping] = useState<string | null>(null)
   const onDelete = (uid: string) => {
     const ph = byUid.get(uid)
     if (!ph) return
+    setDropping(uid)
     deletePhoto(ph).then(
-      () => setUndo(ph),
-      () => setNote('刪不到，再試一次。'),
+      () => {
+        setDropping(null)
+        setUndo(ph)
+      },
+      () => {
+        setDropping(null)
+        setNote('刪不到，再試一次。')
+      },
     )
   }
   const { editing, layer } = useAlbumEdit(ref, { enabled: !asleep && placed.length > 0, placed, urls, onMove, onDelete })
@@ -140,7 +149,7 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
                   width: o.w,
                   height: o.h,
                   transform: `rotate(${o.rot.toFixed(2)}deg)`,
-                  visibility: o.uid === editing ? 'hidden' : undefined,
+                  visibility: o.uid === editing || o.uid === dropping ? 'hidden' : undefined,
                 }}
                 onClick={() => setOpen(p)}
                 aria-label={`看大圖：${fullDate(p.at)}`}
