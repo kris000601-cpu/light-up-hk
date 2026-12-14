@@ -43,6 +43,7 @@
 - 推送到 GitHub `main` 分支就會自動部署（`.github/workflows/deploy.yml`）。倉庫：github.com/kris000601-cpu/light-up-hk
 - Chris 的電腦開了 Windows「智能應用控制」，會擋沒簽名的原生 `.node` 文件，所以 `package.json` 用 `overrides` 把 rollup 換成 `@rollup/wasm-node`。不要刪，也不要叫 Chris 關掉這個安全功能。
 - 跟 Chris 溝通一律用簡體中文。
+- **做用戶碰得到的新功能 / 改交互之前，先用技能 `think-like-user`**（2026-12-14 Chris 定；文件在 `~/.claude/skills/think-like-user/SKILL.md`，不在倉庫裏）：先列出用戶會做的所有動作 × 狀態 × 意外，對照用戶熟悉的參照 App（IG、iOS 相冊…），給 Chris 一張短表，清單就是測試清單。**只加不減**：本文件和記憶裏的規則照舊，衝突時以它們為準。參考材料：design-skills 插件（Carlos Cuellar，MIT）的 interaction-design。
 
 ## 路線圖看板（每完成一步就更新；Chris 不會記，由 Claude 負責提醒「現在在哪、下一步做甚麼」）
 - [x] M0 搭架子（2026-11-17）：空殼已上線 https://kris000601-cpu.github.io/light-up-hk/
