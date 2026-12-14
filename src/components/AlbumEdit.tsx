@@ -1,30 +1,36 @@
 // 紀念冊那一頁的相片像 IG 限時動態那樣擺（2026-12-13 Chris）：
 // · 長按一張相（約 0.3 秒）→ 相片提起來，跟着手指拖；放手就放在那裏
-// · 兩隻手指按着相片 → 縮放，同時可以轉（接近水平會自動擺正）；不用先長按
+// · 兩隻手指按着相片 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按
 // · 提起之後下面出現一個圓圈（垃圾桶），拖到上面放手 = 刪除（紙底會有「復原」）
 // · 輕按一下照舊看大圖；沒有長按的橫掃照舊翻頁、上下捲照舊捲
+//
+// 不設限制（2026-12-14 Chris：「愛拉到哪兒拉到哪兒，拉出去了就顯示一半，像 IG；整個動線絲滑就行」）：
+// 想拖到哪裏、放多大都可以，伸出紙外的部分被紙邊裁掉、不顯示，放手不彈、不縮。
+// 只有一個例外：整張拖出了紙外（一點都看不到、再也按不到），放手時挪回來剛好露出一小截（lib/album.ts 的 tidyPlace）。
+// 中間試過「放大最多到剛好放得進紙」「左右上碰到紙邊就停」「拖出紙外就縮到貼着紙邊」，Chris 都嫌限制多，取消了。
+//
+// 絲滑的做法：
+// · 拖的是一張浮在最上面的「替身」（position: fixed，只改 transform，交給顯卡），原來那張先藏起來
+// · 提起時紙以外蒙上一層紙色，伸出紙外的部分跟着變淡——看到的就是放下後的樣子
+// · 放手時替身先「放下」（提起時的 1.05 倍、大陰影 0.18 秒回到紙上的樣子），再換回紙上那張；紙色那層再慢慢退去
+// · 刪除時替身縮進垃圾桶、淡出
 // 用 touch 事件：iPhone 上 pointer 事件會中途 cancel（蓋章頁吃過虧）。提起之後要擋住頁面捲動，
 // 所以 touchmove 用非 passive 的原生監聽（React 的觸摸事件是 passive，preventDefault 無效）。
-// 拖的時候畫的是一張浮在最上面的「替身」（position: fixed），可以拖出紙外、拖到垃圾桶；原來那張先藏起來，
-// 放手再把位置換算回紙上（邏輯尺寸），由 AlbumPage 存起來。
-// 紙有邊，伸出紙外的部分看不到：
-// · 兩指放大最多放到整張相（連轉出來的角）剛好放得進紙（2026-12-13 Chris：做不到的就不要讓它看起來做得到）
-// · 拖的時候可以隨便拖出紙外（像 IG）；提起時紙以外蒙上一層紙色，伸出紙外的部分跟着變淡。
-//   放手時整張相一定回到紙裏面，但不是整張彈回去（2026-12-14 Chris：大了一點也整張彈回，要拖得剛剛好，不人性化）：
-//   拖出紙外 = 想放到紙邊——按紙裏面看得到的那一塊縮細，貼着紙邊放，紙裏面那條邊留在原位，0.2 秒縮過去
-//   （lib/album.ts 的 tidyPlace）
-// · 兩指轉到接近水平即時「吸」正（放手時不會再跳）
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { MIN_W, maxWidth, snapRot, tidyPlace, type Placed } from '../lib/album'
+import { MAX_W, MIN_W, snapRot, tidyPlace, type Placed } from '../lib/album'
 import { PAPER_W } from '../lib/book'
 
 /** 按住多久算長按 */
-const HOLD_MS = 320
+const HOLD_MS = 300
 /** 長按之前手指移動超過這麼多像素 = 不是長按（是捲動或者翻頁） */
 const SLOP = 10
 /** 手指離垃圾桶中心多近算「放上去」 */
 const TRASH_R = 64
+/** 放下 / 掉進垃圾桶的動畫多長（跟 photos.css 的 .settle、.drop 一樣） */
+const LAND_MS = 180
+/** 紙色那層退去多長（跟 photos.css 的 .album-veil.out 一樣） */
+const FADE_MS = 200
 
 /** 替身在畫面上的樣子：中心、闊（像素）、角度（度） */
 interface Pose {
@@ -36,6 +42,7 @@ interface Pose {
 
 type Pt = { x: number; y: number }
 type Grip = { n: 1; x: number; y: number } | { n: 2; mx: number; my: number; d: number; a: number }
+type Box = { left: number; top: number; width: number; height: number }
 
 interface Gesture {
   uid: string
@@ -57,8 +64,8 @@ interface Gesture {
   hw: number
   /** 紙的縮放（每個邏輯單位幾像素） */
   k: number
-  /** 紙實際露出來多高（邏輯單位；紙底有一點被框線擠掉） */
-  ph: number
+  /** 紙在畫面上的範圍（提起時量一次：提起後頁面不會捲） */
+  box: Box
   armed: boolean
 }
 
@@ -72,7 +79,7 @@ export interface AlbumEditResult {
 }
 
 /** 紙在畫面上的範圍（紙的內框：相片按這裏畫、也按這裏裁） */
-function paperBox(el: HTMLElement) {
+function paperBox(el: HTMLElement): Box {
   const r = el.getBoundingClientRect()
   return { left: r.left + el.clientLeft, top: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight }
 }
@@ -106,7 +113,8 @@ function follow(g: Gesture, t: Pt[]) {
     const d = Math.hypot(t[1].x - t[0].x, t[1].y - t[0].y)
     const da = Math.atan2(t[1].y - t[0].y, t[1].x - t[0].x) - r.a
     const rot = snapRot(b.rot + (da * 180) / Math.PI)
-    const w = Math.min(maxWidth(rot, 1 / g.hw, g.ph) * g.k, Math.max(MIN_W * g.k, (b.w * d) / r.d))
+    // 太細按不到、大到幾倍紙闊沒意思：只有這兩個保險，其他隨便放
+    const w = Math.min(MAX_W * g.k, Math.max(MIN_W * g.k, (b.w * d) / r.d))
     const s = w / b.w
     const vx = b.cx - r.mx
     const vy = b.cy - r.my
@@ -135,9 +143,12 @@ export function useAlbumEdit(
 ): { editing: string | null; layer: ReactNode } {
   const [editing, setEditing] = useState<string | null>(null)
   const [armed, setArmed] = useState(false)
+  /** 放下之後紙色那層慢慢退去（替身已經換回紙上那張）：退去時用的紙的範圍 */
+  const [fading, setFading] = useState<Box | null>(null)
   const g = useRef<Gesture | null>(null)
-  /** 放手後替身正在縮到紙邊：這段時間不接新的手勢 */
+  /** 放手後替身正在放下 / 掉進垃圾桶：這段時間不接新的手勢 */
   const settling = useRef(0)
+  const fadeTimer = useRef(0)
   const ghost = useRef<HTMLDivElement | null>(null)
   const veil = useRef<HTMLDivElement | null>(null)
   const trash = useRef<HTMLDivElement>(null)
@@ -145,24 +156,28 @@ export function useAlbumEdit(
   const o = useRef(opts)
   o.current = opts
 
+  const drawPose = (p: Pose, hw: number) => {
+    const el = ghost.current
+    if (!el) return
+    const w = p.w
+    const h = p.w * hw
+    el.style.width = `${w}px`
+    el.style.height = `${h}px`
+    el.style.transform = `translate3d(${(p.cx - w / 2).toFixed(2)}px, ${(p.cy - h / 2).toFixed(2)}px, 0) rotate(${p.rot.toFixed(2)}deg)`
+  }
+  const placeVeil = (b: Box) => {
+    const v = veil.current
+    if (!v) return
+    v.style.left = `${b.left}px`
+    v.style.top = `${b.top}px`
+    v.style.width = `${b.width}px`
+    v.style.height = `${b.height}px`
+  }
   const draw = () => {
     const x = g.current
-    const el = ghost.current
-    if (!x || !el) return
-    const p = x.cur
-    const pe = paper.current
-    if (pe && veil.current) {
-      const b = paperBox(pe)
-      veil.current.style.left = `${b.left}px`
-      veil.current.style.top = `${b.top}px`
-      veil.current.style.width = `${b.width}px`
-      veil.current.style.height = `${b.height}px`
-    }
-    el.style.left = `${p.cx}px`
-    el.style.top = `${p.cy}px`
-    el.style.width = `${p.w}px`
-    el.style.height = `${p.w * x.hw}px`
-    el.style.transform = `translate(-50%, -50%) rotate(${p.rot.toFixed(2)}deg)`
+    if (!x) return
+    drawPose(x.cur, x.hw)
+    placeVeil(x.box)
   }
   const setGhost = (el: HTMLDivElement | null) => {
     ghost.current = el
@@ -170,7 +185,8 @@ export function useAlbumEdit(
   }
   const setVeil = (el: HTMLDivElement | null) => {
     veil.current = el
-    draw()
+    if (g.current) draw()
+    else if (el && fading) placeVeil(fading)
   }
 
   useEffect(() => {
@@ -186,9 +202,11 @@ export function useAlbumEdit(
         g.current = null
         return
       }
+      clearTimeout(fadeTimer.current)
+      setFading(null)
       const r = paperBox(el)
+      x.box = r
       x.k = r.width / PAPER_W
-      x.ph = r.height / x.k
       x.hw = pl.h / pl.w
       x.cur = { cx: r.left + pl.x * x.k, cy: r.top + pl.y * x.k, w: pl.w * x.k, rot: pl.rot }
       x.start = { ...x.cur }
@@ -197,37 +215,44 @@ export function useAlbumEdit(
       setEditing(x.uid)
     }
 
+    /** 收起替身：紙上那張露出來，紙色那層慢慢退去 */
+    const done = (box: Box) => {
+      settling.current = 0
+      setArmed(false)
+      setEditing(null)
+      setFading(box)
+      clearTimeout(fadeTimer.current)
+      fadeTimer.current = window.setTimeout(() => setFading(null), FADE_MS)
+    }
+
     const finish = (cancelled: boolean) => {
       const x = g.current
       g.current = null
       if (!x) return
-      const done = () => {
-        settling.current = 0
-        setArmed(false)
-        setEditing(null)
-      }
+      const gh = ghost.current
       if (x.armed && !cancelled) {
-        o.current.onDelete(x.uid)
-        return done()
+        // 掉進垃圾桶：縮細、淡出，再真的刪
+        gh?.classList.add('drop')
+        settling.current = window.setTimeout(() => {
+          o.current.onDelete(x.uid)
+          done(x.box)
+        }, LAND_MS)
+        return
       }
-      if (!moved(x)) return done()
-      const r = paperBox(el)
-      const k = r.width / PAPER_W
-      const p = tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw, r.height / k)
-      const put = () => {
-        o.current.onMove({ uid: x.uid, x: p.x, y: p.y, w: p.w, rot: p.rot })
-        done()
-      }
-      // 角度只是化成 −180～180（樣子一樣），比的時候不算
-      const to = { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: x.cur.rot }
-      const off = Math.hypot(to.cx - x.cur.cx, to.cy - x.cur.cy) + Math.abs(to.w - x.cur.w)
-      if (off < 1 || !ghost.current) return put()
-      // 有一部分拖出了紙外：替身先縮到貼着紙邊的樣子，再換回紙上那張
-      g.current = { ...x, cur: to }
-      ghost.current.classList.add('settle')
-      draw()
-      g.current = null
-      settling.current = window.setTimeout(put, 200)
+      const r = x.box
+      const k = x.k
+      const p = moved(x)
+        ? tidyPlace({ x: (x.cur.cx - r.left) / k, y: (x.cur.cy - r.top) / k, w: x.cur.w / k, rot: x.cur.rot, z: 0 }, 1 / x.hw, r.height / k)
+        : null
+      // 放下：替身回到紙上的樣子（1.05 倍 → 1、陰影變淺）；整張拖出了紙外的話同時挪回來露出一截。
+      // 角度只是化成 ±180，樣子一樣，不用動
+      const to = p ? { cx: r.left + p.x * k, cy: r.top + p.y * k, w: p.w * k, rot: x.cur.rot } : x.cur
+      gh?.classList.add('settle')
+      drawPose(to, x.hw)
+      settling.current = window.setTimeout(() => {
+        if (p) o.current.onMove({ uid: x.uid, x: p.x, y: p.y, w: p.w, rot: p.rot })
+        done(r)
+      }, LAND_MS)
     }
 
     const start = (e: TouchEvent) => {
@@ -247,7 +272,22 @@ export function useAlbumEdit(
       const uid = (e.target as Element | null)?.closest<HTMLElement>('.album-photo')?.dataset.uid
       if (!uid) return
       const zero = { cx: 0, cy: 0, w: 1, rot: 0 }
-      g.current = { uid, on: false, timer: window.setTimeout(lift, HOLD_MS), sx: t[0].x, sy: t[0].y, last: t, start: zero, base: zero, grip: null, cur: zero, hw: 1, k: 1, ph: 1, armed: false }
+      g.current = {
+        uid,
+        on: false,
+        timer: window.setTimeout(lift, HOLD_MS),
+        sx: t[0].x,
+        sy: t[0].y,
+        last: t,
+        start: zero,
+        base: zero,
+        grip: null,
+        cur: zero,
+        hw: 1,
+        k: 1,
+        box: { left: 0, top: 0, width: 0, height: 0 },
+        armed: false,
+      }
     }
 
     const move = (e: TouchEvent) => {
@@ -268,10 +308,11 @@ export function useAlbumEdit(
         return
       }
       e.preventDefault()
+      // 先量垃圾桶（讀），再改替身（寫）：不要每一格都逼瀏覽器重新排版
+      const tr = trash.current?.getBoundingClientRect()
       if (!x.grip || x.grip.n !== Math.min(2, t.length)) regrip(x, t)
       follow(x, t)
       draw()
-      const tr = trash.current?.getBoundingClientRect()
       const arm = !!tr && t.length === 1 && Math.hypot(t[0].x - (tr.left + tr.width / 2), t[0].y - (tr.top + tr.height / 2)) < TRASH_R
       if (arm !== x.armed) {
         x.armed = arm
@@ -319,8 +360,10 @@ export function useAlbumEdit(
       g.current = null
       clearTimeout(settling.current)
       settling.current = 0
+      clearTimeout(fadeTimer.current)
       setEditing(null)
       setArmed(false)
+      setFading(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts.enabled])
@@ -341,6 +384,13 @@ export function useAlbumEdit(
         </div>,
         document.body,
       )
-    : null
+    : fading
+      ? createPortal(
+          <div className="album-edit" aria-hidden="true">
+            <div ref={setVeil} className="album-veil out" />
+          </div>,
+          document.body,
+        )
+      : null
   return { editing, layer }
 }

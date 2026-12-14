@@ -95,20 +95,9 @@ function hash01(s: string, salt: number): number {
 
 const aspect = (it: AlbumItem) => (it.w > 0 && it.h > 0 ? it.w / it.h : 4 / 3)
 
-/** 相片最小可以多細（闊，邏輯單位） */
+/** 相片最小、最大可以多大（闊，邏輯單位）：太細按不到，大到幾倍紙闊也沒意思；中間隨便放（2026-12-14 Chris） */
 export const MIN_W = 0.2 * PAPER_W
-/** 相片離紙邊最少留多少（邏輯單位） */
-const EDGE = 3
-
-/**
- * 相片轉了 rot 度時最大可以多闊：整張（連轉出來的角）都要放得進紙裏。
- * 紙有邊（overflow hidden），伸出紙外的部分本來就看不到——所以縮放時也不准大過這個（2026-12-13 Chris）。
- */
-export function maxWidth(rot: number, ar: number, ph = PAPER_H): number {
-  const c = Math.abs(Math.cos((rot * Math.PI) / 180))
-  const s = Math.abs(Math.sin((rot * Math.PI) / 180))
-  return Math.max(MIN_W, Math.min((PAPER_W - 2 * EDGE) / (c + s / ar), (ph - 2 * EDGE) / (s + c / ar)))
-}
+export const MAX_W = 3 * PAPER_W
 
 /** 角度化成 −180～180；接近水平（±2.5°）就是 0。兩指轉的時候即時用（像 IG 那樣「吸」到水平），放手時不會再跳 */
 export function snapRot(rot: number): number {
@@ -116,42 +105,27 @@ export function snapRot(rot: number): number {
   return Math.abs(r) < 2.5 ? 0 : r
 }
 
-/**
- * 一條軸上放手：相片佔 c ± e，縮成半闊 ne 之後中心放哪。紙是 [lo, hi]。
- * 只有一邊伸出了紙外 → 紙裏面那條邊留在原位、伸出去那邊縮到貼着紙邊；兩邊都伸出 / 都沒伸出 → 中心不動。
- * 最後一定整張在紙裏面（整張拖出了紙外的話，就貼着它出去的那條紙邊）。
- */
-function place1(c: number, e: number, ne: number, lo: number, hi: number): number {
-  const a = c - e
-  const b = c + e
-  let n = c
-  if (b > hi && a >= lo) n = a + ne
-  else if (a < lo && b <= hi) n = b - ne
-  return Math.min(hi - ne, Math.max(lo + ne, n))
-}
+/** 整張拖出了紙外時，放手挪回來露出多少（邏輯單位）：不然一點都看不到、再也按不到 */
+const SLIVER = 16
 
 /**
- * 人手擺完放下（2026-12-14 Chris）。角度和放大在手勢裏已經限好（接近水平即時擺正、最大剛好放得進紙），這裏不改角度。
- * 拖的時候可以隨便拖出紙外；放手時整張相一定在紙裏面——但不是整張彈回去：
- * 拖出紙外 = 想放到紙邊，所以按紙裏面看得到的那一塊縮細（比例、角度不變），貼着紙邊放，紙裏面那條邊留在原位。
- * 大了一點就縮一點，不用拖得剛剛好。最細縮到 MIN_W。
- * ph = 紙實際露出來多高（邏輯單位）：紙上下各有一條 1px 框線，紙底最後約 2 個單位被裁掉，紙底的留邊要按看得到的算。
+ * 人手擺完放下。不設限制（2026-12-14 Chris：「愛拉到哪兒拉到哪兒，拉出去了就顯示一半，像 IG」）：
+ * 位置、大小照放手時的樣子，伸出紙外的部分由紙邊裁掉；角度只是化成 ±180（樣子一樣）。
+ * 只有整張拖出了紙外（露出不到 SLIVER）才挪回來剛好露出 SLIVER。
+ * ph = 紙實際露出來多高（邏輯單位）：紙上下各有一條 1px 框線，紙底最後約 2 個單位被裁掉。
+ * （中間試過「放大最多到剛好放得進紙」「碰到紙邊就停」「拖出紙外就縮到貼着紙邊」，都被 Chris 嫌限制多。）
  */
 export function tidyPlace(p: Place, ar: number, ph = PAPER_H): Place {
   const rot = ((((p.rot + 180) % 360) + 360) % 360) - 180
-  const w = Math.min(1.5 * PAPER_W, Math.max(MIN_W / 2, p.w))
+  const w = Math.min(MAX_W, Math.max(MIN_W / 2, p.w)) // 手勢裏已經限在 MIN_W～MAX_W；這裏只防壞數據，不改正常的大小
   const h = w / ar
   const c = Math.abs(Math.cos((rot * Math.PI) / 180))
   const s = Math.abs(Math.sin((rot * Math.PI) / 180))
   const ex = (w * c + h * s) / 2
   const ey = (w * s + h * c) / 2
-  const hx = PAPER_W - EDGE
-  const hy = ph - EDGE
-  // 紙裏面看得到的那一塊（相片外框跟紙的交集）
-  const vw = Math.min(p.x + ex, hx) - Math.max(p.x - ex, EDGE)
-  const vh = Math.min(p.y + ey, hy) - Math.max(p.y - ey, EDGE)
-  const sc = Math.max(Math.min(1, MIN_W / w), Math.min(1, vw / (2 * ex), vh / (2 * ey)))
-  return { x: place1(p.x, ex, ex * sc, EDGE, hx), y: place1(p.y, ey, ey * sc, EDGE, hy), w: w * sc, rot, z: p.z }
+  const kx = Math.min(SLIVER, ex)
+  const ky = Math.min(SLIVER, ey)
+  return { x: Math.min(PAPER_W + ex - kx, Math.max(kx - ex, p.x)), y: Math.min(ph + ey - ky, Math.max(ky - ey, p.y)), w, rot, z: p.z }
 }
 
 /** 相片按先後排好傳進來（舊的先擺，新的疊在上面）；回傳按疊放次序排好（下面的先） */

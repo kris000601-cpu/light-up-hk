@@ -202,24 +202,25 @@
     box-shadow: 0 0 0 200vmax rgba(243, 237, 223, 0);
   }
 }
+/* 放下之後紙色那層慢慢退去（AlbumEdit 的 FADE_MS） */
+.album-veil.out {
+  animation: album-veil-out 0.2s ease forwards;
+}
+@keyframes album-veil-out {
+  to {
+    box-shadow: 0 0 0 200vmax rgba(243, 237, 223, 0);
+  }
+}
+/* 替身：只改 transform（位置 + 角度）交給顯卡，拖起來才順；闊高只在兩指縮放時改 */
 .album-ghost {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 0;
+  will-change: transform;
 }
 .album-edit.armed .album-ghost {
   z-index: 3;
-}
-/* 有一部分拖出了紙外：放手時縮到貼着紙邊的樣子（同時放下：提起時的 1.05 倍回到 1） */
-.album-ghost.settle {
-  transition:
-    left 0.2s ease,
-    top 0.2s ease,
-    width 0.2s ease,
-    height 0.2s ease,
-    transform 0.2s ease;
-}
-.album-ghost.settle .album-ghost-in {
-  transform: scale(1);
 }
 .album-ghost-in {
   width: 100%;
@@ -228,18 +229,38 @@
   box-shadow: 0 12px 30px rgba(20, 26, 36, 0.28), 0 2px 6px rgba(20, 26, 36, 0.18);
   transition:
     transform 0.18s ease,
-    opacity 0.18s ease;
+    opacity 0.18s ease,
+    box-shadow 0.18s ease;
   animation: album-lift 0.18s ease;
 }
 @keyframes album-lift {
   from {
     transform: scale(1);
+    box-shadow: 0 1px 2px rgba(20, 26, 36, 0.22), 0 6px 14px rgba(20, 26, 36, 0.1);
   }
 }
 /* 拖到垃圾桶上面：縮小、變淡（放手就刪） */
 .album-ghost-in.gone {
   transform: scale(0.42);
   opacity: 0.55;
+}
+/* 放手：放下（1.05 倍 → 1、陰影變回紙上相片那樣），0.18 秒後換回紙上那張（AlbumEdit 的 LAND_MS）；
+   整張拖出了紙外時同時挪回來露出一截 */
+.album-ghost.settle {
+  transition:
+    transform 0.18s ease,
+    width 0.18s ease,
+    height 0.18s ease;
+}
+.album-ghost.settle .album-ghost-in {
+  transform: scale(1);
+  opacity: 1;
+  box-shadow: 0 1px 2px rgba(20, 26, 36, 0.22), 0 6px 14px rgba(20, 26, 36, 0.1);
+}
+/* 放進垃圾桶：縮進去、淡出 */
+.album-ghost.drop .album-ghost-in {
+  transform: scale(0.1);
+  opacity: 0;
 }
 .album-ghost-in img {
   display: block;
