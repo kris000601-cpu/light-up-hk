@@ -1,6 +1,7 @@
 // 紀念冊那一頁的相片像 IG 限時動態那樣擺（2026-12-13 Chris）：
 // · 長按一張相（約 0.3 秒）→ 相片提起來，跟着手指拖；放手就放在那裏
-// · 兩隻手指按着相片 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按
+// · 兩隻手指 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按。只要有一隻按在相片上就算：
+//   兩隻同時落下、先後落下、另一隻在紙外都可以（相片大過紙時，兩指張開去縮，常常是這樣）
 // · 提起之後下面出現一個圓圈（垃圾桶），拖到上面放手 = 刪除（紙底會有「復原」）
 // · 輕按一下照舊看大圖；沒有長按的橫掃照舊翻頁、上下捲照舊捲
 //
@@ -15,7 +16,7 @@
 // · 放手時替身先「放下」（提起時的 1.05 倍、大陰影 0.18 秒回到紙上的樣子），再換回紙上那張；紙色那層再慢慢退去
 // · 刪除時替身縮進垃圾桶、淡出
 // 用 touch 事件：iPhone 上 pointer 事件會中途 cancel（蓋章頁吃過虧）。提起之後要擋住頁面捲動，
-// 所以 touchmove 用非 passive 的原生監聽（React 的觸摸事件是 passive，preventDefault 無效）。
+// 所以用非 passive 的原生監聽（React 的觸摸事件是 passive，preventDefault 無效），而且聽整個 window（見下面）。
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { MAX_W, MIN_W, snapRot, tidyPlace, type Placed } from '../lib/album'
@@ -255,6 +256,12 @@ export function useAlbumEdit(
       }, LAND_MS)
     }
 
+    /** 這隻手指按着這一頁的哪張相（按在紙外、空白處、別的頁面 = 沒有） */
+    const photoOf = (target: EventTarget | null): string | undefined => {
+      const ph = (target as Element | null)?.closest?.<HTMLElement>('.album-photo')
+      return ph && el.contains(ph) ? ph.dataset.uid : undefined
+    }
+
     const start = (e: TouchEvent) => {
       if (settling.current) return
       const t = touchPts(e)
@@ -268,14 +275,17 @@ export function useAlbumEdit(
         if (g.current?.on) e.preventDefault()
         return
       }
-      if (e.touches.length !== 1) return
-      const uid = (e.target as Element | null)?.closest<HTMLElement>('.album-photo')?.dataset.uid
+      // 哪一隻手指按在相片上都可以：兩隻同時落下、先按紙外再按相片、一隻在紙外，都算按着這張相
+      // （2026-12-14 Chris：放大到出界之後，兩指張開去縮，常常同時落下或者有一隻在紙外，以前只認「先一隻按在相上」，縮不回來）
+      let uid: string | undefined
+      for (const tc of Array.from(e.touches)) uid ??= photoOf(tc.target)
       if (!uid) return
       const zero = { cx: 0, cy: 0, w: 1, rot: 0 }
+      const two = t.length >= 2
       g.current = {
         uid,
         on: false,
-        timer: window.setTimeout(lift, HOLD_MS),
+        timer: two ? 0 : window.setTimeout(lift, HOLD_MS),
         sx: t[0].x,
         sy: t[0].y,
         last: t,
@@ -287,6 +297,10 @@ export function useAlbumEdit(
         k: 1,
         box: { left: 0, top: 0, width: 0, height: 0 },
         armed: false,
+      }
+      if (two) {
+        lift() // 兩指一起落下：馬上縮放
+        if (g.current?.on) e.preventDefault()
       }
     }
 
@@ -343,18 +357,22 @@ export function useAlbumEdit(
       finish(e.type === 'touchcancel')
     }
 
+    // 聽整個畫面，不只聽紙：觸摸事件只送到手指「落下時」按着的元素，
+    // 一隻手指在紙外的話，它的移動、放開都不會經過紙——相片大過紙時兩指張開去縮，常常就是這樣（2026-12-14）。
+    // capture：比印章冊、翻頁自己的掃動處理更早，提起之後可以截住
+    const opt = { capture: true, passive: false } as const
     // Android：長按會彈出選單
     const menu = (e: Event) => e.preventDefault()
-    el.addEventListener('touchstart', start, { passive: false })
-    el.addEventListener('touchmove', move, { passive: false })
-    el.addEventListener('touchend', end, { passive: false })
-    el.addEventListener('touchcancel', end, { passive: false })
+    window.addEventListener('touchstart', start, opt)
+    window.addEventListener('touchmove', move, opt)
+    window.addEventListener('touchend', end, opt)
+    window.addEventListener('touchcancel', end, opt)
     el.addEventListener('contextmenu', menu)
     return () => {
-      el.removeEventListener('touchstart', start)
-      el.removeEventListener('touchmove', move)
-      el.removeEventListener('touchend', end)
-      el.removeEventListener('touchcancel', end)
+      window.removeEventListener('touchstart', start, opt)
+      window.removeEventListener('touchmove', move, opt)
+      window.removeEventListener('touchend', end, opt)
+      window.removeEventListener('touchcancel', end, opt)
       el.removeEventListener('contextmenu', menu)
       if (g.current) clearTimeout(g.current.timer)
       g.current = null
