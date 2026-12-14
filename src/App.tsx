@@ -11,6 +11,7 @@ import { MOCK_LIT, MOCK_STAMPS, manyStamps } from './lib/mockData'
 import { mockLit } from './lib/lit'
 import { clearNav, useNavRequest } from './lib/nav'
 import { loadPlaces } from './lib/places'
+import { takeReopen } from './lib/updates'
 
 const params = new URLSearchParams(window.location.search)
 // 內部預覽：網址加 ?stamps=preview 看 8 個章面圖案（App 裏沒有入口）
@@ -22,7 +23,9 @@ if (params.get('mock') === '1') {
   // 截圖時不要動畫；加 &anim=1 就照樣播（用假數據在手機上試動畫，例如撥雲見霧）
   if (params.get('anim') !== '1') document.documentElement.classList.add('mock')
 }
-const wantTab = params.get('tab') ?? (params.get('d') ? 'map' : null)
+// 在「我的」頁按「有新版本，按這裏換上」重新載入的：回到「我的」頁
+const reopen = takeReopen()
+const wantTab = params.get('tab') ?? (params.get('d') ? 'map' : null) ?? reopen
 const TAB0: Tab = wantTab === 'book' || wantTab === 'me' || wantTab === 'map' ? wantTab : 'here'
 
 export default function App() {

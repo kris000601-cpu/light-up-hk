@@ -103,6 +103,10 @@
   -webkit-user-select: none;
 }
 
+.version.update-ready {
+  margin-top: -2px;
+}
+
 .passport-stats dd small.none {
   margin: 0;
   font-family: var(--font-sans);

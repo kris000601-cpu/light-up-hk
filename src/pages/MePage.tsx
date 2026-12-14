@@ -10,6 +10,7 @@ import { addStamp, usePersist, useStamps } from '../lib/stamps'
 import { clearTestData } from '../lib/testData'
 import { setFakeLocation, setTestMode, useFakeLocation, useTestMode } from '../lib/testMode'
 import { useLit } from '../lib/lit'
+import { applyUpdate, useUpdateReady } from '../lib/updates'
 
 const VERSION = '0.5'
 
@@ -20,6 +21,7 @@ export function MePage() {
   const installed = platform() === 'installed'
   const real = stamps.filter((s) => !s.test).length
   const filled = stamps.filter((s) => s.backfill).length
+  const updateReady = useUpdateReady()
 
   // 連按版本號 5 下（2 秒內）開關測試模式
   const taps = useRef<number[]>([])
@@ -89,6 +91,14 @@ export function MePage() {
         點亮香港 · 版本 {VERSION}（{__BUILD__}）
         {test && ' · 測試模式'}
       </p>
+      {/* 新版本已在後台下載好：不會自己刷新打斷用戶，下次打開 App 自動換上；想現在換就按這裏 */}
+      {updateReady && (
+        <p className="version update-ready">
+          <button type="button" className="link" onClick={() => applyUpdate('me')}>
+            有新版本，按這裏換上
+          </button>
+        </p>
+      )}
     </>
   )
 }

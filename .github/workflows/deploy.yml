@@ -4,6 +4,12 @@ name: 部署到 GitHub Pages
 on:
   push:
     branches: [main]
+    # 只改了文檔 / 設計稿（例如每晚的文檔提交）不用重新發佈：
+    # 不然每次都打包出一個「新版本」，每部手機都要下載一次
+    paths-ignore:
+      - 'docs/**'
+      - 'design/**'
+      - '**/*.md'
   workflow_dispatch:
 
 permissions:

@@ -14,7 +14,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `.github/workflows/deploy.yml` | 904 B | 44 | 每次把代碼推送到 main 分支，GitHub 就會自動打包並發佈到 GitHub Pages |
+| `.github/workflows/deploy.yml` | 1 KB | 50 | 每次把代碼推送到 main 分支，GitHub 就會自動打包並發佈到 GitHub Pages |
 
 ## （根目錄）
 
@@ -76,7 +76,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/ENGINEERING.md` | 50 KB | 404 | 工程交接文檔（主文件） |
+| `docs/ENGINEERING.md` | 52 KB | 406 | 工程交接文檔（主文件） |
 | `docs/FILES.md` | 26 KB | 225 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
@@ -86,7 +86,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `index.html` | 1 KB | 26 | App 入口 HTML（字體、viewport、主題色） |
+| `index.html` | 1 KB | 28 | App 入口 HTML（字體、viewport、主題色） |
 | `package-lock.json` | 334 KB | 9659 | 鎖定依賴版本 |
 | `package.json` | 941 B | 34 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
 
@@ -119,7 +119,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `src/App.tsx` | 3 KB | 63 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
+| `src/App.tsx` | 3 KB | 66 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
 | `src/components/AlbumEdit.tsx` | 14 KB | 397 | 紀念冊那一頁的相片像 IG 限時動態那樣擺（2026-12-13 Chris）： · 長按一張相（約 0.3 秒）→ 相片提起來，跟着手指拖；放手就放在那裏 · 兩隻手指按着相片 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按 · 提起之後下面出現一個圓圈（垃圾桶），拖到上面放手 = 刪除（紙底會有「復原」） · 輕按一下照舊看大圖；沒有長按的橫掃照舊翻頁、上下捲照舊捲 |
 | `src/components/Backfill.tsx` | 14 KB | 282 | 「我的」頁：補錄以前去過的地方（M4）。揀相 → 讀位置 → 列出找到的景點讓用戶揀 → 按了才寫進手機。 規則和寫入在 lib/backfill.ts，讀相片在 lib/exif.ts；這裏只管畫面。 |
 | `src/components/Backup.tsx` | 13 KB | 290 | 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。 |
@@ -167,7 +167,7 @@
 | `src/lib/stamps.ts` | 7 KB | 175 | 印章存在手機裏（IndexedDB），不上網。 |
 | `src/lib/testData.ts` | 2 KB | 41 | 測試數據（測試模式蓋的章、用假位置點亮的地方）：一鍵清走。 章、地方、相片在同一個交易裏刪，要麼全刪，要麼都不刪。開關測試模式本身在 testMode.ts。 |
 | `src/lib/testMode.ts` | 2 KB | 64 | 隱藏的測試模式：在「我的」頁連按版本號 5 下開關。只給開發和試用時用，一般用戶不會碰到。 測試模式裏可以「假裝在某景點」：在首頁按正中那一點時不讀 GPS，直接用假位置；用假位置蓋的章一律是測試章。 |
-| `src/lib/updates.ts` | 1 KB | 40 | 離線副本（Service Worker）的更新：發現新版本就換上，然後重新載入頁面，免得手機一直跑舊版。 正在蓋章時（蓋章頁開着）不重新載入，等蓋章頁關掉才載入，免得按到一半畫面突然刷新。 |
+| `src/lib/updates.ts` | 5 KB | 130 | 離線副本（Service Worker）的更新。 |
 | `src/lib/useMapZoom.ts` | 16 KB | 421 | 地圖看到的範圍（地圖座標），即 SVG 的 viewBox |
 | `src/lib/useWidth.ts` | 646 B | 18 | 量一個元素的寬度（隨螢幕變）：印章冊的紙、紀念冊那一頁都用它來整張縮放。 |
 | `src/lib/where.ts` | 632 B | 11 | 「到了沒有」「帶我去」共用的小工具（首頁雷達、區詳情用）。 |
@@ -179,7 +179,7 @@
 | `src/pages/here/useEmerge.ts` | 3 KB | 57 | 首頁雷達的浮現動畫（像雷達找到東西）：一圈波紋從正中慢慢掃出去，掃到哪個章，那個章就在原地從紙底下慢慢透出來 （由淡到濃、由模糊到清楚，位置一點都不動），不飛、不彈、不往上移。近的先出現。 只管動畫；章放在哪裏由 lib/radar.ts 決定。 |
 | `src/pages/HerePage.tsx` | 13 KB | 263 | 首頁「蓋章」（2026-11-20 Chris 定稿，取代舊的「我在哪」卡片） |
 | `src/pages/MapPage.tsx` | 7 KB | 172 | 「地圖」分頁：18 區地圖、港島 / 九龍 / 新界分組、區詳情；加到主畫面和備份提示也在這頁 |
-| `src/pages/MePage.tsx` | 7 KB | 193 | 連按版本號 5 下（2 秒內）開關測試模式 |
+| `src/pages/MePage.tsx` | 8 KB | 203 |  |
 | `src/pages/StampPreview.tsx` | 4 KB | 71 | 內部頁（網址 ?stamps=preview，App 裏沒有入口）： 1. 每個景點的專屬圖案（Gemini 畫的圖描成線條，tools/trace-picto.mjs），放在真的章面上看效果——還沒用在正式的章上 2. 8 個按類型的通用圖案（現在正式的章用的） |
 | `src/styles/backfill.css` | 1 KB | 64 | 「我的」頁：補錄以前去過的地方（M4）。外框、按鈕沿用備份卡（backup.css）的樣子 |
 | `src/styles/backup.css` | 901 B | 54 | 備份卡 |
@@ -189,7 +189,7 @@
 | `src/styles/home.css` | 8 KB | 397 | 首頁「蓋章」：雷達、長條章、小卡片 |
 | `src/styles/links.css` | 588 B | 26 | 「帶我去 ›」連結、加大點擊範圍——幾個頁面共用 |
 | `src/styles/map.css` | 6 KB | 282 | 地圖頁：全港地圖、選中、亮了的地方、撥雲見霧、港島 / 九龍 / 新界分組 |
-| `src/styles/me.css` | 4 KB | 257 | 「我的」頁、測試工具、iPhone 瀏覽器提示 |
+| `src/styles/me.css` | 4 KB | 261 | 「我的」頁、測試工具、iPhone 瀏覽器提示 |
 | `src/styles/mock.css` | 246 B | 10 | 設計稿截圖（?mock=1）：關掉所有動畫 |
 | `src/styles/photos.css` | 7 KB | 340 | 印章冊：章那一頁翻過去，下面是紀念冊那一頁（M4，乙「背面」；2026-12-13 改成真實翻頁 + 相片鋪在紙上） |
 | `src/styles/share.css` | 438 B | 26 | 地圖頁：分享這張地圖（M4 分享卡片） |
