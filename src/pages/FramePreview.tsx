@@ -40,9 +40,6 @@ export function FramePreview() {
       w: bmp.width,
       h: bmp.height,
       title: '尖沙咀鐘樓',
-      eyebrow: '油尖旺 · 已抵達',
-      place: '油尖旺',
-      line: '遊歷護照 · 第 12 頁',
       date: file.lastModified || Date.now(),
     }
     const blobs = await Promise.all(FRAMES.map((f) => renderFrame(f, c, 0.5)))

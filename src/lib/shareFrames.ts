@@ -23,18 +23,13 @@ export interface ShareContent {
   img: CanvasImageSource
   w: number
   h: number
-  /** 大標題：「點亮香港」或景點名 */
+  /** 標題：地圖寫「我的香港」，相片寫景點名 */
   title: string
-  /** 小字抬頭：「遊歷護照 · 我的香港」或「油尖旺 · 已抵達」 */
-  eyebrow: string
-  /** 三個數字（地圖用）：[標籤, 大字, 小字] */
-  stats?: [string, string, string][]
-  /** 地區（相片用，車票的資料格）：「油尖旺」 */
-  place?: string
-  /** 一行摘要：「18 區 · 83 個地方 · 87 枚章」 */
-  line: string
+  /** 一行小字，只有地圖有：「已點亮 29 個地方」。
+   *  2026-12-15 Chris：字太大、頁數 / 章數 / 編號這些標註沒有用 → 卡片上只留標題、這一行、日子和「點亮香港」印 */
+  note?: string
   date: number
-  /** 三個數字裏有沒有「全部集齊」（集齊才用紅色） */
+  /** 全部地方集齊（那一行小字才用紅色） */
   complete?: boolean
 }
 
@@ -266,33 +261,35 @@ function chop(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
   ctx.restore()
 }
 
-/** 三個數字一行（護照、車票用） */
-function statsRow(ctx: CanvasRenderingContext2D, c: ShareContent, left: number, right: number, y: number, big = 84) {
-  if (!c.stats) return
-  const n = c.stats.length
-  c.stats.forEach(([label, num, small], i) => {
-    const cx = left + ((right - left) / n) * (i + 0.5)
-    ctx.fillStyle = SUB
-    ctx.font = `500 28px ${SANS}`
-    spaced(ctx, label, cx, y, 6, 'center')
-    ctx.font = `900 ${big}px ${SERIF}`
-    const bw = ctx.measureText(num).width
-    ctx.font = `500 28px ${SANS}`
-    const sw = ctx.measureText(' ' + small).width
-    const l = cx - (bw + sw) / 2
-    ctx.textAlign = 'left'
-    ctx.fillStyle = i === 0 && c.complete ? SEAL : INK
-    ctx.font = `900 ${big}px ${SERIF}`
-    ctx.fillText(num, l, y + big + 8)
-    ctx.fillStyle = SUB
-    ctx.font = `500 28px ${SANS}`
-    ctx.fillText(' ' + small, l + bw, y + big + 8)
-  })
+// ---------- 字（2026-12-15 Chris：字太大 → 標題約 52、小字約 24，全部比以前小一半左右） ----------
+
+/** 標題：太長就縮小到放得下（最長的景點名有 14 個字，例如「南豐紗廠 The Mills」） */
+function title(ctx: CanvasRenderingContext2D, c: ShareContent, x: number, y: number, size: number, maxW: number, align: 'left' | 'center' = 'center', color = INK) {
+  const n = [...c.title].length
+  let s = n > 6 ? Math.round(size * 0.85) : size
+  const gapOf = (px: number) => (n > 6 ? px * 0.06 : px * 0.24)
+  const width = (px: number) => {
+    ctx.font = `900 ${px}px ${SERIF}`
+    return [...c.title].reduce((a, ch) => a + ctx.measureText(ch).width, 0) + gapOf(px) * (n - 1)
+  }
+  while (s > 24 && width(s) > maxW) s -= 2
+  ctx.fillStyle = color
+  ctx.font = `900 ${s}px ${SERIF}`
+  spaced(ctx, c.title, x, y, gapOf(s), align)
 }
+
+function small(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, align: 'left' | 'center' | 'right' = 'center', color = SUB, size = 24) {
+  ctx.fillStyle = color
+  ctx.font = `500 ${size}px ${SANS}`
+  spaced(ctx, text, x, y, size * 0.16, align)
+}
+
+/** 那一行小字的顏色：全部集齊才用紅（三墨規則） */
+const noteColor = (c: ShareContent) => (c.complete ? SEAL : SUB)
 
 // ---------- 六款邊框 ----------
 
-/** 1 護照內頁：現在的樣子，拉長成全屏 */
+/** 1 護照內頁：雙線框，標題、內容、印、日子由上而下 */
 const passport: Frame = {
   id: 'passport',
   name: '護照',
@@ -305,36 +302,21 @@ const passport: Frame = {
     ctx.lineWidth = 1
     ctx.strokeRect(60, 60, FW - 120, FH - 120)
 
-    ctx.fillStyle = SUB
-    ctx.font = `500 30px ${SANS}`
-    spaced(ctx, c.eyebrow, FW / 2, 250, 10, 'center')
-    ctx.fillStyle = INK
-    ctx.font = `900 ${c.title.length > 6 ? 84 : 112}px ${SERIF}`
-    spaced(ctx, c.title, FW / 2, 390, c.title.length > 6 ? 6 : 18, 'center')
-
-    const top = 480
-    const h = c.kind === 'photo' ? 900 : 720
-    drawContent(ctx, c, 80, top, FW - 160, h, c.kind === 'photo' ? CARD : PAPER)
-
-    const y0 = top + h + 110
-    ctx.strokeStyle = HAIR
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(130, y0 - 50)
-    ctx.lineTo(FW - 130, y0 - 50)
-    ctx.stroke()
-    if (c.stats) statsRow(ctx, c, 120, FW - 120, y0)
-    else {
-      ctx.fillStyle = SUB
-      ctx.font = `500 30px ${SANS}`
-      spaced(ctx, c.line, FW / 2, y0 + 10, 4, 'center')
+    const cw = 840
+    const cx = (FW - cw) / 2
+    if (c.kind === 'photo') {
+      const top = 340
+      title(ctx, c, FW / 2, top - 78, 52, cw)
+      drawContent(ctx, c, cx, top, cw, 1050, CARD)
+    } else {
+      const ch = Math.round((cw * c.h) / c.w)
+      const top = 540
+      title(ctx, c, FW / 2, top - 50, 52, cw)
+      drawContent(ctx, c, cx, top, cw, ch, PAPER)
+      if (c.note) small(ctx, c.note, FW / 2, top + ch + 60, 'center', noteColor(c), 26)
     }
-    ctx.fillStyle = SUB
-    ctx.font = `500 26px ${SANS}`
-    chop(ctx, FW / 2 - 60, FH - 360, 120, '點亮香港')
-    ctx.fillStyle = SUB
-    ctx.font = `500 26px ${SANS}`
-    spaced(ctx, hkDate(c.date), FW / 2, FH - 150, 4, 'center')
+    chop(ctx, FW / 2 - 36, FH - 320, 72, '點亮香港')
+    small(ctx, hkDate(c.date), FW / 2, FH - 196, 'center', SUB, 22)
   },
 }
 
@@ -362,14 +344,10 @@ const instant: Frame = {
       ctx.strokeStyle = 'rgba(30, 43, 60, 0.12)'
       ctx.lineWidth = 2
       ctx.strokeRect(x + m, y + m, win, win)
-      const ty = y + m + win + 100
-      ctx.fillStyle = INK
-      ctx.font = `900 ${c.title.length > 7 ? 46 : 58}px ${SERIF}`
-      spaced(ctx, c.title, x + m + 6, ty, 6)
-      ctx.fillStyle = SUB
-      ctx.font = `500 26px ${SANS}`
-      spaced(ctx, `${c.line}　${hkDate(c.date)}`, x + m + 6, ty + 58, 2)
-      chop(ctx, x + w - m - 96, y + m + win + 46, 96, '點亮香港')
+      const ty = y + m + win + 92
+      title(ctx, c, x + m + 4, ty, 40, win - 110, 'left')
+      small(ctx, c.note ? `${c.note}　${hkDate(c.date)}` : hkDate(c.date), x + m + 4, ty + 50, 'left', SUB, 22)
+      chop(ctx, x + w - m - 60, y + m + win + 56, 60, '點亮香港')
     })
   },
 }
@@ -399,26 +377,10 @@ const postcard: Frame = {
       ctx.moveTo(x + w / 2, by + 60)
       ctx.lineTo(x + w / 2, by + h - 60)
       ctx.stroke()
-      // 左：寫給朋友的幾行
-      ctx.fillStyle = SUB
-      ctx.font = `500 22px ${SANS}`
-      spaced(ctx, c.eyebrow, x + 56, by + 86, 6)
-      ctx.fillStyle = INK
-      ctx.font = `900 ${c.title.length > 6 ? 40 : 52}px ${SERIF}`
-      spaced(ctx, c.title, x + 56, by + 162, 6)
-      ctx.font = `700 30px ${SERIF}`
-      const lines = c.stats ? c.stats.map(([l, n, s]) => `${l} ${n} ${s}`) : [c.line]
-      lines.forEach((t, i) => {
-        ctx.fillStyle = INK
-        ctx.fillText(t, x + 56, by + 250 + i * 64)
-        ctx.strokeStyle = HAIR
-        ctx.lineWidth = 1.5
-        ctx.beginPath()
-        ctx.moveTo(x + 56, by + 266 + i * 64)
-        ctx.lineTo(x + w / 2 - 40, by + 266 + i * 64)
-        ctx.stroke()
-      })
-      // 右：郵票 + 郵戳 + 地址線
+      // 左：像寫給朋友的一句
+      title(ctx, c, x + 60, by + 130, 40, w / 2 - 110, 'left')
+      if (c.note) small(ctx, c.note, x + 60, by + 190, 'left', noteColor(c), 24)
+      // 右：郵票 + 郵戳 + 地址線（空着）
       postageStamp(ctx, x + w - 56 - 150, by + 50, 150, 184)
       postmark(ctx, x + w - 56 - 150 - 46, by + 196, c.date, false)
       ctx.strokeStyle = HAIR
@@ -465,13 +427,8 @@ const airmail: Frame = {
       ctx.strokeStyle = NAVY
       ctx.lineWidth = 2
       ctx.strokeRect(cx + 24, cy + 24, cw - 48, ch - 48)
-      ctx.fillStyle = SUB
-      ctx.font = `500 24px ${SANS}`
-      spaced(ctx, c.eyebrow, FW / 2, cy + 96, 8, 'center')
-      ctx.fillStyle = INK
-      ctx.font = `900 ${c.title.length > 6 ? 60 : 80}px ${SERIF}`
-      spaced(ctx, c.title, FW / 2, cy + 186, 10, 'center')
-      drawContent(ctx, c, cx + 50, cy + 226, cw - 100, c.kind === 'photo' ? 560 : 540, CARD)
+      title(ctx, c, FW / 2, cy + 126, 46, cw - 140)
+      drawContent(ctx, c, cx + 50, cy + 170, cw - 100, c.kind === 'photo' ? 640 : 600, CARD)
     })
     // 信封
     const ew = 980
@@ -508,31 +465,29 @@ const airmail: Frame = {
       ctx.restore()
       // 航空郵件
       ctx.strokeStyle = NAVY
-      ctx.lineWidth = 2.5
-      ctx.strokeRect(ex + 70, ey + 76, 236, 66)
+      ctx.lineWidth = 2
+      ctx.strokeRect(ex + 70, ey + 80, 196, 54)
       ctx.fillStyle = NAVY
-      ctx.font = `700 30px ${SANS}`
-      spaced(ctx, '航空郵件', ex + 70 + 118, ey + 121, 12, 'center')
+      ctx.font = `700 24px ${SANS}`
+      spaced(ctx, '航空郵件', ex + 70 + 98, ey + 116, 10, 'center')
       // 郵票 + 郵戳
       postageStamp(ctx, ex + ew - 70 - 150, ey + 66, 150, 184)
       postmark(ctx, ex + ew - 70 - 260, ey + 180, c.date, false)
-      // 地址（寫着成績）
+      // 地址線（地圖那一行小字寫在第一條上，其餘空着）
       const ax = ex + 300
-      ctx.fillStyle = SUB
-      ctx.font = `500 22px ${SANS}`
-      spaced(ctx, '寄自 · 點亮香港', ax, ey + 330, 6)
-      const lines = c.stats ? c.stats.map(([l, n, s]) => `${l} ${n} ${s}`) : [c.line, hkDate(c.date)]
-      lines.forEach((t, i) => {
-        ctx.fillStyle = INK
-        ctx.font = `700 34px ${SERIF}`
-        ctx.fillText(t, ax, ey + 396 + i * 68)
-        ctx.strokeStyle = HAIR
-        ctx.lineWidth = 1.5
+      if (c.note) {
+        ctx.fillStyle = c.complete ? SEAL : INK
+        ctx.font = `700 28px ${SERIF}`
+        spaced(ctx, c.note, ax, ey + 384, 2)
+      }
+      ctx.strokeStyle = HAIR
+      ctx.lineWidth = 1.5
+      for (let i = 0; i < 3; i++) {
         ctx.beginPath()
-        ctx.moveTo(ax, ey + 412 + i * 68)
-        ctx.lineTo(ex + ew - 90, ey + 412 + i * 68)
+        ctx.moveTo(ax, ey + 400 + i * 68)
+        ctx.lineTo(ex + ew - 90, ey + 400 + i * 68)
         ctx.stroke()
-      })
+      }
     })
   },
 }
@@ -545,10 +500,15 @@ const ticket: Frame = {
     ctx.fillStyle = PAPER
     ctx.fillRect(0, 0, FW, FH)
     const w = 860
-    const h = 1560
     const x = (FW - w) / 2
-    const y = (FH - h) / 2 - 20
-    const cut = y + 1150
+    const head = 120
+    const iw = w - 112
+    const ih = c.kind === 'photo' ? 760 : Math.round((iw * c.h) / c.w)
+    const info = head + 48 + ih + 84 // 資料行的字底
+    const cutAt = info + 76
+    const h = cutAt + 300
+    const y = Math.round((FH - h) / 2)
+    const cut = y + cutAt
     const nr = 34
     // 票身（兩邊缺口）
     const body = () => {
@@ -573,39 +533,24 @@ const ticket: Frame = {
     ctx.save()
     body()
     ctx.clip()
-    // 票頭
+    // 票頭：只有標題
     ctx.fillStyle = NAVY
-    ctx.fillRect(x, y, w, 150)
-    ctx.fillStyle = CARD
-    ctx.font = `900 ${c.title.length > 6 ? 48 : 60}px ${SERIF}`
-    spaced(ctx, c.title, x + 56, y + 97, 8)
-    ctx.font = `500 24px ${SANS}`
-    spaced(ctx, '遊歷護照', x + w - 56, y + 70, 6, 'right')
-    ctx.font = `700 26px ${SANS}`
-    spaced(ctx, 'No. 0008', x + w - 56, y + 108, 3, 'right')
+    ctx.fillRect(x, y, w, head)
+    title(ctx, c, x + 56, y + 76, 40, w - 112, 'left', CARD)
     ctx.restore()
     // 圖
-    drawContent(ctx, c, x + 56, y + 200, w - 112, c.kind === 'photo' ? 620 : 600, c.kind === 'photo' ? CARD : '#FFFDF8')
-    // 資料格
-    const rows: [string, string][] = c.stats
-      ? [...c.stats.map(([l, n, s]) => [l, `${n} ${s}`] as [string, string]), ['日期', hkDate(c.date)]]
-      : [
-          ['地區', c.place ?? c.eyebrow],
-          ['日期', hkDate(c.date)],
-        ]
-    const gy = y + 870
-    rows.forEach(([l, v], i) => {
-      const col = i % 2
-      const row = Math.floor(i / 2)
-      const gx = x + 56 + col * ((w - 112) / 2)
-      const yy = gy + row * 120
-      ctx.fillStyle = SUB
-      ctx.font = `500 24px ${SANS}`
-      spaced(ctx, l, gx, yy, 6)
+    drawContent(ctx, c, x + 56, y + head + 48, iw, ih, c.kind === 'photo' ? CARD : '#FFFDF8')
+    // 資料行：地圖 = 那一行小字 + 日子；相片 = 日子
+    if (c.note) {
+      ctx.fillStyle = c.complete ? SEAL : INK
+      ctx.font = `700 30px ${SERIF}`
+      spaced(ctx, c.note, x + 56, y + info, 2)
+      small(ctx, hkDate(c.date), x + w - 56, y + info, 'right', SUB, 24)
+    } else {
       ctx.fillStyle = INK
-      ctx.font = `900 44px ${SERIF}`
-      ctx.fillText(v, gx, yy + 56)
-    })
+      ctx.font = `700 30px ${SERIF}`
+      spaced(ctx, hkDate(c.date), x + 56, y + info, 2)
+    }
     // 撕位
     ctx.strokeStyle = HAIR
     ctx.lineWidth = 3
@@ -615,35 +560,32 @@ const ticket: Frame = {
     ctx.lineTo(x + w - nr - 16, cut)
     ctx.stroke()
     ctx.setLineDash([])
-    // 票根：條碼 + 圓章
+    // 票根：條碼（不寫號碼）+ 圓章
     let bx = x + 56
     const seed = Math.floor(c.date / 86400000)
-    for (let i = 0; bx < x + 520; i++) {
+    for (let i = 0; bx < x + 470; i++) {
       const bw = 3 + ((seed * (i + 7) * 2654435761) >>> 0) % 4 * 3
       ctx.fillStyle = INK
-      ctx.fillRect(bx, cut + 90, bw, 150)
+      ctx.fillRect(bx, cut + 86, bw, 128)
       bx += bw + 6 + ((seed * (i + 3)) % 3) * 3
     }
-    ctx.fillStyle = SUB
-    ctx.font = `500 22px ${SANS}`
-    spaced(ctx, `${hkDate(c.date, '')} · 0008`, x + 56, cut + 284, 6)
-    rotated(ctx, x + w - 180, cut + 200, -14, () => {
+    const sx = x + w - 170
+    const sy = cut + 150
+    rotated(ctx, sx, sy, -14, () => {
       ctx.strokeStyle = SEAL
       ctx.fillStyle = SEAL
-      ctx.lineWidth = 4
+      ctx.lineWidth = 3.5
       ctx.beginPath()
-      ctx.arc(x + w - 180, cut + 200, 104, 0, Math.PI * 2)
+      ctx.arc(sx, sy, 88, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.lineWidth = 2
+      ctx.lineWidth = 1.5
       ctx.beginPath()
-      ctx.arc(x + w - 180, cut + 200, 92, 0, Math.PI * 2)
+      ctx.arc(sx, sy, 78, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.font = `900 44px ${SERIF}`
-      spaced(ctx, '已抵達', x + w - 180, cut + 214, 6, 'center')
-      ctx.font = `700 18px ${SANS}`
-      spaced(ctx, hkDate(c.date), x + w - 180, cut + 256, 2, 'center')
-      ctx.font = `700 20px ${SANS}`
-      spaced(ctx, '點亮香港', x + w - 180, cut + 156, 6, 'center')
+      ctx.font = `900 34px ${SERIF}`
+      spaced(ctx, '已抵達', sx, sy + 12, 6, 'center')
+      ctx.font = `700 17px ${SANS}`
+      spaced(ctx, '點亮香港', sx, sy - 34, 5, 'center')
     })
   },
 }
@@ -675,36 +617,31 @@ const film: Frame = {
     const fh = Math.round(fw * 1.3)
     const fy = (FH - fh) / 2 - 40
     // 上下相鄰的格（空的）
-    ctx.fillStyle = 'rgba(243, 237, 223, 0.07)'
+    ctx.fillStyle = 'rgba(243, 237, 223, 0.08)'
     ctx.fillRect(fx, fy - 60 - fh, fw, fh)
     ctx.fillRect(fx, fy + fh + 60, fw, fh)
     drawContent(ctx, c, fx, fy, fw, fh, c.kind === 'photo' ? INK : PAPER)
-    // 紅色日期（相機印上去那種）
+    // 紅色日期（相機印上去那種）：先襯一圈很淡的暗暈，亮的相片上也看得清（2026-12-15 Chris 的截圖：水面上幾乎看不見）
+    const d = `'${hkDate(c.date, ' ').slice(2)}`
     ctx.save()
+    ctx.font = `700 32px ${SANS}`
     ctx.fillStyle = SEAL
-    ctx.shadowColor = 'rgba(185, 71, 58, 0.7)'
-    ctx.shadowBlur = 10
-    ctx.font = `700 40px ${SANS}`
-    const d = hkDate(c.date, ' ').slice(2)
-    spaced(ctx, `'${d}`, fx + fw - 30, fy + fh - 34, 2, 'right')
+    ctx.shadowColor = 'rgba(20, 28, 40, 0.75)'
+    ctx.shadowBlur = 16
+    spaced(ctx, d, fx + fw - 28, fy + fh - 30, 2, 'right')
+    ctx.shadowColor = 'rgba(185, 71, 58, 0.6)'
+    ctx.shadowBlur = 8
+    spaced(ctx, d, fx + fw - 28, fy + fh - 30, 2, 'right')
     ctx.restore()
     // 片邊字
-    ctx.fillStyle = 'rgba(243, 237, 223, 0.7)'
-    ctx.font = `700 22px ${SANS}`
-    spaced(ctx, '▶ 08', fx, fy + fh + 40, 4)
-    spaced(ctx, '08A', fx + fw, fy + fh + 40, 4, 'right')
     ctx.fillStyle = SEAL
     rotated(ctx, sx + 75, FH / 2, -90, () => {
-      ctx.font = `700 22px ${SANS}`
-      spaced(ctx, '點亮香港  400', sx + 75, FH / 2 + 8, 10, 'center')
+      ctx.font = `700 20px ${SANS}`
+      spaced(ctx, '點亮香港', sx + 75, FH / 2 + 7, 10, 'center')
     })
-    // 標題在下面一格的位置
-    ctx.fillStyle = CARD
-    ctx.font = `900 ${c.title.length > 6 ? 48 : 64}px ${SERIF}`
-    spaced(ctx, c.title, FW / 2, fy - 120, 12, 'center')
-    ctx.fillStyle = 'rgba(243, 237, 223, 0.72)'
-    ctx.font = `500 26px ${SANS}`
-    spaced(ctx, c.line, FW / 2, fy + fh + 140, 4, 'center')
+    // 標題在上面一格的位置
+    title(ctx, c, FW / 2, fy - 112, 40, fw, 'center', CARD)
+    if (c.note) small(ctx, c.note, FW / 2, fy + fh + 130, 'center', c.complete ? SEAL : 'rgba(243, 237, 223, 0.72)', 24)
   },
 }
 
@@ -712,12 +649,7 @@ export const FRAMES: Frame[] = [passport, instant, postcard, airmail, ticket, fi
 
 /** 先確定網頁字體載入了（canvas 用的字體要已經載入，不然會用系統字體） */
 export async function ensureFonts(c: ShareContent) {
-  const text =
-    '點亮香港遊歷護照我的已區地方景點章枚即影有明信片航空郵件寄自車票菲林日期抵達No.0123456789·/\'▶A ' +
-    c.title +
-    c.eyebrow +
-    c.line +
-    (c.stats ?? []).flat().join('')
+  const text = '點亮香港我的已個地方航空郵件抵達0123456789.\' ' + c.title + (c.note ?? '')
   await Promise.all(
     [`900 80px 'Noto Serif TC'`, `700 40px 'Noto Serif TC'`, `500 24px 'Noto Sans TC'`, `700 24px 'Noto Sans TC'`].map((f) => document.fonts?.load(f, text).catch(() => null)),
   )

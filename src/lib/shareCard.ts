@@ -39,7 +39,7 @@ ${districts.map((d) => `<path d="${d.d}" fill="none" stroke="${NAVY}" stroke-wid
 </svg>`
 }
 
-/** 邊框用的地圖內容（lib/shareFrames.ts）：地圖先畫成一張 1200 闊的圖，三個數字另外給邊框寫 */
+/** 邊框用的地圖內容（lib/shareFrames.ts）：地圖先畫成一張 1200 闊的圖，那一行小字另外給邊框寫 */
 export async function mapContent(districts: District[], places: PlaceGeo[], lit: Set<string>, stats: CardStats, now = Date.now()): Promise<ShareContent> {
   const w = 1200
   const h = Math.round((w * MAP_H) / MAP_W)
@@ -53,14 +53,9 @@ export async function mapContent(districts: District[], places: PlaceGeo[], lit:
     img: cv,
     w,
     h,
-    title: '點亮香港',
-    eyebrow: '遊歷護照 · 我的香港',
-    stats: [
-      ['已點亮', String(stats.lit), '/ 18 區'],
-      ['地方', String(stats.places), `/ ${stats.placeTotal}`],
-      ['景點章', String(stats.stamps), `/ ${stats.total}`],
-    ],
-    line: `${stats.lit} 區 · ${stats.places} 個地方 · ${stats.stamps} 枚章`,
+    title: '我的香港',
+    // 只留一個數字（2026-12-15 Chris：章數、頁數這些標註沒有用）
+    note: stats.places >= stats.placeTotal ? `全港 ${stats.placeTotal} 個地方都點亮了` : `已點亮 ${stats.places} 個地方`,
     date: now,
     complete: stats.places >= stats.placeTotal,
   }
