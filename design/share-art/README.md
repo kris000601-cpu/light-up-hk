@@ -63,6 +63,10 @@ Chris 說的 naive 是**現在平面設計流行的「稚拙風」**：像 5～6
 4. 9:16、Neon 高（每開一個新對話都要重新揀）；按「複製圖片」→ PowerShell 先清空剪貼板、等到有新圖才存（不清空的話，複製沒成功時會存成上一張，試過兩次）。
 5. `node tools/make-share-art.mjs` → 設計板 `?mock=1&frames=preview` 揀一張相看放得好不好。
 
+小工具都在 `design/share-art/scripts/`：`guide.mjs`（版面示意圖）、`clip-clear.ps1` / `clip-save.ps1`（清空 / 存剪貼板的圖，原圖存到 `tools/.cache/gen/`，不入庫）、`tojpg.mjs`（PNG → `raw/` 的 JPG）、`pairs.mjs`（每個景點拼一張左淡右濃的對比圖，直接在對話裏發給 Chris）。
+
+在 Chris 的 Chrome 裏操作 Gemini（他 2026-12-15 授權）的次序：開 `gemini.google.com/image` → 用 `find` 找隱藏的 file-input（三個之中的**第二個**，收圖片那個）→ `file_upload` → 比例揀 9:16 → 模型選單「思考等級」揀「高」，確認寫着「Neon 高」（有時會自己變成 Hydrogen；額度用完時同一個位置會變成「升級」按鈕，不要按）→ 貼提示詞、送出 → 等圖（約 40～90 秒）→ 先跑 `clip-clear.ps1` → 按「複製圖片」→ `clip-save.ps1`。存完用 `md5sum` 看有沒有重複。
+
 濃蠟筆的提示詞骨架（關鍵是一開頭就講清楚「不要彩色鉛筆」和「東西大、被畫面邊切掉」；只說 copy the style 的話 Gemini 會畫成精緻的彩鉛插畫）：
 
 ```
@@ -92,8 +96,8 @@ COMPOSITION (only a few elements, around the edges): <…>.
 | s036 | 黃大仙祠 | 金色屋簷在上（兩個燈籠）、左下香爐、右下籤筒 | 大殿在下、一串紅燈籠、香爐和煙、籤筒 | HK WongTaiSinTemple |
 | s024 | 廟街夜市 | 右邊招牌框 + 一串燈籠、底下一個攤檔和煲仔飯、月亮（招牌畫成了歐式鐵架，有額度再改） | 深藍夜空、彩色燈籠、霓虹形狀、條紋攤檔 | Temple Street Night Market 01-04-2015(3)、Temple Street Night Market, Kowloon, Hong Kong |
 | s018 | 赤柱 | 美利樓在上（隔海望）、下面海和小船 | 美利樓、紅白條紋帆船、彩色小船、太陽海鷗 | Murray House Stanley Hong Kong、Stanley Hong Kong Murray House boats |
-| s083 | 大澳 | 未畫 | 彩色棚屋、晒魚、粉紅海豚、小艇 | Tai O stilt houses 01、02 |
-| s012 | 怪獸大廈 | 未畫 | 由天井抬頭望，四面牆往中間傾，中間的天空就是相片 | Monster Building courtyard upward view Quarry Bay Hong Kong 2024 dllu、Yick Cheong Building and Yick Fat Building. Aug. 2015.A |
+| s083 | 大澳 | 一排棚屋和小艇在下、左上白海豚、右邊竹竿掛三條鹹魚 | 彩色棚屋、晒魚、粉紅海豚、小艇 | Tai O stilt houses 01、02 |
+| s012 | 怪獸大廈 | 左右兩幢樓、底下一排窗和盆栽、上面天空和一隻鳥、晾衫竹 | 由天井抬頭望，四面牆往中間傾，中間的天空就是相片 | Monster Building courtyard upward view Quarry Bay Hong Kong 2024 dllu、Yick Cheong Building and Yick Fat Building. Aug. 2015.A |
 | s085 | 長洲 | 包山、平安包、小艇、單車 | 笑臉平安包、包山、單車、漁船、彩旗 | Cheung Chau Bun Tower 2008 (2) |
 
 Gemini 額度：一輪大約 20 張，快用完時會提示「你的用量限額所剩不多了」，用完寫「已達到上限 · 額度將於 HH:MM 重置」（幾小時後）。
