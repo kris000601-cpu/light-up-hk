@@ -14,13 +14,19 @@ interface Photo {
   date: number
 }
 
+// 尖沙咀鐘樓三種畫法（2026-12-15 Chris：尖沙咀和長洲構圖太像，要不同的 naive 風格）
+const VARIANTS: [string, string][] = [
+  ['s023', '甲　蠟筆童書：主角站在一邊'],
+  ['s023-folk', '乙　民間裝飾：左右對稱、圖案花邊'],
+  ['s023-harbour', '丙　海港油彩：鳥瞰維港、船繞着相片'],
+]
 const imgStyle = { width: '100%', display: 'block', boxShadow: '0 2px 12px rgba(30,43,60,.15)' }
 
 export function FramePreview() {
   const districts = useDistricts()
   const lit = useLitPlaces()
   const [photo, setPhoto] = useState<Photo | null>(null)
-  const [artImgs, setArtImgs] = useState<string[]>([])
+  const [art, setArt] = useState<Record<string, string>>({})
   const [mapImgs, setMapImgs] = useState<string[]>([])
   const [photoImgs, setPhotoImgs] = useState<string[]>([])
   const [ms, setMs] = useState(0)
@@ -47,12 +53,12 @@ export function FramePreview() {
   // 景點插畫：沒揀相時中間是空位；揀了就放那張相
   useEffect(() => {
     let alive = true
-    setArtImgs([])
+    setArt({})
     Promise.all(
       ART_SPOTS.map((id) =>
-        renderArtFrame(id, { kind: 'photo', img: photo?.img ?? null, w: photo?.img.width ?? 1, h: photo?.img.height ?? 1, title: SPOT_BY_ID[id]?.name ?? id, date: photo?.date ?? Date.now() }, 0.5),
+        renderArtFrame(id, { kind: 'photo', img: photo?.img ?? null, w: photo?.img.width ?? 1, h: photo?.img.height ?? 1, title: SPOT_BY_ID[id.slice(0, 4)]?.name ?? id, date: photo?.date ?? Date.now() }, 0.5),
       ),
-    ).then((blobs) => alive && setArtImgs(blobs.map((b) => URL.createObjectURL(b))))
+    ).then((blobs) => alive && setArt(Object.fromEntries(blobs.map((b, i) => [ART_SPOTS[i], URL.createObjectURL(b)]))))
     return () => {
       alive = false
     }
@@ -83,10 +89,20 @@ export function FramePreview() {
       <p style={{ fontSize: 13, color: '#5C667A', margin: '0 0 12px' }}>全部 9:16（限時動態全屏）。揀一張自己的相，就會放進每一款裏看效果（相片不上傳）。</p>
       {picker}
 
-      <h2 style={{ font: "700 19px 'Noto Serif TC', serif", color: '#1E2B3C', margin: '0 0 4px' }}>景點插畫（試樣 {ART_SPOTS.length} 張）</h2>
+      <h2 style={{ font: "700 19px 'Noto Serif TC', serif", color: '#1E2B3C', margin: '0 0 4px' }}>景點插畫</h2>
       <p style={{ fontSize: 13, color: '#5C667A', margin: '0 0 10px' }}>每個景點一張，四周畫那個景點的東西，中間放相片。</p>
+      <h3 style={{ font: "700 17px 'Noto Sans TC', sans-serif", color: '#2D3E5C', margin: '0 0 8px' }}>尖沙咀鐘樓：三種畫法（左右掃）</h3>
+      <div style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory', margin: '0 -16px 24px', padding: '0 16px 4px' }}>
+        {VARIANTS.map(([id, label]) => (
+          <figure key={id} style={{ margin: 0, flex: '0 0 78%', maxWidth: 360, scrollSnapAlign: 'center' }}>
+            {art[id] ? <img src={art[id]} alt={label} style={imgStyle} /> : <p>正在畫…</p>}
+            <figcaption style={{ fontSize: 13, color: '#2D3E5C', marginTop: 6, lineHeight: 1.4 }}>{label}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <h3 style={{ font: "700 17px 'Noto Sans TC', sans-serif", color: '#2D3E5C', margin: '0 0 8px' }}>其他景點（蠟筆畫法）</h3>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 32px' }}>
-        {ART_SPOTS.map((id, i) => (artImgs[i] ? <img key={id} src={artImgs[i]} alt={SPOT_BY_ID[id]?.name} style={imgStyle} /> : <p key={id}>正在畫…</p>))}
+        {ART_SPOTS.filter((id) => !id.startsWith('s023')).map((id) => (art[id] ? <img key={id} src={art[id]} alt={id} style={imgStyle} /> : <p key={id}>正在畫…</p>))}
       </div>
 
       <h2 style={{ font: "700 19px 'Noto Serif TC', serif", color: '#1E2B3C', margin: '0 0 10px' }}>六款邊框{ms > 0 && <small style={{ fontSize: 12, color: '#5C667A', fontWeight: 400 }}>（一起畫了 {ms} 毫秒）</small>}</h2>

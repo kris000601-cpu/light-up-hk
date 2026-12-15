@@ -1,6 +1,6 @@
 // 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。
 // 用法：node tools/make-share-art.mjs
-// 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖，白底、9:16、中間留白），每張：
+// 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖，白底、9:16、中間留白；同一景點的另一版叫 sNNN-名字.jpg，設計板並排比較），每張：
 //   1. 縮到 1080 × 1920
 //   2. 白底變透明（按「離白色多遠」算透明度，蠟筆的顆粒會透出下面的紙）
 //   3. 找出中間的空白長方形（放相片的位置），寫進 src/data/share-art.json
@@ -18,8 +18,8 @@ const MANIFEST = 'src/data/share-art.json'
 fs.mkdirSync(OUT, { recursive: true })
 const manifest = {}
 
-for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}\.(png|jpg)$/.test(f)).sort()) {
-  const id = file.slice(0, 4)
+for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jpg)$/.test(f)).sort()) {
+  const id = file.replace(/\.(png|jpg)$/, '')
   const { data } = await sharp(path.join(RAW, file)).resize(W, H, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const out = Buffer.alloc(W * H * 4)
   const alpha = new Float32Array(W * H)

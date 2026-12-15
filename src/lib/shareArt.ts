@@ -19,8 +19,9 @@ interface Rect {
 }
 const ART = manifest as Record<string, { win: Rect }>
 
+/** 設計板用：全部插畫，連同一景點的另一版（鍵是 sNNN 或 sNNN-名字） */
 export const ART_SPOTS = Object.keys(ART)
-export const hasArt = (spotId: string) => spotId in ART
+export const hasArt = (spotId: string) => /^s\d{3}$/.test(spotId) && spotId in ART
 
 const cache = new Map<string, Promise<HTMLImageElement>>()
 export function loadArt(spotId: string): Promise<HTMLImageElement> {
