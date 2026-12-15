@@ -38,20 +38,19 @@ No text, no letters, no numbers, no logos, no border line around the canvas, no 
 | s023 | 尖沙咀鐘樓 · 星光大道 | 鐘樓、天星小輪、維港海浪、星星、海鷗 |
 | s085 | 長洲 | 包山、平安包、小漁船、單車、海浪 |
 
-## 尖沙咀三種畫法（2026-12-15，Chris：「尖沙咀和長洲構圖太像，要有變化；要 naive 的不同風格」）
+## Naive 要的是甚麼（2026-12-15 Chris 定）
 
-設計板「尖沙咀鐘樓：三種畫法」左右掃比較。原圖 `raw/s023.jpg`、`raw/s023-folk.jpg`、`raw/s023-harbour.jpg`（同一景點的另一版叫 `sNNN-名字.jpg`，工具照樣處理，只在設計板出現）。
+Chris 說的 naive 是**現在平面設計流行的「稚拙風」**：像 5～6 歲小孩用蠟筆 / 油粉彩畫的，線條歪扭、塗色出界、看得見來回塗的筆觸、豆豆眼、顏色鮮豔飽和（檸檬黃、番茄紅、草綠、鈷藍、粉紅、橙）；參考是意大利童書封面（恐龍）、黃底紅線的獨立音樂海報、蠟筆花朵海報。**不是**藝術史上的素人畫家：曾按金山農民畫（對稱圖案花邊）和 Alfred Wallis（鳥瞰海港油彩）各畫了一版，Chris：「丑死了」，已刪。最早那套「低飽和高級色」的提示詞也太拘謹，以後用鮮豔色。
 
-| 版 | 流派參考 | 構圖 | 感覺 |
-|---|---|---|---|
-| 甲 蠟筆童書 | 兒童繪本的油粉彩 / 蠟筆 | 主角站在一邊，上下兩條帶 | 輕鬆、留白多 |
-| 乙 民間裝飾 | 中國農民畫（金山農民畫）+ 民間刺繡：平塗、圖案花邊、誇張比例 | 左右對稱：鐘樓居中像皇冠，兩艘天星小輪相對，底下一排排魚鱗浪，四邊圖案花邊 | 隆重、像賀卡 / 刺繡；相片比較小 |
-| 丙 海港油彩 | Alfred Wallis（康沃爾漁夫，畫在紙皮上，鳥瞰、不理透視、船隨意歪斜） | 整個邊框是維港，相片像海中間的島，船繞着它走；頂上港島山、底下尖沙咀岸邊和斜放的鐘樓 | 像一幅畫、最有「地方感」；滿版顏色，檔案最大（約 1 MB） |
+## 尖沙咀新的兩版（設計板左右掃比較，連同原來那版）
 
-Naive（素人 / 稚拙藝術）的共通點：不用透視和真實比例、平塗、輪廓粗、重裝飾和說故事，是刻意的天真不是畫得差。其他可以試的分支：Henri Rousseau（層層疊疊的叢林葉子包圍畫面）、Maud Lewis（明快的小鎮、花和動物）、日本「下手旨（Heta-uma）」（故意笨拙的線，很有個性）、Hlebine 畫派（玻璃背面畫，顏色透亮）。
+| 檔名 | 畫法 | 構圖 |
+|---|---|---|
+| `s023-crayon` | 濃蠟筆：塗得滿、每樣東西幾種顏色、波點和鋸齒紋 | 巨大的鐘樓由左下角沖上去、被畫面邊切掉，鐘面有豆豆眼笑臉；天星小輪由右邊駛入、半截出界；底下一大片亂塗的海浪；右上粉紅雲、太陽、海鷗；鐘樓腳下兩朵大花 |
+| `s023-poster` | 黃底紅線：整片檸檬黃，紅色簽字筆單線塗鴉、不填色，幾筆鈷藍點綴 | 中間白框放相片；鐘樓（笑臉）、天星小輪、海鷗、太陽、月亮、星星、心、浪花像貼紙一樣散在四周、大小角度不一 |
 
-乙的提示詞要點：`Chinese folk peasant painting (Jinshan farmer painting) blended with naive folk art: flat gouache colour blocks, no shading, decorative repeating patterns, exaggerated proportions, perfect mirror symmetry`。
-丙的提示詞要點：`in the manner of Alfred Wallis … naive marine painting in house paint on rough brown cardboard, tilted bird's-eye view with no perspective, objects floating at odd angles … Victoria Harbour seen from above fills the WHOLE border around the empty rectangle like a sea surrounding an island`。
-Gemini 對話：乙 https://gemini.google.com/app/7b9c3419af12191b 、丙 https://gemini.google.com/app/619cf4464d89d44b 。
+濃蠟筆的提示詞要點：`contemporary naive design, like a best-selling modern Italian picture-book cover: it looks drawn by a talented 6-year-old with chunky wax crayons and oil pastels: wobbly outlines in dark navy that overshoot, heavy saturated crayon fill made of fast scribble strokes with little white paper gaps, colour going outside the lines, polka dots and zigzag stripes on things, goofy dot eyes, flat, no perspective, no shading, messy and joyful. Bright colours, several per object`。（叫它「在上一張基礎上加小人」會被拒絕，要整段重寫一次。）
+黃底的提示詞要點：`The whole background is flat bright lemon yellow, EXCEPT a central rectangle … pure white … almost everything is drawn with ONE tomato-red felt-tip marker line, like a child's quick happy doodle … Doodles scattered all around the white rectangle at different sizes and tilted angles, like stickers`。
+整片顏色做底的圖，工具直接用白框本身做相片位置（伸進白框邊的線照樣疊在相片上）；米色紙會先校正成白。
 
 以後每個景點：先定「香港人一看就想到的那幾樣東西」，給 Chris 點頭再畫（跟章面圖案的教訓一樣）。

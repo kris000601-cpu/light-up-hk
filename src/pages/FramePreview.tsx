@@ -14,11 +14,11 @@ interface Photo {
   date: number
 }
 
-// 尖沙咀鐘樓三種畫法（2026-12-15 Chris：尖沙咀和長洲構圖太像，要不同的 naive 風格）
+// 尖沙咀鐘樓三種畫法（2026-12-15 Chris：尖沙咀和長洲構圖太像；naive 要像他發的參考圖：小孩蠟筆亂塗、顏色鮮豔）
 const VARIANTS: [string, string][] = [
-  ['s023', '甲　蠟筆童書：主角站在一邊'],
-  ['s023-folk', '乙　民間裝飾：左右對稱、圖案花邊'],
-  ['s023-harbour', '丙　海港油彩：鳥瞰維港、船繞着相片'],
+  ['s023-crayon', '新　濃蠟筆：塗得滿、顏色多、鐘樓大到出界'],
+  ['s023-poster', '新　黃底紅線：像獨立音樂海報的塗鴉'],
+  ['s023', '原來那版（淡蠟筆，跟長洲構圖像）'],
 ]
 const imgStyle = { width: '100%', display: 'block', boxShadow: '0 2px 12px rgba(30,43,60,.15)' }
 

@@ -23,13 +23,23 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
   const { data } = await sharp(path.join(RAW, file)).resize(W, H, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const out = Buffer.alloc(W * H * 4)
   const alpha = new Float32Array(W * H)
+  // 紙色：每個通道最常見的值（Gemini 有時畫在米色紙上，不是純白）；除以它，紙就變成白
+  const paper = [0, 1, 2].map((ch) => {
+    const hist = new Uint32Array(256)
+    for (let i = 0; i < W * H; i++) hist[data[i * 3 + ch]]++
+    let best = 255
+    for (let v = 200; v < 256; v++) if (hist[v] > hist[best]) best = v
+    return best / 255
+  })
+  // 只有接近白的紙才當紙（黃底海報那種整片顏色不算，照原色保留）
+  if (paper.some((v) => v < 0.93)) paper.fill(1)
   for (let i = 0; i < W * H; i++) {
-    const r = data[i * 3] / 255
-    const g = data[i * 3 + 1] / 255
-    const b = data[i * 3 + 2] / 255
-    // 白色 → 透明：透明度 = 最暗那個通道離白色多遠；很淡的（紙的雜點、壓縮噪點）當透明
+    const r = Math.min(1, data[i * 3] / 255 / paper[0])
+    const g = Math.min(1, data[i * 3 + 1] / 255 / paper[1])
+    const b = Math.min(1, data[i * 3 + 2] / 255 / paper[2])
+    // 白色 → 透明：透明度 = 最暗那個通道離白色多遠；很淡的（紙的紋理、壓縮噪點）當透明
     let a = Math.max(1 - r, 1 - g, 1 - b)
-    a = a < 0.05 ? 0 : Math.min(1, (a - 0.05) / 0.95)
+    a = a < 0.07 ? 0 : Math.min(1, (a - 0.07) / 0.93)
     alpha[i] = a
     const un = (c) => (a ? Math.min(1, Math.max(0, (c - (1 - a)) / a)) : 0)
     out[i * 4] = Math.round(un(r) * 255)
@@ -37,7 +47,9 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
     out[i * 4 + 2] = Math.round(un(b) * 255)
     out[i * 4 + 3] = Math.round(a * 255)
   }
-  manifest[id] = { win: emptyRect(alpha) }
+  // 整片顏色做底（例如黃底海報）：白框本身就是放相片的地方，伸進白框邊的線條照樣疊在相片上面
+  manifest[id] = { win: solidGround(alpha) ? whiteWindow(alpha) : emptyRect(alpha) }
+  if (paper.some((v) => v < 0.99)) console.log(id, '紙色', paper.map((v) => Math.round(v * 255)).join(','))
   await sharp(out, { raw: { width: W, height: H, channels: 4 } })
     .webp({ quality: 86, alphaQuality: 90, effort: 6 })
     .toFile(path.join(OUT, `${id}.webp`))
@@ -47,6 +59,49 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
 
 fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n')
 console.log(`寫好 ${Object.keys(manifest).length} 張 → ${OUT}/、${MANIFEST}`)
+
+/** 四邊（外圍 4%）大部分都塗滿顏色 = 整片顏色做底 */
+function solidGround(alpha) {
+  const m = Math.round(W * 0.04)
+  let n = 0
+  let full = 0
+  for (let y = 0; y < H; y += 4)
+    for (let x = 0; x < W; x += 4) {
+      if (x >= m && x < W - m && y >= m && y < H - m) continue
+      n++
+      if (alpha[y * W + x] > 0.6) full++
+    }
+  return full / n > 0.8
+}
+
+/** 由畫面中間向外漫開，連着的透明格子的外框（= 白框） */
+function whiteWindow(alpha) {
+  const S = 8
+  const gw = W / S
+  const gh = H / S
+  const empty = new Uint8Array(gw * gh)
+  for (let gy = 0; gy < gh; gy++)
+    for (let gx = 0; gx < gw; gx++) {
+      let mx = 0
+      for (let y = gy * S; y < gy * S + S; y++) for (let x = gx * S; x < gx * S + S; x++) mx = Math.max(mx, alpha[y * W + x])
+      empty[gy * gw + gx] = mx <= 0.12 ? 1 : 0
+    }
+  const start = ((gh * 0.46) | 0) * gw + ((gw / 2) | 0)
+  if (!empty[start]) throw new Error('畫面中間有東西：要叫 Gemini 重畫')
+  const seen = new Uint8Array(gw * gh)
+  const stack = [start]
+  seen[start] = 1
+  let x0 = gw, y0 = gh, x1 = 0, y1 = 0
+  while (stack.length) {
+    const i = stack.pop()
+    const x = i % gw
+    const y = (i / gw) | 0
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+    for (const j of [x > 0 ? i - 1 : -1, x < gw - 1 ? i + 1 : -1, y > 0 ? i - gw : -1, y < gh - 1 ? i + gw : -1])
+      if (j >= 0 && !seen[j] && empty[j]) { seen[j] = 1; stack.push(j) }
+  }
+  return { x: x0 * S, y: y0 * S, w: (x1 - x0 + 1) * S, h: (y1 - y0 + 1) * S }
+}
 
 /**
  * 中間的空白長方形（在 1/8 大小的格子上找）：包住畫面中間那一點、裏面沒有畫東西的長方形裏，面積最大的那個。
