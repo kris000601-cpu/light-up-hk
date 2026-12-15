@@ -14,12 +14,17 @@ interface Photo {
   date: number
 }
 
-// 尖沙咀鐘樓三種畫法（2026-12-15 Chris：尖沙咀和長洲構圖太像；naive 要像他發的參考圖：小孩蠟筆亂塗、顏色鮮豔）
-const VARIANTS: [string, string][] = [
-  ['s023-crayon', '新　濃蠟筆：塗得滿、顏色多、鐘樓大到出界'],
-  ['s023-poster', '新　黃底紅線：像獨立音樂海報的塗鴉'],
-  ['s023', '原來那版（淡蠟筆，跟長洲構圖像）'],
+// 兩種畫法並排（2026-12-15 Chris 定：淡蠟筆 sNNN 和濃蠟筆 sNNN-crayon 都留）；景點按名氣排，最有名的先畫
+const STYLES: [string, string][] = [
+  ['', '淡蠟筆'],
+  ['-crayon', '濃蠟筆'],
 ]
+const FAMOUS = ['s001', 's023', 's082', 's036', 's024', 's018', 's083', 's012', 's085']
+const artSpots = [...new Set(ART_SPOTS.map((id) => id.slice(0, 4)))].sort((a, b) => {
+  const ia = FAMOUS.indexOf(a)
+  const ib = FAMOUS.indexOf(b)
+  return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
+})
 const imgStyle = { width: '100%', display: 'block', boxShadow: '0 2px 12px rgba(30,43,60,.15)' }
 
 export function FramePreview() {
@@ -90,20 +95,30 @@ export function FramePreview() {
       {picker}
 
       <h2 style={{ font: "700 19px 'Noto Serif TC', serif", color: '#1E2B3C', margin: '0 0 4px' }}>景點插畫</h2>
-      <p style={{ fontSize: 13, color: '#5C667A', margin: '0 0 10px' }}>每個景點一張，四周畫那個景點的東西，中間放相片。</p>
-      <h3 style={{ font: "700 17px 'Noto Sans TC', sans-serif", color: '#2D3E5C', margin: '0 0 8px' }}>尖沙咀鐘樓：三種畫法（左右掃）</h3>
-      <div style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory', margin: '0 -16px 24px', padding: '0 16px 4px' }}>
-        {VARIANTS.map(([id, label]) => (
-          <figure key={id} style={{ margin: 0, flex: '0 0 78%', maxWidth: 360, scrollSnapAlign: 'center' }}>
-            {art[id] ? <img src={art[id]} alt={label} style={imgStyle} /> : <p>正在畫…</p>}
-            <figcaption style={{ fontSize: 13, color: '#2D3E5C', marginTop: 6, lineHeight: 1.4 }}>{label}</figcaption>
-          </figure>
-        ))}
-      </div>
-      <h3 style={{ font: "700 17px 'Noto Sans TC', sans-serif", color: '#2D3E5C', margin: '0 0 8px' }}>其他景點（蠟筆畫法）</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 32px' }}>
-        {ART_SPOTS.filter((id) => !id.startsWith('s023')).map((id) => (art[id] ? <img key={id} src={art[id]} alt={id} style={imgStyle} /> : <p key={id}>正在畫…</p>))}
-      </div>
+      <p style={{ fontSize: 13, color: '#5C667A', margin: '0 0 10px' }}>每個景點兩種畫法：左邊淡蠟筆、右邊濃蠟筆。四周畫那個景點的東西，中間放相片。</p>
+      {artSpots.map((spot) => (
+        <section key={spot} style={{ margin: '0 0 22px' }}>
+          <h3 style={{ font: "700 17px 'Noto Sans TC', sans-serif", color: '#2D3E5C', margin: '0 0 8px' }}>{SPOT_BY_ID[spot]?.name ?? spot}</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            {STYLES.map(([suffix, label]) => {
+              const id = spot + suffix
+              return (
+                <figure key={id} style={{ margin: 0 }}>
+                  {!ART_SPOTS.includes(id) ? (
+                    <p style={{ fontSize: 13, color: '#5C667A', aspectRatio: '9 / 16', display: 'grid', placeItems: 'center', border: '1px dashed #C1C1BE', margin: 0 }}>還沒畫</p>
+                  ) : art[id] ? (
+                    <img src={art[id]} alt={`${spot} ${label}`} style={imgStyle} />
+                  ) : (
+                    <p>正在畫…</p>
+                  )}
+                  <figcaption style={{ fontSize: 12, color: '#5C667A', marginTop: 4 }}>{label}</figcaption>
+                </figure>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+      <div style={{ height: 10 }} />
 
       <h2 style={{ font: "700 19px 'Noto Serif TC', serif", color: '#1E2B3C', margin: '0 0 10px' }}>六款邊框{ms > 0 && <small style={{ fontSize: 12, color: '#5C667A', fontWeight: 400 }}>（一起畫了 {ms} 毫秒）</small>}</h2>
       {FRAMES.map((f, i) => (
