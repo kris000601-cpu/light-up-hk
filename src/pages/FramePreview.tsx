@@ -1,11 +1,11 @@
 // 內部頁（網址 ?frames=preview，App 裏沒有入口；配 ?mock=1 用假數據）：
 // 上面：景點插畫邊框的試樣（Gemini 畫，lib/shareArt.ts）；下面：分享卡片的六款邊框。
 // 可以揀一張自己的相，看邊框配相片的樣子（相片只在這部手機裏畫，不上傳）。
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SPOT_BY_ID } from '../lib/catalog'
 import { loadPlaces } from '../lib/places'
 import { summary, useDistricts, useLitPlaces } from '../lib/progress'
-import { ART_SPOTS, renderArtFrame } from '../lib/shareArt'
+import { ART_SPOTS, dropArt, renderArtFrame } from '../lib/shareArt'
 import { mapContent } from '../lib/shareCard'
 import { FRAMES, renderFrame, type ShareContent } from '../lib/shareFrames'
 
@@ -27,11 +27,51 @@ const artSpots = [...new Set(ART_SPOTS.map((id) => id.slice(0, 4)))].sort((a, b)
 })
 const imgStyle = { width: '100%', display: 'block', boxShadow: '0 2px 12px rgba(30,43,60,.15)' }
 
+/**
+ * 一張插畫。全部畫完有 170 多張，一次過載入手機會撐不住 → 滑到附近（上下一屏半）才畫，滑遠了就放掉。
+ * 沒揀相時中間是空位；揀了就放那張相。
+ */
+function ArtCard({ id, alt, photo }: { id: string; alt: string; photo: Photo | null }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(false)
+  const [src, setSrc] = useState('')
+
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '150% 0px' })
+    io.observe(box.current!)
+    return () => io.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!near) return
+    let alive = true
+    let url = ''
+    renderArtFrame(id, { kind: 'photo', img: photo?.img ?? null, w: photo?.img.width ?? 1, h: photo?.img.height ?? 1, title: SPOT_BY_ID[id.slice(0, 4)]?.name ?? id, date: photo?.date ?? Date.now() }, 0.5)
+      .then((blob) => {
+        if (!alive) return
+        url = URL.createObjectURL(blob)
+        setSrc(url)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+      dropArt(id)
+      setSrc('')
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [id, near, photo])
+
+  return (
+    <div ref={box} style={{ aspectRatio: '9 / 16', background: '#FBF8F0' }}>
+      {src && <img src={src} alt={alt} style={imgStyle} />}
+    </div>
+  )
+}
+
 export function FramePreview() {
   const districts = useDistricts()
   const lit = useLitPlaces()
   const [photo, setPhoto] = useState<Photo | null>(null)
-  const [art, setArt] = useState<Record<string, string>>({})
   const [mapImgs, setMapImgs] = useState<string[]>([])
   const [photoImgs, setPhotoImgs] = useState<string[]>([])
   const [ms, setMs] = useState(0)
@@ -54,20 +94,6 @@ export function FramePreview() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 數據到了畫一次
   }, [ready])
-
-  // 景點插畫：沒揀相時中間是空位；揀了就放那張相
-  useEffect(() => {
-    let alive = true
-    setArt({})
-    Promise.all(
-      ART_SPOTS.map((id) =>
-        renderArtFrame(id, { kind: 'photo', img: photo?.img ?? null, w: photo?.img.width ?? 1, h: photo?.img.height ?? 1, title: SPOT_BY_ID[id.slice(0, 4)]?.name ?? id, date: photo?.date ?? Date.now() }, 0.5),
-      ),
-    ).then((blobs) => alive && setArt(Object.fromEntries(blobs.map((b, i) => [ART_SPOTS[i], URL.createObjectURL(b)]))))
-    return () => {
-      alive = false
-    }
-  }, [photo])
 
   useEffect(() => {
     if (!photo) return
@@ -106,10 +132,8 @@ export function FramePreview() {
                 <figure key={id} style={{ margin: 0 }}>
                   {!ART_SPOTS.includes(id) ? (
                     <p style={{ fontSize: 13, color: '#5C667A', aspectRatio: '9 / 16', display: 'grid', placeItems: 'center', border: '1px dashed #C1C1BE', margin: 0 }}>還沒畫</p>
-                  ) : art[id] ? (
-                    <img src={art[id]} alt={`${spot} ${label}`} style={imgStyle} />
                   ) : (
-                    <p>正在畫…</p>
+                    <ArtCard id={id} alt={`${spot} ${label}`} photo={photo} />
                   )}
                   <figcaption style={{ fontSize: 12, color: '#5C667A', marginTop: 4 }}>{label}</figcaption>
                 </figure>

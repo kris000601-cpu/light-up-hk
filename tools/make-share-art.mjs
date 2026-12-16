@@ -1,5 +1,5 @@
 // 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。
-// 用法：node tools/make-share-art.mjs
+// 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊）
 // 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖，白底、9:16、中間留白；同一景點的另一版叫 sNNN-名字.jpg，設計板並排比較），每張：
 //   1. 縮到 1080 × 1920
 //   2. 白底變透明（按「離白色多遠」算透明度，蠟筆的顆粒會透出下面的紙）
@@ -17,15 +17,23 @@ const MANIFEST = 'src/data/share-art.json'
 
 // 自動找的空位不合適時在這裏直接寫（1080 × 1920 的座標）
 const WIN = {
+  's002-crayon': { x: 202, y: 508, w: 662, h: 848 }, // 拱門：相片頂部也是半圓（見 ARCH），鐵閘伸到相片前面
+  's038-crayon': { x: 262, y: 524, w: 560, h: 896 }, // 兩座樓之間，相片底剛好在籃板上面
+  s016: { x: 36, y: 290, w: 900, h: 1040 }, // 滑翔傘在上面、山在右下，相片靠左放大
   s036: { x: 194, y: 500, w: 692, h: 900 }, // 香爐的煙把相片擠到一邊；廟門左右對稱，相片要在正中
   's036-crayon': { x: 200, y: 470, w: 680, h: 870 }, // 中間燈籠的穗子垂到相片前面，相片就不用縮小
 }
 
+// 插畫本身是拱門的，相片頂部裁成半圓
+const ARCH = ['s002-crayon']
+
 fs.mkdirSync(OUT, { recursive: true })
-const manifest = {}
+const only = process.argv.slice(2)
+const manifest = only.length ? JSON.parse(fs.readFileSync(MANIFEST, 'utf8')) : {}
 
 for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jpg)$/.test(f)).sort()) {
   const id = file.replace(/\.(png|jpg)$/, '')
+  if (only.length && !only.includes(id)) continue
   const { data } = await sharp(path.join(RAW, file)).resize(W, H, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const out = Buffer.alloc(W * H * 4)
   const alpha = new Float32Array(W * H)
@@ -34,11 +42,11 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
     const hist = new Uint32Array(256)
     for (let i = 0; i < W * H; i++) hist[data[i * 3 + ch]]++
     let best = 255
-    for (let v = 200; v < 256; v++) if (hist[v] > hist[best]) best = v
+    for (let v = 190; v < 256; v++) if (hist[v] > hist[best]) best = v
     return best / 255
   })
-  // 只有接近白的紙才當紙（黃底海報那種整片顏色不算，照原色保留）
-  if (paper.some((v) => v < 0.93)) paper.fill(1)
+  // 只有接近白的紙才當紙，米黃也算（黃底海報那種整片顏色不算，照原色保留）
+  if (paper.some((v) => v < 0.84)) paper.fill(1)
   for (let i = 0; i < W * H; i++) {
     const r = Math.min(1, data[i * 3] / 255 / paper[0])
     const g = Math.min(1, data[i * 3 + 1] / 255 / paper[1])
@@ -57,15 +65,17 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
   }
   // 整片顏色做底（例如黃底海報）：白框本身就是放相片的地方，伸進白框邊的線條照樣疊在相片上面
   manifest[id] = { win: WIN[id] ?? (solidGround(alpha) ? whiteWindow(alpha) : emptyRect(alpha)) }
+  if (ARCH.includes(id)) manifest[id].arch = true
   if (paper.some((v) => v < 0.99)) console.log(id, '紙色', paper.map((v) => Math.round(v * 255)).join(','))
   await sharp(out, { raw: { width: W, height: H, channels: 4 } })
-    .webp({ quality: 86, alphaQuality: 90, effort: 6 })
+    .webp({ quality: 74, alphaQuality: 70, effort: 6 })
     .toFile(path.join(OUT, `${id}.webp`))
   const kb = Math.round(fs.statSync(path.join(OUT, `${id}.webp`)).size / 1024)
   console.log(id, manifest[id].win, `${kb} KB`)
 }
 
-fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n')
+const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => (a < b ? -1 : 1)))
+fs.writeFileSync(MANIFEST, JSON.stringify(sorted, null, 2) + '\n')
 console.log(`寫好 ${Object.keys(manifest).length} 張 → ${OUT}/、${MANIFEST}`)
 
 /** 四邊（外圍 4%）大部分都塗滿顏色 = 整片顏色做底 */

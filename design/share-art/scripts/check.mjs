@@ -15,7 +15,7 @@ for (const [n, id] of ids.entries()) {
   const p = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 - 120 }
   const cx = p.x + p.w / 2, u = p.h / 10, b = p.y + p.h
   const photo = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#FBF8F0"/>
-    <clipPath id="c"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"/></clipPath>
+    <clipPath id="c">${manifest[id].arch ? `<path d="M${p.x} ${b}V${p.y + p.w / 2}a${p.w / 2} ${p.w / 2} 0 0 1 ${p.w} 0V${b}z"/>` : `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"/>`}</clipPath>
     <g clip-path="url(#c)"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="#9DB3BF"/><rect x="${p.x}" y="${b - u * 2}" width="${p.w}" height="${u * 2}" fill="#8A8577"/>
     <circle cx="${cx}" cy="${b - u * 6.6}" r="${u * 0.95}" fill="#D9AE8C"/><path d="M${cx - u} ${b - u * 6.7}a${u} ${u * 1.05} 0 0 1 ${u * 2} 0z" fill="#2B2A2E"/>
     <path d="M${cx - u * 1.9} ${b}V${b - u * 4}q0 ${-u * 1.5} ${u * 1.9} ${-u * 1.5}t${u * 1.9} ${u * 1.5}V${b}z" fill="#52607A"/></g>

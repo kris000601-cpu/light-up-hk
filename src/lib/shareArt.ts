@@ -17,7 +17,8 @@ interface Rect {
   w: number
   h: number
 }
-const ART = manifest as Record<string, { win: Rect }>
+/** arch：相片頂部是半圓（插畫本身是一個拱門，例如大館濃蠟筆） */
+const ART = manifest as Record<string, { win: Rect; arch?: boolean }>
 
 /** 設計板用：全部插畫，連同一景點的另一版（鍵是 sNNN 或 sNNN-名字） */
 export const ART_SPOTS = Object.keys(ART)
@@ -41,6 +42,9 @@ export function loadArt(spotId: string): Promise<HTMLImageElement> {
   return p
 }
 
+/** 設計板用：畫完就放掉圖片（一張解壓後約 8 MB） */
+export const dropArt = (spotId: string) => void cache.delete(spotId)
+
 /** 放相片的位置：量到的空位，離畫面邊至少 72、離插畫留 36 的空 */
 function windowFor(spotId: string): Rect {
   const r = ART[spotId].win
@@ -51,6 +55,17 @@ function windowFor(spotId: string): Rect {
   const x1 = Math.min(FW - m, r.x + r.w - gap)
   const y1 = Math.min(FH - m, r.y + r.h - gap)
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+/** 相片的外形：長方形，或者頂部半圓的拱形 */
+function photoPath(ctx: CanvasRenderingContext2D, p: Rect, arch?: boolean) {
+  ctx.beginPath()
+  if (!arch) return ctx.rect(p.x, p.y, p.w, p.h)
+  const r = p.w / 2
+  ctx.moveTo(p.x, p.y + p.h)
+  ctx.arc(p.x + r, p.y + r, r, Math.PI, 0)
+  ctx.lineTo(p.x + p.w, p.y + p.h)
+  ctx.closePath()
 }
 
 /**
@@ -68,12 +83,12 @@ export function drawArtFrame(ctx: CanvasRenderingContext2D, spotId: string, art:
   ctx.shadowBlur = 24
   ctx.shadowOffsetY = 8
   ctx.fillStyle = '#E9E4D8'
-  ctx.fillRect(ph.x, ph.y, ph.w, ph.h)
+  photoPath(ctx, ph, ART[spotId].arch)
+  ctx.fill()
   ctx.restore()
   if (c.img) {
     ctx.save()
-    ctx.beginPath()
-    ctx.rect(ph.x, ph.y, ph.w, ph.h)
+    photoPath(ctx, ph, ART[spotId].arch)
     ctx.clip()
     const k = Math.max(ph.w / c.w, ph.h / c.h)
     ctx.drawImage(c.img, ph.x + (ph.w - c.w * k) / 2, ph.y + (ph.h - c.h * k) / 2, c.w * k, c.h * k)
