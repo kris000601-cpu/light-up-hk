@@ -17,11 +17,14 @@ if (!id) {
 const crayon = id.endsWith('-crayon')
 const [name, photo, pale, strong] = PLAN[id.slice(0, 4)]
 const [guide, comp] = crayon ? strong : pale
+const pic = ref ?? photo // 沒有實景相就少發一張，版面圖變成第二張
+const see = pic ? 'Image 2 is a photo of the place. ' : ''
+const g = pic ? 'Image 3' : 'Image 2'
 const text = crayon
-  ? `Generate an image: a vertical 9:16 children's drawing in exactly the same fat wax-crayon scribble style as Image 1 (same series, new subject): thick wobbly dark-navy outlines, dense heavy scribbled colour, big crude shapes cropped by the edges of the picture. The subject is ${name}; Image 2 is a photo of the place. ${comp} Image 3 is the layout guide on the same canvas: the grey rectangle marks an area that stays completely empty white paper for a photo. No writing, no people.`
-  : `Generate an image: a vertical 9:16 crayon picture-book illustration in the same style, muted colours and pure white paper as Image 1 (same series, new subject): ${name}. Image 2 is a photo of the place. ${comp} Everything else is empty white paper, calm and sparse. Image 3 is the layout guide: the grey rectangle marks an area that stays completely empty white paper for a photo. No writing, no people.`
+  ? `Generate an image: a vertical 9:16 children's drawing in exactly the same fat wax-crayon scribble style as Image 1 (same series, new subject): thick wobbly dark-navy outlines, dense heavy scribbled colour, big crude shapes cropped by the edges of the picture. The subject is ${name}. ${see}${comp} ${g} is the layout guide on the same canvas: the grey rectangle marks an area that stays completely empty white paper for a photo. No writing, no people.`
+  : `Generate an image: a vertical 9:16 crayon picture-book illustration in the same style, muted colours and pure white paper as Image 1 (same series, new subject): ${name}. ${see}${comp} Everything else is empty white paper, calm and sparse. ${g} is the layout guide: the grey rectangle marks an area that stays completely empty white paper for a photo. No writing, no people.`
 const R = 'tools/.cache/ref'
-const files = [`${R}/${crayon ? 'style-crayon2' : 'style-pale'}.jpg`, `${R}/${ref ?? photo}.jpg`, `${R}/g-${guide}.png`]
+const files = [`${R}/${crayon ? 'style-crayon2' : 'style-pale'}.jpg`, pic && `${R}/${pic}.jpg`, `${R}/g-${guide}.png`].filter(Boolean)
 for (const f of files) if (!fs.existsSync(f)) console.log('沒有這張圖：', f)
 const tmp = 'tools/.cache/prompt.txt'
 fs.writeFileSync(tmp, text)
