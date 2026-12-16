@@ -64,7 +64,7 @@ export const PLAN = {
   s005: ['the Kennedy Town waterfront, with green double-decker trams and a sea view at sunset', 's005-1',
     ['scene', 'Along the bottom: one green double-decker tram at the left beside low old tenement houses, then a railing and the open sea with a small cargo ship and a low island at the right. A pale sun with two thin clouds at the top right.'],
     ['full', 'A giant red and orange sunset fills the top with a huge sun cropped by the right corner. Along the bottom a fat green double-decker tram with big eyes for headlights, a railing with a fishing rod, and scribbled blue and orange sea with a red cargo ship. Narrow old tenements in pink, yellow and mint stand along the left edge.']],
-  s008: ["Lovers' Rock on Bowen Road in Hong Kong, a tall standing boulder on a wooded hillside, hung with red ribbons", 's008-1',
+  s008: ["Lovers' Rock on Bowen Road in Hong Kong, a tall standing boulder on a wooded hillside, hung with red ribbons", null,
     ['right', 'The tall boulder stands at the bottom left on a small rocky hill with red ribbons and small paper pinwheels around its foot. Trees grow up the left edge. Along the bottom right: a hillside path with a railing and soft city towers far below.'],
     ['left', 'The big purple and grey boulder with a smiling face stands at the right, wrapped with a long red ribbon with a bow. The ribbon runs across the top from tree to tree with little red hearts hanging on it. Jungle leaves in many greens fill the left edge and the bottom, with incense pots, pink flowers and two small birds side by side.']],
   s010: ['the Noonday Gun in Causeway Bay, an old naval gun fired every day at noon beside a yacht harbour', 's010-1',
