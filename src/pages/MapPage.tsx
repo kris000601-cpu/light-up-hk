@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { HKMap } from '../components/HKMap'
 import { RegionSheet } from '../components/RegionSheet'
 import { DistrictSheet } from '../components/DistrictSheet'
-import { ShareCardSheet } from '../components/ShareCard'
 import { ShareSheet } from '../components/ShareSheet'
 import { loadPlaces } from '../lib/places'
 import { appLink, mapContent } from '../lib/shareCard'
-import { SHARE_ON, shareOptions } from '../lib/shareOptions'
+import { shareOptions } from '../lib/shareOptions'
 import { InstallHint } from '../components/InstallHint'
 import { BackupHint } from '../components/Backup'
 import { REGIONS, SPOT_BY_ID, type Region } from '../lib/catalog'
@@ -173,19 +172,15 @@ export function MapPage() {
         }}
       />
       <DistrictSheet district={detail} onClose={closeDetail} />
-      {SHARE_ON ? (
-        <ShareSheet
-          open={sharing}
-          label="分享這張地圖"
-          make={() => loadPlaces().then((places) => mapContent(districts, places, litPlaces, s))}
-          options={shareOptions()}
-          text={`我的香港地圖 · 點亮香港 ${appLink()}`}
-          fileName="點亮香港-我的地圖"
-          onClose={closeShare}
-        />
-      ) : (
-        <ShareCardSheet open={sharing} onClose={closeShare} />
-      )}
+      <ShareSheet
+        open={sharing}
+        label="分享這張地圖"
+        make={() => loadPlaces().then((places) => mapContent(districts, places, litPlaces, s))}
+        options={shareOptions()}
+        text={`我的香港地圖 · 點亮香港 ${appLink()}`}
+        fileName="點亮香港-我的地圖"
+        onClose={closeShare}
+      />
     </>
   )
 }

@@ -14,7 +14,7 @@ import { useAlbumEdit, type AlbumEditResult } from './AlbumEdit'
 import { ShareSheet } from './ShareSheet'
 import { SPOT_BY_ID } from '../lib/catalog'
 import { appLink, photoContent } from '../lib/shareCard'
-import { SHARE_ON, shareOptions } from '../lib/shareOptions'
+import { shareOptions } from '../lib/shareOptions'
 
 const NO_URLS = new Map<string, string>()
 
@@ -301,7 +301,7 @@ function PhotoViewer({ photos, start, urls, onClose }: { photos: Photo[]; start:
       <div className="photo-view-bar">
         <span>{fullDate(photo.at)}</span>
         <span className="photo-view-acts">
-          {!sure && SHARE_ON && (
+          {!sure && (
             <button type="button" className="link" onClick={() => setSharing(true)}>
               分享
             </button>

@@ -312,12 +312,12 @@ const passport: Frame = {
     } else {
       const ch = Math.round((cw * c.h) / c.w)
       const top = 540
-      title(ctx, c, FW / 2, top - 50, 52, cw)
+      if (c.kind !== 'stamp') title(ctx, c, FW / 2, top - 50, 52, cw) // 章面本身有景點名，不寫兩次
       drawContent(ctx, c, cx, top, cw, ch, PAPER)
       if (c.note) small(ctx, c.note, FW / 2, top + ch + 60, 'center', noteColor(c), 26)
     }
     chop(ctx, FW / 2 - 36, FH - 320, 72, '點亮香港')
-    small(ctx, hkDate(c.date), FW / 2, FH - 196, 'center', SUB, 22)
+    if (c.kind !== 'stamp') small(ctx, hkDate(c.date), FW / 2, FH - 196, 'center', SUB, 22)
   },
 }
 
@@ -428,8 +428,8 @@ const airmail: Frame = {
       ctx.strokeStyle = NAVY
       ctx.lineWidth = 2
       ctx.strokeRect(cx + 24, cy + 24, cw - 48, ch - 48)
-      title(ctx, c, FW / 2, cy + 126, 46, cw - 140)
-      drawContent(ctx, c, cx + 50, cy + 170, cw - 100, c.kind === 'photo' ? 640 : 600, CARD)
+      if (c.kind !== 'stamp') title(ctx, c, FW / 2, cy + 126, 46, cw - 140)
+      drawContent(ctx, c, cx + 50, cy + (c.kind === 'stamp' ? 100 : 170), cw - 100, c.kind === 'photo' ? 640 : 600, CARD)
     })
     // 信封
     const ew = 980
@@ -623,17 +623,19 @@ const film: Frame = {
     ctx.fillRect(fx, fy + fh + 60, fw, fh)
     drawContent(ctx, c, fx, fy, fw, fh, c.kind === 'photo' ? INK : PAPER)
     // 紅色日期（相機印上去那種）：先襯一圈很淡的暗暈，亮的相片上也看得清（2026-12-15 Chris 的截圖：水面上幾乎看不見）
-    const d = `'${hkDate(c.date, ' ').slice(2)}`
-    ctx.save()
-    ctx.font = `700 32px ${SANS}`
-    ctx.fillStyle = SEAL
-    ctx.shadowColor = 'rgba(20, 28, 40, 0.75)'
-    ctx.shadowBlur = 16
-    spaced(ctx, d, fx + fw - 28, fy + fh - 30, 2, 'right')
-    ctx.shadowColor = 'rgba(185, 71, 58, 0.6)'
-    ctx.shadowBlur = 8
-    spaced(ctx, d, fx + fw - 28, fy + fh - 30, 2, 'right')
-    ctx.restore()
+    if (c.kind !== 'stamp') {
+      const d = `'${hkDate(c.date, ' ').slice(2)}`
+      ctx.save()
+      ctx.font = `700 32px ${SANS}`
+      ctx.fillStyle = SEAL
+      ctx.shadowColor = 'rgba(20, 28, 40, 0.75)'
+      ctx.shadowBlur = 16
+      spaced(ctx, d, fx + fw - 28, fy + fh - 30, 2, 'right')
+      ctx.shadowColor = 'rgba(185, 71, 58, 0.6)'
+      ctx.shadowBlur = 8
+      spaced(ctx, d, fx + fw - 28, fy + fh - 30, 2, 'right')
+      ctx.restore()
+    }
     // 片邊字
     ctx.fillStyle = SEAL
     rotated(ctx, sx + 75, FH / 2, -90, () => {
@@ -641,7 +643,7 @@ const film: Frame = {
       spaced(ctx, '點亮香港', sx + 75, FH / 2 + 7, 10, 'center')
     })
     // 標題在上面一格的位置
-    title(ctx, c, FW / 2, fy - 112, 40, fw, 'center', CARD)
+    if (c.kind !== 'stamp') title(ctx, c, FW / 2, fy - 112, 40, fw, 'center', CARD)
     if (c.note) small(ctx, c.note, FW / 2, fy + fh + 130, 'center', c.complete ? SEAL : 'rgba(243, 237, 223, 0.72)', 24)
   },
 }

@@ -9,7 +9,7 @@ import { usePhotos } from '../lib/photos'
 import { deleteBackfill } from '../lib/backfill'
 import { useWidth } from '../lib/useWidth'
 import { appLink } from '../lib/shareCard'
-import { SHARE_ON, shareOptions } from '../lib/shareOptions'
+import { shareOptions } from '../lib/shareOptions'
 import { stampContent } from '../lib/shareStamp'
 import { ShareSheet } from './ShareSheet'
 
@@ -152,7 +152,7 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
       <div className="pv-head">
         <h2 className="pv-title">{name}</h2>
         {/* 翻到相片那一頁時收起：相片要分享哪一張，在大圖裏按 */}
-        {shareable && SHARE_ON && (
+        {shareable && (
           <button type="button" className="pv-share" aria-label="分享這枚章" style={{ visibility: back ? 'hidden' : undefined }} onClick={() => setSharing(true)}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 15V3M7.5 7L12 2.5L16.5 7M8 10.5H5.5V21H18.5V10.5H16" />

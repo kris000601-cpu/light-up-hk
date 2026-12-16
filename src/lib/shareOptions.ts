@@ -28,9 +28,6 @@ export function shareOptions(spotId?: string): ShareOption[] {
   return [...art, ...GENERIC]
 }
 
-// 未在真瀏覽器試過之前，只有網址加 ?share=1 才看得到新的分享面板
-export const SHARE_ON = new URLSearchParams(location.search).has('share')
-
 // 上次分享用哪一款（只記在這部手機），下次打開就停在那一款
 const LAST = 'lhk.shareFrame'
 export const lastFrame = () => {
