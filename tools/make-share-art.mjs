@@ -15,6 +15,12 @@ const RAW = 'design/share-art/raw'
 const OUT = 'public/share-art'
 const MANIFEST = 'src/data/share-art.json'
 
+// 自動找的空位不合適時在這裏直接寫（1080 × 1920 的座標）
+const WIN = {
+  s036: { x: 194, y: 500, w: 692, h: 900 }, // 香爐的煙把相片擠到一邊；廟門左右對稱，相片要在正中
+  's036-crayon': { x: 200, y: 470, w: 680, h: 870 }, // 中間燈籠的穗子垂到相片前面，相片就不用縮小
+}
+
 fs.mkdirSync(OUT, { recursive: true })
 const manifest = {}
 
@@ -38,17 +44,19 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
     const g = Math.min(1, data[i * 3 + 1] / 255 / paper[1])
     const b = Math.min(1, data[i * 3 + 2] / 255 / paper[2])
     // 白色 → 透明：透明度 = 最暗那個通道離白色多遠；很淡的（紙的紋理、壓縮噪點）當透明
-    let a = Math.max(1 - r, 1 - g, 1 - b)
-    a = a < 0.07 ? 0 : Math.min(1, (a - 0.07) / 0.93)
-    alpha[i] = a
-    const un = (c) => (a ? Math.min(1, Math.max(0, (c - (1 - a)) / a)) : 0)
+    const d = Math.max(1 - r, 1 - g, 1 - b)
+    alpha[i] = d < 0.07 ? 0 : Math.min(1, (d - 0.07) / 0.93) // 只用來找空位
+    // 顏色一律用原來的 d 還原，淡色才不會偏色（以前減過一截再還原：淡藍的雲發紫、淡粉的海豚發灰，2026-12-16）
+    const t = Math.min(1, Math.max(0, (d - 0.04) / 0.07))
+    const a = d * t * t * (3 - 2 * t)
+    const un = (c) => (a ? Math.min(1, Math.max(0, (c - (1 - d)) / d)) : 0)
     out[i * 4] = Math.round(un(r) * 255)
     out[i * 4 + 1] = Math.round(un(g) * 255)
     out[i * 4 + 2] = Math.round(un(b) * 255)
     out[i * 4 + 3] = Math.round(a * 255)
   }
   // 整片顏色做底（例如黃底海報）：白框本身就是放相片的地方，伸進白框邊的線條照樣疊在相片上面
-  manifest[id] = { win: solidGround(alpha) ? whiteWindow(alpha) : emptyRect(alpha) }
+  manifest[id] = { win: WIN[id] ?? (solidGround(alpha) ? whiteWindow(alpha) : emptyRect(alpha)) }
   if (paper.some((v) => v < 0.99)) console.log(id, '紙色', paper.map((v) => Math.round(v * 255)).join(','))
   await sharp(out, { raw: { width: W, height: H, channels: 4 } })
     .webp({ quality: 86, alphaQuality: 90, effort: 6 })

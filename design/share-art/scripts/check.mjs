@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import sharp from 'sharp'
 const [out, ...ids] = process.argv.slice(2)
 const manifest = JSON.parse(fs.readFileSync('src/data/share-art.json', 'utf8'))
+const spots = JSON.parse(fs.readFileSync('data/spots.json', 'utf8'))
 const W = 1080, H = 1920, w = 540, h = 960, gap = 20, cols = Math.min(4, ids.length)
 const layers = []
 for (const [n, id] of ids.entries()) {
@@ -18,7 +19,7 @@ for (const [n, id] of ids.entries()) {
     <g clip-path="url(#c)"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="#9DB3BF"/><rect x="${p.x}" y="${b - u * 2}" width="${p.w}" height="${u * 2}" fill="#8A8577"/>
     <circle cx="${cx}" cy="${b - u * 6.6}" r="${u * 0.95}" fill="#D9AE8C"/><path d="M${cx - u} ${b - u * 6.7}a${u} ${u * 1.05} 0 0 1 ${u * 2} 0z" fill="#2B2A2E"/>
     <path d="M${cx - u * 1.9} ${b}V${b - u * 4}q0 ${-u * 1.5} ${u * 1.9} ${-u * 1.5}t${u * 1.9} ${u * 1.5}V${b}z" fill="#52607A"/></g>
-    <text x="${cx}" y="${b + 66}" text-anchor="middle" font-family="Microsoft JhengHei" font-weight="900" font-size="44" fill="#1E2B3C">景點名 ${id}</text></svg>`)
+    <text x="${cx}" y="${b + 66}" text-anchor="middle" font-family="Microsoft JhengHei" font-weight="900" font-size="44" fill="#1E2B3C">${spots.find((x) => x.id === id.slice(0, 4))?.name ?? id}</text></svg>`)
   const card = await sharp(photo).composite([{ input: `public/share-art/${id}.webp` }]).png().toBuffer()
   layers.push({ input: await sharp(card).resize(w, h).toBuffer(), left: gap + (n % cols) * (w + gap), top: gap + Math.floor(n / cols) * (h + gap) })
 }

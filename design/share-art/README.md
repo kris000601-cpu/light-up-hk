@@ -36,7 +36,7 @@ No text, no letters, no numbers, no logos, no border line around the canvas, no 
 |---|---|---|
 | s001 | 太平山頂 · 獅子亭 | 獅子亭、山頂纜車、山和樹、雲、山下的高樓剪影 |
 | s023 | 尖沙咀鐘樓 · 星光大道 | 鐘樓、天星小輪、維港海浪、星星、海鷗 |
-| s085 | 長洲 | 包山、平安包、小漁船、單車、海浪 |
+| s085 | 長洲 | 左邊整座包山、彩旗由包山拉到右邊，下面碼頭上有單車和一籠平安包、海上小艇（2026-12-16 重畫：第一版平安包飄在天上） | 藍天塗滿上面和兩邊，木碼頭上有笑臉平安包、單車、包山，右邊漁船，上面彩旗、太陽、海鷗（2026-12-16 重畫：第一版單車浮在半空） | Cheung Chau Bun Tower 2008 (2) |
 
 ## Naive 要的是甚麼（2026-12-15 Chris 定）
 
@@ -103,39 +103,31 @@ COMPOSITION (only a few elements, around the edges): <…>.
 
 找過現成的 skill（2026-12-15）：插件目錄和 GitHub 上的多是網頁介面審美（taste-skill）或者要付費接口的生成工具，沒有一個是管蠟筆 / 稚拙畫風的，所以沒有裝。只借用了 illo-skill（tmchow，MIT）的一個做法：每張圖交出去之前過一張「不過就重畫」的清單，就是上面這張。
 
-## 已畫（2026-12-15）
+## 已畫（2026-12-15，2026-12-16 重畫 7 張）
 
 | 編號 | 景點 | 淡蠟筆 | 濃蠟筆 | 實景參考（Commons 檔名） |
 |---|---|---|---|---|
 | s001 | 太平山頂 | 獅子亭、纜車、山、高樓剪影 | 巨大綠色纜車斜着爬（豆豆眼車燈）、獅子亭、彩色高樓、維港 | Peak Tram(Green light) 10-09-2022(2)、Peak tram approaching The Peak (Peak Tram), 2006 (01) |
 | s023 | 尖沙咀鐘樓 | 鐘樓、天星小輪、星星、海鷗 | 巨大鐘樓出界（笑臉鐘面）、半截天星小輪、亂塗的浪、花 | （第一輪沒用參考相） |
 | s082 | 天壇大佛 | 大佛坐在右下山頂、長樓梯，上面一條纜車線兩個車廂 | 大佛正面坐在下面的山上、樓梯、蓮花，左上纜車、太陽（2026-12-15 重畫：第一版佛像在相片上面，坐到了人的頭頂） | Tian Tan Buddha by Beria、Ngong Ping 360 Cabins |
-| s036 | 黃大仙祠 | 金色屋簷在上（兩個燈籠）、左下香爐、右下籤筒 | 大殿在下、一串紅燈籠、香爐和煙、籤筒 | HK WongTaiSinTemple |
+| s036 | 黃大仙祠 | 整座廟門就是相框：金色屋頂、左右兩條紅柱到地、兩個燈籠，石欄石階上放香爐和籤筒小桌（2026-12-16 重畫：第一版屋頂沒有柱、香爐籤筒飄在白紙上） | 橙黃晚霞塗滿四邊，大紅燈籠一串在上（中間一個的穗子垂到相片前面），大殿、香爐和煙、籤筒在下（2026-12-16 重畫：第一版的穗子、煙、籤筒被切成直線） | HK WongTaiSinTemple |
 | s024 | 廟街夜市 | 右邊唐樓外牆，橫鐵通掛着當舖「蝠鼠吊金錢」、公雞直招牌、飯碗圓招牌；兩串燈籠橫過頂上；左下攤檔和煲仔飯、紅圓凳（2026-12-15 重畫：第一版招牌是歐式鐵花架） | 深藍夜空、彩色燈籠、霓虹形狀、條紋攤檔 | Temple Street Night Market 01-04-2015(3)、Temple Street Night Market, Kowloon, Hong Kong |
-| s018 | 赤柱 | 美利樓在上（隔海望）、下面海和小船 | 美利樓、紅白條紋帆船、彩色小船、太陽海鷗 | Murray House Stanley Hong Kong、Stanley Hong Kong Murray House boats |
-| s083 | 大澳 | 一排棚屋和小艇在下、左上白海豚、右邊竹竿掛三條鹹魚 | 彩色棚屋、晒魚、粉紅海豚、小艇 | Tai O stilt houses 01、02 |
+| s018 | 赤柱 | 美利樓在右下的岸邊大石上，左邊綠山、前面海和三隻小船，上面只有雲和海鷗（2026-12-16 重畫：第一版美利樓壓在相片上面） | 美利樓、紅白條紋帆船、彩色小船、太陽海鷗 | Murray House Stanley Hong Kong、Stanley Hong Kong Murray House boats |
+| s083 | 大澳 | 一排棚屋和小艇在下，粉紅海豚在屋前的海裏跳出來，右邊屋後竹架晒着三排鹹魚，上面雲和兩隻白鷺（2026-12-16 重畫：第一版海豚在天上） | 彩色棚屋疊在左邊、晒魚一串在上、太陽和粉紅雲，粉紅海豚在小艇旁的海裏跳出來（2026-12-16 重畫：第一版海豚在相片上面） | Tai O stilt houses 01、02 |
 | s012 | 怪獸大廈 | 左右兩幢樓、底下一排窗和盆栽、上面天空和一隻鳥、晾衫竹 | 由天井抬頭望，四面牆往中間傾，中間的天空就是相片 | Monster Building courtyard upward view Quarry Bay Hong Kong 2024 dllu、Yick Cheong Building and Yick Fat Building. Aug. 2015.A |
 | s085 | 長洲 | 包山、平安包、小艇、單車 | 笑臉平安包、包山、單車、漁船、彩旗 | Cheung Chau Bun Tower 2008 (2) |
 
 Gemini 額度：一輪大約 20 張，快用完時會提示「你的用量限額所剩不多了」，用完寫「已達到上限 · 額度將於 HH:MM 重置」（幾小時後）。
 
-## 下一輪先畫這四張（2026-12-15 晚停在這裏，Chris 要用電腦）
+## 重畫時最有用的做法（2026-12-16）
 
-自己檢查時發現跟大佛同一類毛病（東西飄在天上 / 壓在相片頭頂），未畫完：
+一輪重畫了七張（長洲、大澳、黃大仙各兩張，赤柱淡蠟筆），全部過了上面的自己檢查。試出來的：
 
-- **s085 長洲 淡蠟筆**：第一版四個平安包飄在天上。已改好構圖（包在蒸籠裏、彩旗由包山拉到右邊），但包子的紅圈像眼珠，最後一張（純白包子）在 Gemini 對話 https://gemini.google.com/app/ed594ea4e20ca2f2 ，畫完了就直接取圖、檢查。
-- **s083 大澳 淡蠟筆**：海豚在天上、鹹魚掛在半空。參考圖：`raw/s083.jpg` + `guide-mid`。
-- **s083-crayon 大澳 濃蠟筆**：海豚和水花在相片上面、水花底邊像被剪斷。參考圖：`raw/s083-crayon.jpg`。
-- **s018 赤柱 淡蠟筆**：美利樓壓在相片上面、底邊切平。參考圖：`raw/s018.jpg` + `murray2` + `guide-high`。
+- **預設思考等級**、參考圖**最多 2～3 張**、提示詞只寫「要甚麼」，少寫「不要甚麼」。「高」等級連續出錯。一次只畫一張，上一張出了圖才發下一張。報錯就開新對話、把提示詞縮短再發（赤柱第二次就成）。
+- **Gemini 聽不懂「把某件東西移下來」**（大澳的海豚移到了屋頂上）。有效的做法：自己先把那件東西剪下來貼到對的位置（粗略的拼貼就夠），當成 Image 1 叫它「照這個位置重畫乾淨」。
+- **相片太矮**：把剛畫好的那張當 Image 1，再附一張灰色長方形的版面圖，寫「同樣的東西，空位高一點，海在最下面四分之一」。
+- **東西飄着、屋頂沒有柱**：叫它畫成一個完整的景（整座廟門、整個碼頭、整段海岸），不要一件件擺。
+- 空位自動找得不好（煙、穗子把相片擠歪）：在 `tools/make-share-art.mjs` 的 `WIN` 直接寫位置。插畫疊在相片上面，所以一點點穗子伸到相片前面反而好看；白色的東西（海鷗、包子）不可以，白色會變透明。
+- 2026-12-16 修了去白底：以前淡色會偏色（淡藍的雲發紫、淡粉的海豚發灰），18 張都用新算法重做過。
 
-今晚試出來的：思考等級「高」連續出錯，改用**預設等級**、參考圖**最多 2～3 張**、提示詞只寫「要甚麼」（少寫「不要甚麼」）就成功；帶店名的霓虹相片可能會被拒，改用自己畫的招牌輪廓（`tools/.cache/ref/pawn-sign.png`）。
-
-三張的提示詞：
-
-```
-[s083] Generate an image: redraw Image 1 as a vertical 9:16 illustration in exactly the same crayon picture-book style and the same muted colours: Tai O fishing village in Hong Kong. Keep the row of wooden stilt houses standing in the pale blue water and the small red boat at the bottom. Move the grey dolphin down: it now leaps out of the sea at the very bottom left of the picture, in front of the houses, with its splash in the same water. Move the dried fish: they now hang in a row from a tall simple bamboo drying rack that stands firmly on the wooden deck of the rightmost stilt house and rises along the right edge of the picture. At the top there is only a soft pale blue scribbled cloud and two small white egrets flying. Image 2 is the layout guide on the same canvas: the grey rectangle marks an area that stays completely empty white paper for a photo. No writing.
-
-[s083-crayon] Generate an image: redraw Image 1 as a vertical 9:16 children's drawing in exactly the same fat wax-crayon scribble style, same thick wobbly dark-navy outlines and same bright colours. It is Tai O fishing village. Keep the colourful stilt houses stacked up along the left side, the blue and green scribbled sea across the bottom, and the line of colourful dried fish hanging across the top. Change one thing: the pink dolphin belongs in the sea. It now leaps out of the water at the bottom of the picture, in the lower middle between the stilts and the red boat, big and smiling, with a blue splash in the same sea. The red boat with the yellow roof stays at the lower right, cropped a little by the right edge. Where the dolphin used to be, at the top right, draw a big yellow crayon sun cropped by the corner and one fat pink cloud; the fish line runs in front of them all the way to the right edge. The right-hand middle area stays completely empty white paper as in Image 1, a bit wider: from 34% to 100% of the width and from 22% to 70% of the height. No writing.
-
-[s018] Generate an image: redraw Image 1 as a vertical 9:16 illustration in exactly the same crayon picture-book style, same wobbly lines and same muted colours: Murray House on the waterfront in Stanley, Hong Kong. Image 2 is a photo of the real place. One connected landscape at the bottom of the picture: the long white colonnaded building with its red-brown roof and chimneys stands on a shore of big ochre rocks, in the lower part of the picture just below 68% of the height, slightly to the right and cropped a little by the right edge; below it pale blue sea runs across the full width with three small wooden boats. Behind the building a sage-green hill rises, and its slope climbs up the right edge of the picture with a few round trees. At the top there is only sky: one soft pale blue scribbled cloud at the upper left and two white seagulls at the upper right. The building is down on the shore, not at the top. Image 3 is the layout guide on the same canvas: the grey rectangle marks an area that stays completely empty white paper for a photo. No writing.
-```
+版面圖在 `tools/.cache/ref/`（不入庫），沒有了就用 sharp 畫一張 1530 × 2720 白底加 #d9d9d9 長方形。
