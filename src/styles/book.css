@@ -86,9 +86,22 @@
   gap: 12px;
 }
 .pv-head {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+.pv-share {
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--navy);
 }
 .pv-title {
   margin: 0;

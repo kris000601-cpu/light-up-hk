@@ -1,9 +1,9 @@
 // 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片；審美和配色要高級）。
 // 插畫由 Gemini 畫（白底、9:16、中間留白），tools/make-share-art.mjs 轉成透明底的 public/share-art/sNNN.webp，
 // 並量好中間空位（src/data/share-art.json）。這裏：紙 → 相片 → 插畫疊在上面（伸進相片邊的元素在相片前面）→ 景點名、日子。
-// 插畫只在分享時才下載（不放進離線緩存）。現在只在內部設計板試（?mock=1&frames=preview）。
+// 插畫只在分享時才下載，下載過的由 Service Worker 留着（vite.config.ts 的 share-art）；網址帶 ?v=，重畫過就會重新下載。
 import manifest from '../data/share-art.json'
-import { FH, FW, hkDate, type ShareContent } from './shareFrames'
+import { FH, FW, hkDate, paint, type ShareContent } from './shareFrames'
 
 const PAPER = '#FBF8F0'
 const INK = '#1E2B3C'
@@ -18,11 +18,12 @@ interface Rect {
   h: number
 }
 /** arch：相片頂部是半圓（插畫本身是一個拱門，例如大館濃蠟筆） */
-const ART = manifest as Record<string, { win: Rect; arch?: boolean }>
+const ART = manifest as Record<string, { win: Rect; arch?: boolean; v?: number }>
 
 /** 設計板用：全部插畫，連同一景點的另一版（鍵是 sNNN 或 sNNN-名字） */
 export const ART_SPOTS = Object.keys(ART)
-export const hasArt = (spotId: string) => /^s\d{3}$/.test(spotId) && spotId in ART
+/** 這個編號（sNNN 或 sNNN-crayon）有沒有插畫 */
+export const hasArt = (id: string) => id in ART
 
 const cache = new Map<string, Promise<HTMLImageElement>>()
 export function loadArt(spotId: string): Promise<HTMLImageElement> {
@@ -35,7 +36,7 @@ export function loadArt(spotId: string): Promise<HTMLImageElement> {
         cache.delete(spotId) // 下載失敗（例如離線）：下次再試
         reject(new Error('art'))
       }
-      img.src = `${import.meta.env.BASE_URL}share-art/${spotId}.webp`
+      img.src = `${import.meta.env.BASE_URL}share-art/${spotId}.webp?v=${ART[spotId]?.v ?? 0}`
     })
     cache.set(spotId, p)
   }
@@ -75,6 +76,21 @@ export function drawArtFrame(ctx: CanvasRenderingContext2D, spotId: string, art:
   ctx.fillStyle = PAPER
   ctx.fillRect(0, 0, FW, FH)
   const win = windowFor(spotId)
+  // 一枚章：不要相片那塊底，章直接蓋在留白的紙上；章面本身有景點名和日子，下面只寫「點亮香港」
+  if (c.kind === 'stamp' && c.img) {
+    ctx.drawImage(art, 0, 0, FW, FH)
+    const k = Math.min((win.w * 0.94) / c.w, (win.h * 0.62) / c.h)
+    const w = c.w * k
+    const h = c.h * k
+    const y = win.y + (win.h - h) / 2 - 20
+    ctx.drawImage(c.img, win.x + (win.w - w) / 2, y, w, h)
+    ctx.fillStyle = SUB
+    ctx.font = `500 24px ${SANS}`
+    ctx.textAlign = 'center'
+    ctx.fillText('點亮香港', win.x + win.w / 2, y + h + 64)
+    ctx.textAlign = 'left'
+    return
+  }
   const capH = 120
   const ph = { x: win.x, y: win.y, w: win.w, h: win.h - capH }
   // 相片（鋪滿裁邊），一點點陰影像貼在紙上
@@ -113,18 +129,9 @@ export function drawArtFrame(ctx: CanvasRenderingContext2D, spotId: string, art:
   ctx.textAlign = 'left'
 }
 
-export async function renderArtFrame(spotId: string, c: Omit<ShareContent, 'img'> & { img: CanvasImageSource | null }, scale = 1): Promise<Blob> {
+export async function renderArtFrame(spotId: string, c: Omit<ShareContent, 'img'> & { img: CanvasImageSource | null }, scale = 1, type?: 'image/png' | 'image/jpeg'): Promise<Blob> {
   const art = await loadArt(spotId)
   await document.fonts?.load(`900 44px 'Noto Serif TC'`, c.title).catch(() => null)
   await document.fonts?.load(`500 22px 'Noto Sans TC'`, '0123456789.點亮香港').catch(() => null)
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(FW * scale)
-  canvas.height = Math.round(FH * scale)
-  const ctx = canvas.getContext('2d')!
-  ctx.scale(scale, scale)
-  drawArtFrame(ctx, spotId, art, c)
-  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'))
-  canvas.width = 0
-  canvas.height = 0
-  return blob
+  return paint((ctx) => drawArtFrame(ctx, spotId, art, c), scale, type)
 }

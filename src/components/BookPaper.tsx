@@ -8,6 +8,10 @@ import { PageTurn } from './PageTurn'
 import { usePhotos } from '../lib/photos'
 import { deleteBackfill } from '../lib/backfill'
 import { useWidth } from '../lib/useWidth'
+import { appLink } from '../lib/shareCard'
+import { SHARE_ON, shareOptions } from '../lib/shareOptions'
+import { stampContent } from '../lib/shareStamp'
+import { ShareSheet } from './ShareSheet'
 
 interface PaperProps {
   stamps: Stamp[]
@@ -106,6 +110,9 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
     }
   }
   const focused = focus ? newest.findIndex((s) => s.uid === focus) : -1
+  // 分享：正在看哪一枚就分享哪一枚，沒有就最近那一枚（測試章不可以分享）
+  const [sharing, setSharing] = useState(false)
+  const shareable = newest.find((s) => s.uid === focus && !s.test) ?? newest.find((s) => !s.test)
   // 紀念冊：紙角翻起，翻到背面是相片（乙「背面」）。只有蓋過章的景點才有
   const [back, setBack] = useState(false)
   const photos = usePhotos(n ? stamps[0].spotId : null)
@@ -144,6 +151,14 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
     <div className="pv">
       <div className="pv-head">
         <h2 className="pv-title">{name}</h2>
+        {/* 翻到相片那一頁時收起：相片要分享哪一張，在大圖裏按 */}
+        {shareable && SHARE_ON && (
+          <button type="button" className="pv-share" aria-label="分享這枚章" style={{ visibility: back ? 'hidden' : undefined }} onClick={() => setSharing(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3M7.5 7L12 2.5L16.5 7M8 10.5H5.5V21H18.5V10.5H16" />
+            </svg>
+          </button>
+        )}
         <span className="pv-sub">
           {area ? `${area} · ` : ''}
           {shortDistrict(district)} · {n ? `來過 ${n} 次` : '還沒來過'}
@@ -190,6 +205,17 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
         </ol>
       )}
       {n > 0 && picker.input}
+      {shareable && (
+        <ShareSheet
+          open={sharing}
+          label="分享這枚章"
+          make={() => stampContent(shareable)}
+          options={shareOptions(shareable.spotId)}
+          text={`${name} · 點亮香港 ${appLink()}`}
+          fileName={`點亮香港-${name}`}
+          onClose={() => setSharing(false)}
+        />
+      )}
       {filled && !back && (
         <p className="pv-del">
           <button type="button" className={sure ? 'link danger' : 'link'} disabled={deleting} onClick={dropFilled}>

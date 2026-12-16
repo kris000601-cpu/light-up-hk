@@ -18,7 +18,8 @@ const SERIF = "'Noto Serif TC', 'Songti TC', serif"
 const SANS = "'Noto Sans TC', 'PingFang HK', sans-serif"
 
 export interface ShareContent {
-  kind: 'map' | 'photo'
+  /** stamp = 一枚章（透明底，整枚放得下，底是紙） */
+  kind: 'map' | 'photo' | 'stamp'
   /** 內容圖（地圖：透明海、紙色陸地；相片：原相） */
   img: CanvasImageSource
   w: number
@@ -93,7 +94,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath()
 }
 
-/** 把內容放進窗：相片鋪滿裁邊（cover），地圖整張放得下（contain，四周留一點紙） */
+/** 把內容放進窗：相片鋪滿裁邊（cover），地圖和章整張放得下（contain，四周留一點紙） */
 function drawContent(ctx: CanvasRenderingContext2D, c: ShareContent, x: number, y: number, w: number, h: number, bg = PAPER) {
   ctx.save()
   ctx.beginPath()
@@ -105,7 +106,7 @@ function drawContent(ctx: CanvasRenderingContext2D, c: ShareContent, x: number, 
     const k = Math.max(w / c.w, h / c.h)
     ctx.drawImage(c.img, x + (w - c.w * k) / 2, y + (h - c.h * k) / 2, c.w * k, c.h * k)
   } else {
-    const pad = 0.06
+    const pad = c.kind === 'stamp' ? 0.1 : 0.06
     const k = Math.min((w * (1 - 2 * pad)) / c.w, (h * (1 - 2 * pad)) / c.h)
     ctx.drawImage(c.img, x + (w - c.w * k) / 2, y + (h - c.h * k) / 2, c.w * k, c.h * k)
   }
@@ -655,18 +656,23 @@ export async function ensureFonts(c: ShareContent) {
   )
 }
 
-/** 用某一款邊框畫好，回傳 PNG 檔 */
-export async function renderFrame(frame: Frame, c: ShareContent, scale = 1): Promise<Blob> {
-  await ensureFonts(c)
-  await prepareSilhouette()
+/** 畫一張 1080 × 1920（乘 scale）的圖；畫布用完馬上放掉（iPhone 的畫布記憶體有上限） */
+export async function paint(draw: (ctx: CanvasRenderingContext2D) => void, scale = 1, type: 'image/png' | 'image/jpeg' = 'image/png'): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(FW * scale)
   canvas.height = Math.round(FH * scale)
   const ctx = canvas.getContext('2d')!
   ctx.scale(scale, scale)
-  frame.draw(ctx, c)
-  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'))
+  draw(ctx)
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), type, 0.92))
   canvas.width = 0
   canvas.height = 0
   return blob
+}
+
+/** 用某一款邊框畫好 */
+export async function renderFrame(frame: Frame, c: ShareContent, scale = 1, type?: 'image/png' | 'image/jpeg'): Promise<Blob> {
+  await ensureFonts(c)
+  await prepareSilhouette()
+  return paint((ctx) => frame.draw(ctx, c), scale, type)
 }

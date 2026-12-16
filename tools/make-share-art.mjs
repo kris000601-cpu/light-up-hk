@@ -74,6 +74,8 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
   console.log(id, manifest[id].win, `${kb} KB`)
 }
 
+// v = 檔案大小，當版本號用：重畫過就會變，手機不會拿舊圖配新位置
+for (const id of Object.keys(manifest)) manifest[id].v = fs.statSync(path.join(OUT, `${id}.webp`)).size
 const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => (a < b ? -1 : 1)))
 fs.writeFileSync(MANIFEST, JSON.stringify(sorted, null, 2) + '\n')
 console.log(`寫好 ${Object.keys(manifest).length} 張 → ${OUT}/、${MANIFEST}`)

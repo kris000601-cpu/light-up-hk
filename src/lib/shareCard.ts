@@ -61,6 +61,18 @@ export async function mapContent(districts: District[], places: PlaceGeo[], lit:
   }
 }
 
+/** 一張相 → 分享內容（相片本來就縮到長邊 1600，方向也轉正了） */
+export async function photoContent(photo: { blob: Blob; at: number }, title: string): Promise<ShareContent> {
+  const url = URL.createObjectURL(photo.blob)
+  try {
+    const img = await loadImage(url)
+    await img.decode?.().catch(() => undefined)
+    return { kind: 'photo', img, w: img.naturalWidth, h: img.naturalHeight, title, date: photo.at }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 const loadImage = (src: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image()

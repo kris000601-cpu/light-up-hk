@@ -4,30 +4,13 @@
 // 線條銳利乾淨：凸紋、濕墨、乾墨用同一個幾何（不加位移濾鏡），紅墨正好落在凸紋上，咔嗒時不會錯位。
 import { useId, type CSSProperties } from 'react'
 import { PICTOS, pictoFor } from '../lib/pictos'
-import type { FaceData } from '../lib/face'
+import { fitName, oct, type FaceData } from '../lib/face'
 
 export const WET = '#B5231A'
 export const DRY = '#B9473A'
 const FACE = '#EEE6D4' // 凸紋表面的紙色（比紙略深）
 const SANS = "'Noto Sans TC', sans-serif"
 const SERIF = "'Noto Serif TC', serif"
-
-const oct = (i: number) =>
-  `M${30 - i * 0.4} ${4 + i}H${180 + i * 0.4}L${206 - i} ${30 - i * 0.4}V${140 + i * 0.4}L${180 + i * 0.4} ${166 - i}H${30 - i * 0.4}L${4 + i} ${140 + i * 0.4}V${30 - i * 0.4}Z`
-
-/**
- * 景點名太長時縮小字。章底那一行在八角框裏，留足邊距最多約 140 像素寬：
- * 估計寬度超過就按比例縮小字號，並用 textLength 把整行壓到剛好 140，保證不碰框。
- */
-const NAME_MAX = 140
-function fitName(name: string) {
-  const chars = [...name]
-  const em = chars.reduce((a, ch) => a + (ch === ' ' ? 0.3 : ch.charCodeAt(0) < 0x250 ? 0.6 : 1), 0)
-  const width = em * 16 + (chars.length - 1) * 4
-  if (width <= NAME_MAX) return { size: 16, spacing: 4, length: undefined }
-  const k = Math.max(0.7, NAME_MAX / width)
-  return { size: Math.round(16 * k * 10) / 10, spacing: 1, length: NAME_MAX }
-}
 
 /** 章面本身（線 + 字），用指定顏色畫 */
 export function FaceBody({ f, c }: { f: FaceData; c: string }) {

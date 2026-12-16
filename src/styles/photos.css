@@ -10,11 +10,33 @@
   background: rgba(20, 26, 36, 0.94);
 }
 
-.photo-view img {
+/* 左右掃看同一頁的其他相：用瀏覽器自己的捲動，跟手、有慣性，一次停一張 */
+.photo-view-strip {
   flex: 1;
   min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.photo-view-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.photo-view-strip img {
+  flex: 0 0 100%;
   width: 100%;
+  height: 100%;
   object-fit: contain;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.photo-view-acts {
+  display: flex;
+  gap: 24px;
 }
 
 .photo-view-close {

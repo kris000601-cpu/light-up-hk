@@ -53,6 +53,12 @@ export default defineConfig({
         // Google Fonts 的字體檔：第一次載入後存起來，之後離線也能用
         runtimeCaching: [
           {
+            // 分享用的景點插畫（每張約 0.3 MB，不預先下載）：用過的留最近二十張，再分享不用等、離線也有
+            urlPattern: ({ url }) => url.pathname.includes('/share-art/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'share-art', expiration: { maxEntries: 20 } },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'google-fonts-css' },

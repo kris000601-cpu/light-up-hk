@@ -2,7 +2,7 @@
 // 2026-12-13 Chris 改：相片直接鋪在紙上（跟章那一頁一樣大），像真的相簿——一張放中間、兩張左右岔開……
 // （擺法在 lib/album.ts），沒有框、沒有格子；沒有相時紙中間只有「＋ 加相片」，跟紙融為一體。
 // 按一張相看大圖（可以刪）。怎樣翻到這一頁在 PageTurn.tsx；相片怎樣存在 lib/photos.ts。
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PAPER_H, PAPER_W, fullDate } from '../lib/book'
 import { albumLayout, type Place } from '../lib/album'
@@ -11,6 +11,10 @@ import type { Stamp } from '../lib/stamps'
 import { useTestMode } from '../lib/testMode'
 import { useWidth } from '../lib/useWidth'
 import { useAlbumEdit, type AlbumEditResult } from './AlbumEdit'
+import { ShareSheet } from './ShareSheet'
+import { SPOT_BY_ID } from '../lib/catalog'
+import { appLink, photoContent } from '../lib/shareCard'
+import { SHARE_ON, shareOptions } from '../lib/shareOptions'
 
 const NO_URLS = new Map<string, string>()
 
@@ -235,20 +239,41 @@ export function AlbumPage({ photos, onAdd, busy, asleep }: { photos: Photo[] | n
         </div>
       )}
       {layer}
-      {open && createPortal(<PhotoViewer photo={open} url={urls.get(open.uid)} onClose={() => setOpen(null)} />, document.body)}
+      {open && photos && createPortal(<PhotoViewer photos={photos} start={open} urls={urls} onClose={() => setOpen(null)} />, document.body)}
     </div>
   )
 }
 
-/** 看大圖：日子、刪除（要再按一次確認） */
-function PhotoViewer({ photo, url, onClose }: { photo: Photo; url?: string; onClose: () => void }) {
+/**
+ * 看大圖：左右掃看同一頁的其他相（跟手機相簿一樣，跟手、有慣性，用瀏覽器自己的捲動）；
+ * 下面是日子、分享、刪除（要再按一次確認）。
+ */
+function PhotoViewer({ photos, start, urls, onClose }: { photos: Photo[]; start: Photo; urls: Map<string, string>; onClose: () => void }) {
+  const [i, setI] = useState(() => Math.max(0, photos.findIndex((p) => p.uid === start.uid)))
+  const photo = photos[Math.min(i, photos.length - 1)] ?? start
   const [sure, setSure] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const strip = useRef<HTMLDivElement>(null)
+  // 一打開就在按的那一張（不要看到它由第一張滑過去）
+  useLayoutEffect(() => {
+    const el = strip.current!
+    el.scrollTo({ left: i * el.clientWidth, behavior: 'instant' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在打開時
+  }, [])
+  const onScroll = () => {
+    const el = strip.current!
+    const n = Math.round(el.scrollLeft / el.clientWidth)
+    if (n === i) return
+    setI(n)
+    setSure(false)
+  }
   // 手機的「返回」關掉大圖，不離開這一頁（跟蓋章頁一樣：打開時加一格歷史記錄，返回時才關）
   const closeRef = useRef(onClose)
   closeRef.current = onClose
   useEffect(() => {
     if (!history.state?.photoView) history.pushState({ photoView: true }, '')
-    const onPop = () => closeRef.current()
+    // 分享面板開着時按返回：只關面板（它自己會關），大圖留着
+    const onPop = () => !history.state?.photoView && closeRef.current()
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -260,26 +285,49 @@ function PhotoViewer({ photo, url, onClose }: { photo: Photo; url?: string; onCl
     if (history.state?.photoView) history.back()
     else onClose()
   }
+  const name = SPOT_BY_ID[photo.spotId]?.name ?? '香港'
+  // 在大圖上左右掃，不要漏到後面的印章冊（React 的事件會穿過 portal：以前後面會自己翻頁、跳去下一個景點）
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   return (
-    <div className="photo-view" role="dialog" aria-modal="true" aria-label="相片">
+    <div className="photo-view" role="dialog" aria-modal="true" aria-label="相片" onTouchStart={stop} onTouchEnd={stop} onTouchCancel={stop}>
       <button type="button" className="photo-view-close" onClick={close} aria-label="關閉">
         ×
       </button>
-      {url && <img src={url} alt="" />}
+      <div className="photo-view-strip" ref={strip} onScroll={onScroll}>
+        {photos.map((p) => (
+          <img key={p.uid} src={urls.get(p.uid)} alt="" draggable={false} decoding="async" />
+        ))}
+      </div>
       <div className="photo-view-bar">
         <span>{fullDate(photo.at)}</span>
-        <button
-          type="button"
-          className={sure ? 'link danger' : 'link'}
-          onClick={async () => {
-            if (!sure) return setSure(true)
-            await deletePhoto(photo)
-            close()
-          }}
-        >
-          {sure ? '確定刪除這張相？（章不會刪）' : '刪除'}
-        </button>
+        <span className="photo-view-acts">
+          {!sure && SHARE_ON && (
+            <button type="button" className="link" onClick={() => setSharing(true)}>
+              分享
+            </button>
+          )}
+          <button
+            type="button"
+            className={sure ? 'link danger' : 'link'}
+            onClick={async () => {
+              if (!sure) return setSure(true)
+              await deletePhoto(photo)
+              close()
+            }}
+          >
+            {sure ? '確定刪除這張相？（章不會刪）' : '刪除'}
+          </button>
+        </span>
       </div>
+      <ShareSheet
+        open={sharing}
+        label="分享這張相"
+        make={() => photoContent(photo, name)}
+        options={shareOptions(photo.spotId)}
+        text={`${name} · 點亮香港 ${appLink()}`}
+        fileName={`點亮香港-${name}`}
+        onClose={() => setSharing(false)}
+      />
     </div>
   )
 }

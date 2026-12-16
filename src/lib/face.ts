@@ -27,3 +27,21 @@ export function faceOf(p: { at: number; no: number | null; name: string; distric
   const get = (t: string) => parts.find((x) => x.type === t)?.value ?? ''
   return { district: p.district, year: get('year'), month: get('month'), day: get('day'), no: p.backfill ? '補錄' : p.no == null ? '測試' : String(p.no), name: p.name, kind: p.kind, spotId: p.spotId, ...(p.backfill ? { dashed: true } : {}) }
 }
+
+/** 章的八角框（210 × 170 的格子）；i = 往內縮幾格 */
+export const oct = (i: number) =>
+  `M${30 - i * 0.4} ${4 + i}H${180 + i * 0.4}L${206 - i} ${30 - i * 0.4}V${140 + i * 0.4}L${180 + i * 0.4} ${166 - i}H${30 - i * 0.4}L${4 + i} ${140 + i * 0.4}V${30 - i * 0.4}Z`
+
+/**
+ * 景點名太長時縮小字。章底那一行在八角框裏，留足邊距最多約 140 像素寬：
+ * 估計寬度超過就按比例縮小字號，並用 textLength 把整行壓到剛好 140，保證不碰框。
+ */
+const NAME_MAX = 140
+export function fitName(name: string) {
+  const chars = [...name]
+  const em = chars.reduce((a, ch) => a + (ch === ' ' ? 0.3 : ch.charCodeAt(0) < 0x250 ? 0.6 : 1), 0)
+  const width = em * 16 + (chars.length - 1) * 4
+  if (width <= NAME_MAX) return { size: 16, spacing: 4, length: undefined }
+  const k = Math.max(0.7, NAME_MAX / width)
+  return { size: Math.round(16 * k * 10) / 10, spacing: 1, length: NAME_MAX }
+}
