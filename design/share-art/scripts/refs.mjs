@@ -7,14 +7,17 @@ import sharp from 'sharp'
 const [out, ...list] = process.argv.slice(2)
 const REF = 'tools/.cache/ref'
 fs.mkdirSync(REF, { recursive: true })
-// 用 curl（node 的 fetch 在這部電腦上經常連不上）；失敗隔幾秒再試，再不行就當沒有
-const get = (url) => {
-  for (let t = 0; t < 7; t++) {
+// 用 curl（node 的 fetch 在這部電腦上經常連不上）；失敗、或者被限流（查太快），越等越久再試，再不行就當沒有
+const nap = (ms) => execFileSync(process.execPath, ['-e', `setTimeout(()=>{},${ms})`])
+const get = (url, json) => {
+  for (let t = 0; t < 6; t++) {
     try {
-      return execFileSync('curl', ['-sfL', '--max-time', '60', '--connect-timeout', '25', '-A', 'ref-photo-fetcher/1.0', url], { maxBuffer: 5e7 })
+      const buf = execFileSync('curl', ['-sfL', '--max-time', '60', '--connect-timeout', '25', '-A', 'ref-photo-fetcher/1.0', url], { maxBuffer: 5e7, stdio: ['ignore', 'pipe', 'ignore'] })
+      if (!json || !JSON.parse(buf).error) return buf
     } catch {
-      execFileSync(process.execPath, ['-e', 'setTimeout(()=>{},4000)'])
+      /* 再試 */
     }
+    nap(5000 * (t + 1))
   }
   return null
 }
@@ -24,15 +27,15 @@ const layers = []
 for (const [row, item] of list.entries()) {
   const [id, q] = item.split('=')
   const url = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrsearch: `${q} filetype:bitmap`, gsrnamespace: 6, gsrlimit: 10, prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: 960 })
-  const found = get(url)
+  const found = get(url, true)
   if (!found) console.log(id, '連不上，沒抓到')
   const pages = found ? Object.values(JSON.parse(found).query?.pages ?? {}) : []
   pages.sort((a, b) => a.index - b.index)
   let n = 0
   for (const p of pages) {
     const ii = p.imageinfo?.[0]
-    if (!ii || ii.mime !== 'image/jpeg' || n >= N) continue
-    await wait(700)
+    if (!ii || ii.mime !== 'image/jpeg' || ii.width > ii.height * 2 || n >= N) continue
+    await wait(1500)
     const buf = get(ii.thumburl)
     if (!buf) continue
     n++
@@ -41,6 +44,7 @@ for (const [row, item] of list.entries()) {
     console.log(`${id}-${n}`, p.title)
   }
   layers.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${top}"><text x="6" y="25" font-family="Arial" font-size="22" fill="#111">${id}  ${q.replace(/[&<]/g, '')}</text></svg>`), left: 0, top: row * (h + top) })
-  await wait(2500)
+  if (!n) console.log(id, '沒有找到合用的')
+  await wait(4000)
 }
 await sharp({ create: { width: N * (w + 8), height: list.length * (h + top), channels: 3, background: '#fff' } }).composite(layers).jpeg({ quality: 80 }).toFile(out)
