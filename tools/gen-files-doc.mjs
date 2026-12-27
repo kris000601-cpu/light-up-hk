@@ -12,7 +12,7 @@ const files = execSync('git ls-files -z', { cwd: root, encoding: 'utf8' }).split
 
 // 手寫說明（數據、資產、設定等開頭沒有註釋的文件）
 const NOTES = {
-  'CLAUDE.md': '給 AI 助手的項目規則 + 路線圖看板（每個決定的原話和日期）',
+  'CLAUDE.md': '給 AI 助手的項目規則 + 現在的進度（短）',
   'package.json': '依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪）',
   'package-lock.json': '鎖定依賴版本',
   'tsconfig.json': 'TypeScript 設定',
@@ -35,6 +35,7 @@ const NOTES = {
   'public/check/places-data.js': '由 npm run places 生成：地方核對頁數據（約 1.4 MB）',
   'public/check/places-notes.js': '地方核對頁上要 Chris 看的問題',
   'public/favicon.svg': 'App 圖示原稿（npm run icons 由它生成各尺寸 PNG）',
+  'docs/DECISIONS.md': '每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜）',
   'docs/HANDOFF.md': '開工前（2026-11-17）的需求文檔，部分已被取代',
   'docs/ENGINEERING.md': '工程交接文檔（主文件）',
   'docs/PROGRESS.md': '每日進展日誌',
