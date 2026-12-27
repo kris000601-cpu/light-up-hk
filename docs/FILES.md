@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 417 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 513 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -32,7 +32,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `CLAUDE.md` | 9 KB | 67 | 給 AI 助手的項目規則 + 現在的進度（短） |
+| `CLAUDE.md` | 9 KB | 68 | 給 AI 助手的項目規則 + 現在的進度（短） |
 
 ## data/
 
@@ -66,6 +66,19 @@
 | `design/html/*` | 156 KB | 6 個文件 | 最初設計稿的靜態 HTML（可直接打開） |
 | `design/m1-home.png` | 278 KB |  | M1 首頁截圖 |
 | `design/pictos-board.svg` | 10 KB | 12 | 8 個通用章面圖案對比板（node tools/picto-board.mjs 生成） |
+| `design/popup/cut.mjs` | 9 KB | 114 | 剪紙：由白底的圖裏把每件東西剪出來 → 輪廓（多邊形）+ 拼成一張貼圖 用法：node design/popup/cut.mjs s005 → tools/.cache/3d/out/{atlas.png, cut.json, _check.jpg} |
+| `design/popup/pack.mjs` | 1 KB | 18 | 拼貼圖用的 MaxRects：items [{id,w,h}] → {id: [x,y]} |
+| `design/popup/publish.mjs` | 935 B | 14 | 把做好的貼圖、模型壓好放進 public/pop/<景點>/ 用法：node design/popup/publish.mjs s005 |
+| `design/popup/raw.mjs` | 877 B | 14 | Gemini 原圖存進倉庫 / 由倉庫還原到工作區（tools/.cache 不進 git） 用法：node design/popup/raw.mjs save s005 ｜ node design/popup/raw.mjs load s005 |
+| `design/popup/README.md` | 6 KB | 60 | 立體書（3D 景點） |
+| `design/popup/s005/build.py` | 25 KB | 329 | 堅尼地城海旁立體書：用 Blender 搭模型 → pop.glb（只有形狀，貼圖另外載入）+ path.json（電車走的路） blender --background --factory-startup --python design/popup/s005/build.py 場景坐標：x 左→右 0–8，y 書脊 0 → 前緣 10，z 向上；網頁裏是 (x-4, z, y) |
+| `design/popup/s005/faces.mjs` | 9 KB | 105 | 電車、唐樓、地面、天空的貼圖。由 Gemini 的圖裏量出每一面的外框 → 裁好 → 拼成 tram / bld 兩張；順便出「亮燈」圖 用法：node design/popup/s005/faces.mjs → tools/.cache/3d/out/{tram,bld,page,sky,lit-*}.png、faces.json |
+| `design/popup/s005/guides.mjs` | 6 KB | 98 | 堅尼地城海旁立體書：每張圖的版樣（位置、大小準確），發給 Gemini 照着位置重畫成濃蠟筆 用法：node design/popup/s005/guides.mjs → tools/.cache/3d/g-*.png |
+| `design/popup/s005/prompts.mjs` | 8 KB | 32 | 堅尼地城海旁立體書：每張圖發給 Gemini 的字、比例、要上傳的圖 用法：node design/popup/s005/prompts.mjs <名> → 印出比例、要上傳的圖、提示詞（用 JS 直接打進 Gemini 輸入框，不碰 Chris 的剪貼板） |
+| `design/popup/s005/raw/*` | 5.8 MB | 16 個文件 | 堅尼地城海旁立體書的 Gemini 原圖（WebP） |
+| `design/popup/s005/scene.mjs` | 2 KB | 30 | 堅尼地城海旁：剪哪些東西（來源圖上的位置，像素） |
+| `design/popup/sheet.js` | 1 KB | 22 | 自查用（在瀏覽器控制台或 javascript_tool 裏貼上）：把立體書不同時刻 / 角度排成一張大圖蓋在頁面上 popSheet([{t:1.5},{t:3}], 列數)；popSheet([{t:30,az:0,el:0,k:3,px:0,py:0}], 2)；popSheet(null) 收起 |
+| `design/popup/stitch.mjs` | 2 KB | 21 | 把 Chrome 分塊截的屏拼回一張（不碰剪貼板：Chris 用着電腦時，Chrome 寫不到剪貼板，還會蓋掉他複製的東西） 用法：node design/popup/stitch.mjs <名> <原闊> <原高> 第一塊.jpg 第二塊.jpg …（由上到下，圖在左邊、右邊是桃紅色） |
 | `design/prototype/*` | 304 KB | 20 個文件 | 蓋章原型（A-Emboss）源碼備份：數字以此為準 |
 | `design/screens/*` | 1.2 MB | 6 個文件 | 最初 6 屏設計截圖（只作結構參考，和風金雲已放棄） |
 | `design/select-options.html` | 176 KB | 131 | 地圖選中樣式的對比板（定了「聚焦 A」） |
@@ -74,12 +87,24 @@
 | `design/share-art/raw/s001.jpg` | 486 KB |  |  |
 | `design/share-art/raw/s002-crayon.jpg` | 1.5 MB |  |  |
 | `design/share-art/raw/s002.jpg` | 617 KB |  |  |
+| `design/share-art/raw/s003-crayon.jpg` | 254 KB |  |  |
+| `design/share-art/raw/s003.jpg` | 134 KB |  |  |
 | `design/share-art/raw/s004-crayon.jpg` | 881 KB |  |  |
 | `design/share-art/raw/s004.jpg` | 249 KB |  |  |
+| `design/share-art/raw/s005-crayon.jpg` | 249 KB |  |  |
+| `design/share-art/raw/s005.jpg` | 75 KB |  |  |
 | `design/share-art/raw/s006-crayon.jpg` | 1.0 MB |  |  |
 | `design/share-art/raw/s006.jpg` | 257 KB |  |  |
+| `design/share-art/raw/s007-crayon.jpg` | 260 KB |  |  |
+| `design/share-art/raw/s007.jpg` | 97 KB |  |  |
+| `design/share-art/raw/s008-crayon.jpg` | 269 KB |  |  |
+| `design/share-art/raw/s008.jpg` | 80 KB |  |  |
 | `design/share-art/raw/s009-crayon.jpg` | 890 KB |  |  |
 | `design/share-art/raw/s009.jpg` | 237 KB |  |  |
+| `design/share-art/raw/s010-crayon.jpg` | 260 KB |  |  |
+| `design/share-art/raw/s010.jpg` | 78 KB |  |  |
+| `design/share-art/raw/s011-crayon.jpg` | 272 KB |  |  |
+| `design/share-art/raw/s011.jpg` | 122 KB |  |  |
 | `design/share-art/raw/s012-crayon.jpg` | 1.3 MB |  |  |
 | `design/share-art/raw/s012.jpg` | 902 KB |  |  |
 | `design/share-art/raw/s016-crayon.jpg` | 818 KB |  |  |
@@ -90,6 +115,8 @@
 | `design/share-art/raw/s018.jpg` | 376 KB |  |  |
 | `design/share-art/raw/s019-crayon.jpg` | 887 KB |  |  |
 | `design/share-art/raw/s019.jpg` | 425 KB |  |  |
+| `design/share-art/raw/s020-crayon.jpg` | 939 KB |  |  |
+| `design/share-art/raw/s020.jpg` | 95 KB |  |  |
 | `design/share-art/raw/s021-crayon.jpg` | 902 KB |  |  |
 | `design/share-art/raw/s021.jpg` | 177 KB |  |  |
 | `design/share-art/raw/s022-crayon.jpg` | 1.2 MB |  |  |
@@ -106,10 +133,22 @@
 | `design/share-art/raw/s037.jpg` | 317 KB |  |  |
 | `design/share-art/raw/s038-crayon.jpg` | 1.3 MB |  |  |
 | `design/share-art/raw/s038.jpg` | 708 KB |  |  |
+| `design/share-art/raw/s039-crayon.jpg` | 249 KB |  |  |
+| `design/share-art/raw/s039.jpg` | 90 KB |  |  |
 | `design/share-art/raw/s045-crayon.jpg` | 918 KB |  |  |
 | `design/share-art/raw/s045.jpg` | 211 KB |  |  |
+| `design/share-art/raw/s057-crayon.jpg` | 251 KB |  |  |
+| `design/share-art/raw/s057.jpg` | 113 KB |  |  |
+| `design/share-art/raw/s067-crayon.jpg` | 288 KB |  |  |
+| `design/share-art/raw/s067.jpg` | 160 KB |  |  |
+| `design/share-art/raw/s068-crayon.jpg` | 255 KB |  |  |
+| `design/share-art/raw/s068.jpg` | 72 KB |  |  |
 | `design/share-art/raw/s072-crayon.jpg` | 943 KB |  |  |
 | `design/share-art/raw/s072.jpg` | 519 KB |  |  |
+| `design/share-art/raw/s079-crayon.jpg` | 260 KB |  |  |
+| `design/share-art/raw/s079.jpg` | 77 KB |  |  |
+| `design/share-art/raw/s081-crayon.jpg` | 214 KB |  |  |
+| `design/share-art/raw/s081.jpg` | 80 KB |  |  |
 | `design/share-art/raw/s082-crayon.jpg` | 1.0 MB |  |  |
 | `design/share-art/raw/s082.jpg` | 312 KB |  |  |
 | `design/share-art/raw/s083-crayon.jpg` | 990 KB |  |  |
@@ -118,7 +157,7 @@
 | `design/share-art/raw/s085.jpg` | 463 KB |  |  |
 | `design/share-art/raw/s086-crayon.jpg` | 897 KB |  |  |
 | `design/share-art/raw/s086.jpg` | 190 KB |  |  |
-| `design/share-art/README.md` | 20 KB | 158 | 景點插畫邊框（分享卡片） |
+| `design/share-art/README.md` | 23 KB | 174 | 景點插畫邊框（分享卡片） |
 | `design/share-art/scripts/check.mjs` | 3 KB | 28 | 交給 Chris 之前自己先檢查：把插畫套上一張「站着一個人」的假相片，看實際分享出去的樣子 （單看插畫看不出的問題在這裏才看得到，例如大佛坐在人的頭頂上） 用法：先跑 node tools/make-share-art.mjs，再 node design/share-art/scripts/check.mjs 輸出.jpg s082-crayon s024 … |
 | `design/share-art/scripts/clip-clear.ps1` | 96 B |  |  |
 | `design/share-art/scripts/clip-save.ps1` | 625 B |  |  |
@@ -129,7 +168,7 @@
 | `design/share-art/scripts/prompt.mjs` | 3 KB | 34 | 拼一張圖的提示詞和要上傳的三張圖（畫風樣板、實景、版面示意圖），內容在 design/share-art/plan.mjs 用法：node design/share-art/scripts/prompt.mjs s004 或 s004-crayon [實景相編號]   → 提示詞放進剪貼板（在 Gemini 輸入框按 Ctrl+V），印出三張圖的路徑 |
 | `design/share-art/scripts/refs.mjs` | 3 KB | 51 | 找實景相片：Wikimedia Commons 搜尋，每個景點下載幾張縮圖，拼成一張總覽，揀一張發給 Gemini 參考（只為了畫得像，不照抄） 用法：node design/share-art/scripts/refs.mjs 總覽.jpg "s016=Dragon's Back Hong Kong trail" "s019=Repulse Bay beach Hong Kong" … |
 | `design/share-art/scripts/refsheet.mjs` | 1011 B | 14 | 把已下載的實景參考相拼成總覽（每個景點最多四張，一行兩個景點） 用法：node design/share-art/scripts/refsheet.mjs 總覽.jpg s008 s013 … |
-| `design/share-art/scripts/sheet.mjs` | 1 KB | 19 | 把幾個景點套上假相片的樣子拼成一張總覽（上排淡、下排濃），自己檢查、也直接發給 Chris 用法：node design/share-art/scripts/sheet.mjs 總覽.jpg s004 s006 … |
+| `design/share-art/scripts/sheet.mjs` | 1 KB | 23 | 把幾個景點套上假相片的樣子拼成一張總覽（上排淡、下排濃），自己檢查、也直接發給 Chris 用法：node design/share-art/scripts/sheet.mjs 總覽.jpg s004 s006 … |
 | `design/share-art/scripts/step.ps1` | 681 B |  |  |
 | `design/share-art/scripts/take.mjs` | 816 B | 9 | 一張新圖由 PNG 到自己檢查，一步做完：轉 JPG → 去白底 → 套假相片 用法：node design/share-art/scripts/take.mjs 檢查圖.jpg s002 [s002-crayon …]（原圖在 tools/.cache/gen/sNNN.png） |
 | `design/share-art/scripts/tojpg.mjs` | 306 B | 7 | Gemini 原圖 PNG → 入庫用的 JPG 用法：node design/share-art/scripts/tojpg.mjs tools/.cache/gen/s086.png design/share-art/raw/s086.jpg |
@@ -141,9 +180,9 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 57 KB | 62 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 59 KB | 417 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 37 KB | 347 | 本文件（自動生成） |
+| `docs/DECISIONS.md` | 58 KB | 66 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 60 KB | 425 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 37 KB | 355 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -153,8 +192,8 @@
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `index.html` | 1 KB | 28 | App 入口 HTML（字體、viewport、主題色） |
-| `package-lock.json` | 335 KB | 9670 | 鎖定依賴版本 |
-| `package.json` | 1 KB | 36 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
+| `package-lock.json` | 338 KB | 9735 | 鎖定依賴版本 |
+| `package.json` | 1 KB | 38 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
 
 ## public/
 
@@ -172,6 +211,7 @@
 | `public/favicon.ico` | 854 B |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
 | `public/favicon.svg` | 495 B | 7 | App 圖示原稿（npm run icons 由它生成各尺寸 PNG） |
 | `public/maskable-icon-512x512.png` | 7 KB |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
+| `public/pop/s005/*` | 2.8 MB | 9 個文件 | 堅尼地城海旁立體書上線用的模型和貼圖（由 design/popup/publish.mjs 生成） |
 | `public/pwa-192x192.png` | 2 KB |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
 | `public/pwa-512x512.png` | 6 KB |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
 | `public/pwa-64x64.png` | 709 B |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
@@ -179,12 +219,24 @@
 | `public/share-art/s001.webp` | 226 KB |  |  |
 | `public/share-art/s002-crayon.webp` | 842 KB |  |  |
 | `public/share-art/s002.webp` | 370 KB |  |  |
+| `public/share-art/s003-crayon.webp` | 559 KB |  |  |
+| `public/share-art/s003.webp` | 300 KB |  |  |
 | `public/share-art/s004-crayon.webp` | 732 KB |  |  |
 | `public/share-art/s004.webp` | 211 KB |  |  |
+| `public/share-art/s005-crayon.webp` | 549 KB |  |  |
+| `public/share-art/s005.webp` | 166 KB |  |  |
 | `public/share-art/s006-crayon.webp` | 792 KB |  |  |
 | `public/share-art/s006.webp` | 198 KB |  |  |
+| `public/share-art/s007-crayon.webp` | 591 KB |  |  |
+| `public/share-art/s007.webp` | 194 KB |  |  |
+| `public/share-art/s008-crayon.webp` | 634 KB |  |  |
+| `public/share-art/s008.webp` | 176 KB |  |  |
 | `public/share-art/s009-crayon.webp` | 700 KB |  |  |
 | `public/share-art/s009.webp` | 207 KB |  |  |
+| `public/share-art/s010-crayon.webp` | 584 KB |  |  |
+| `public/share-art/s010.webp` | 149 KB |  |  |
+| `public/share-art/s011-crayon.webp` | 663 KB |  |  |
+| `public/share-art/s011.webp` | 280 KB |  |  |
 | `public/share-art/s012-crayon.webp` | 757 KB |  |  |
 | `public/share-art/s012.webp` | 498 KB |  |  |
 | `public/share-art/s016-crayon.webp` | 704 KB |  |  |
@@ -195,6 +247,8 @@
 | `public/share-art/s018.webp` | 189 KB |  |  |
 | `public/share-art/s019-crayon.webp` | 764 KB |  |  |
 | `public/share-art/s019.webp` | 361 KB |  |  |
+| `public/share-art/s020-crayon.webp` | 739 KB |  |  |
+| `public/share-art/s020.webp` | 194 KB |  |  |
 | `public/share-art/s021-crayon.webp` | 686 KB |  |  |
 | `public/share-art/s021.webp` | 142 KB |  |  |
 | `public/share-art/s022-crayon.webp` | 725 KB |  |  |
@@ -211,10 +265,22 @@
 | `public/share-art/s037.webp` | 278 KB |  |  |
 | `public/share-art/s038-crayon.webp` | 774 KB |  |  |
 | `public/share-art/s038.webp` | 319 KB |  |  |
+| `public/share-art/s039-crayon.webp` | 587 KB |  |  |
+| `public/share-art/s039.webp` | 200 KB |  |  |
 | `public/share-art/s045-crayon.webp` | 738 KB |  |  |
 | `public/share-art/s045.webp` | 153 KB |  |  |
+| `public/share-art/s057-crayon.webp` | 619 KB |  |  |
+| `public/share-art/s057.webp` | 272 KB |  |  |
+| `public/share-art/s067-crayon.webp` | 680 KB |  |  |
+| `public/share-art/s067.webp` | 374 KB |  |  |
+| `public/share-art/s068-crayon.webp` | 579 KB |  |  |
+| `public/share-art/s068.webp` | 139 KB |  |  |
 | `public/share-art/s072-crayon.webp` | 754 KB |  |  |
 | `public/share-art/s072.webp` | 462 KB |  |  |
+| `public/share-art/s079-crayon.webp` | 591 KB |  |  |
+| `public/share-art/s079.webp` | 153 KB |  |  |
+| `public/share-art/s081-crayon.webp` | 479 KB |  |  |
+| `public/share-art/s081.webp` | 190 KB |  |  |
 | `public/share-art/s082-crayon.webp` | 693 KB |  |  |
 | `public/share-art/s082.webp` | 142 KB |  |  |
 | `public/share-art/s083-crayon.webp` | 582 KB |  |  |
@@ -234,7 +300,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `src/App.tsx` | 3 KB | 70 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
+| `src/App.tsx` | 4 KB | 80 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
 | `src/components/AlbumEdit.tsx` | 20 KB | 472 | 紀念冊那一頁的相片像 IG 限時動態那樣擺（2026-12-13 Chris）： · 長按一張相（約 0.3 秒）→ 相片提起來，跟着手指拖；放手就放在那裏 · 兩隻手指 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按。只要有一隻按在相片上就算：   兩隻同時落下、先後落下、另一隻在紙外都可以（相片大過紙時，兩指張開去縮，常常是這樣） |
 | `src/components/Backfill.tsx` | 14 KB | 282 | 「我的」頁：補錄以前去過的地方（M4）。揀相 → 讀位置 → 列出找到的景點讓用戶揀 → 按了才寫進手機。 規則和寫入在 lib/backfill.ts，讀相片在 lib/exif.ts；這裏只管畫面。 |
 | `src/components/Backup.tsx` | 13 KB | 290 | 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。 |
@@ -254,7 +320,7 @@
 | `src/components/TabBar.tsx` | 2 KB | 67 | 底部四格導航「蓋章 · 地圖 · 印章冊 · 我的」；首頁剛打開時先藏起來 |
 | `src/data/hkmap.json` | 178 KB | 1 | 由 npm run map 生成：18 區 SVG 路徑（由地方拼成、已裁海面、投影）、每區的地方、每個景點在哪個地方、投影參數；App 直接 import |
 | `src/data/places.json` | 293 KB | 1 | 由 npm run map 生成：152 個地方的 SVG 路徑（同一投影）；App 用到時才動態載入（src/lib/places.ts） |
-| `src/data/share-art.json` | 6 KB | 436 |  |
+| `src/data/share-art.json` | 9 KB | 670 |  |
 | `src/index.css` | 634 B | 17 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
 | `src/lib/album.ts` | 15 KB | 345 | 紀念冊那一頁怎樣擺相片（2026-12-13 Chris：相片直接鋪在紙上，像真的相簿，不要小格子、不要框）。 一張放正中；兩張左右岔開（左邊朝左上斜、右邊朝右上斜）；再多就按固定的位置擺開，每張有少少歪、少少錯開， 但不會亂：位置是按張數定好的，歪多少由相片編號算出來（每次打開都一樣，不會跳）。 座標用紙的邏輯尺寸（PAPER_W × PAPER_H，跟章一樣），畫的時候整張縮放。 |
 | `src/lib/backfill.ts` | 8 KB | 165 | 補錄以前去過的地方（M4，2026-11-24 朋友提議、Chris 定方向；2026-12-13 做）： 用戶在相簿裏揀以前在外面拍的相 → 讀相片的拍攝時間和位置（exif.ts）→ 位置落在景點範圍裏，就算去過。   · 補錄章：虛線、寫「補錄」、不佔 No.，日子是相片拍攝的那天；一個景點最多一個，已經現場蓋過章的不用補錄 |
@@ -287,7 +353,7 @@
 | `src/lib/stamps.ts` | 7 KB | 175 | 印章存在手機裏（IndexedDB），不上網。 |
 | `src/lib/testData.ts` | 2 KB | 44 | 測試數據（測試模式蓋的章、用假位置點亮的地方）：一鍵清走。 章、地方、相片在同一個交易裏刪，要麼全刪，要麼都不刪。開關測試模式本身在 testMode.ts。 |
 | `src/lib/testMode.ts` | 2 KB | 64 | 隱藏的測試模式：在「我的」頁連按版本號 5 下開關。只給開發和試用時用，一般用戶不會碰到。 測試模式裏可以「假裝在某景點」：在首頁按正中那一點時不讀 GPS，直接用假位置；用假位置蓋的章一律是測試章。 |
-| `src/lib/updates.ts` | 5 KB | 130 | 離線副本（Service Worker）的更新。 |
+| `src/lib/updates.ts` | 5 KB | 132 | 離線副本（Service Worker）的更新。 |
 | `src/lib/useMapZoom.ts` | 16 KB | 421 | 地圖看到的範圍（地圖座標），即 SVG 的 viewBox |
 | `src/lib/useWidth.ts` | 646 B | 18 | 量一個元素的寬度（隨螢幕變）：印章冊的紙、紀念冊那一頁都用它來整張縮放。 |
 | `src/lib/where.ts` | 632 B | 11 | 「到了沒有」「帶我去」共用的小工具（首頁雷達、區詳情用）。 |
@@ -302,6 +368,13 @@
 | `src/pages/MapPage.tsx` | 7 KB | 187 | 「地圖」分頁：18 區地圖、港島 / 九龍 / 新界分組、區詳情；加到主畫面和備份提示也在這頁 |
 | `src/pages/MePage.tsx` | 8 KB | 203 |  |
 | `src/pages/StampPreview.tsx` | 4 KB | 71 | 內部頁（網址 ?stamps=preview，App 裏沒有入口）： 1. 每個景點的專屬圖案（Gemini 畫的圖描成線條，tools/trace-picto.mjs），放在真的章面上看效果——還沒用在正式的章上 2. 8 個按類型的通用圖案（現在正式的章用的） |
+| `src/pop/engine.ts` | 35 KB | 892 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
+| `src/pop/load.ts` | 481 B | 14 | 立體書引擎（three.js，約 0.6 MB）只在要看立體書時才下載。 這是一個 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用 |
+| `src/pop/paint.ts` | 7 KB | 227 | 立體書裏要寫字的地方（封面、紙條、招牌、路線牌）和幾種小紋理：用 canvas 即場畫，字體跟 App 一樣 |
+| `src/pop/pop.css` | 2 KB | 96 | 立體書：整個畫面就是一張桌面（紙色），書放在上面 |
+| `src/pop/PopView.tsx` | 3 KB | 80 | 一本立體書：合着 → 按一下翻開 → 停在 3D 模型，可以用手指轉。 載入中是紙上一圈圈波紋；手機開不到 3D（或者沒網絡）就顯示那張蠟筆畫，按一下再試。 |
+| `src/pop/sound.ts` | 4 KB | 122 | 立體書的聲音：全部即場合成，沒有音檔。iPhone 要由用戶按一下才准出聲，所以 unlock() 在按書那一刻叫 |
+| `src/pop/spots.ts` | 758 B | 24 | 立體書：每個景點自己的字和小設定（模型、貼圖在 public/pop/<編號>/，做法見 design/popup/README.md） |
 | `src/styles/backfill.css` | 1 KB | 64 | 「我的」頁：補錄以前去過的地方（M4）。外框、按鈕沿用備份卡（backup.css）的樣子 |
 | `src/styles/backup.css` | 901 B | 54 | 備份卡 |
 | `src/styles/base.css` | 3 KB | 144 | 顏色（三墨規則）、字體、紙紋、護照抬頭——全 App 共用 |
@@ -338,8 +411,8 @@
 | `tools/coast-lib.mjs` | 3 KB | 60 | 香港的陸地輪廓（OpenStreetMap 海岸線連成的多邊形），用來把區界 / 選區界的海面裁掉。 build-map.mjs（18 區）和 build-places.mjs（地方）共用，保證兩張圖的海岸線一模一樣。 海岸線緩存在 tools/.cache/osm-coastline.json（不入庫，沒有會自動下載）。 |
 | `tools/decode_echarts_map.py` | 1 KB | 26 | 解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用 |
 | `tools/find-spots.mjs` | 5 KB | 97 | 景點核對（第一步：找候選） 對 spots.csv 的每個景點，在現有座標附近約 5 公里內，用 OpenStreetMap 的地名搜索（Nominatim）找同名地點， 列出候選（名字、類型、位置、離現有座標多遠），寫到 tools/.cache/spot-candidates.json。 只用來幫 Claude 人手挑選正確的地點，不直接改數據。 |
-| `tools/gen-files-doc.mjs` | 9 KB | 127 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs |
-| `tools/make-share-art.mjs` | 9 KB | 167 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊） 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖， |
+| `tools/gen-files-doc.mjs` | 9 KB | 129 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs |
+| `tools/make-share-art.mjs` | 9 KB | 177 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊） 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖， |
 | `tools/make-test-photo.mjs` | 4 KB | 86 | 做一張帶拍攝時間和 GPS 的測試相（JPEG），試「補錄以前去過的地方」用（不用真的出門拍相）。 用法：node tools/make-test-photo.mjs 輸出.jpg 緯度 經度 "2026:12:11 12:42:58" [誤差米]       緯度寫 none 就做一張沒有位置的相。 |
 | `tools/picto-board.mjs` | 2 KB | 21 | 把章面圖案畫成一張對比板：design/pictos-board.svg（大圖，墨藍）+ 章面大小（紅）。用法：node tools/picto-board.mjs |
 | `tools/places-lib.mjs` | 6 KB | 98 | 「地方」（M3）的幾何：2019 年區議會選區 − 海面，按 data/places.csv 歸到各個地方，郊區大選區按 data/place-splits.csv 再切。 build-map.mjs（App 的地圖）和 build-places.mjs（核對頁）共用，保證兩邊的地方一模一樣。 |
@@ -351,4 +424,4 @@
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `tsconfig.json` | 537 B | 29 | TypeScript 設定 |
-| `vite.config.ts` | 3 KB | 80 | Vite + PWA 設定：BASE_PATH、版本標記 __BUILD__、manifest、Workbox（/check/ 不緩存、字體運行時緩存） |
+| `vite.config.ts` | 4 KB | 87 | Vite + PWA 設定：BASE_PATH、版本標記 __BUILD__、manifest、Workbox（/check/ 不緩存、字體運行時緩存） |

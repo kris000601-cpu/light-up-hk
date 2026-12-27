@@ -78,6 +78,7 @@
 | `?here=done&lat=..&lng=..&sel=s001`、`here=locating`、`here=error` | 首頁雷達各狀態的截圖 |
 | `?page=s023`、`&toc=1` | 印章冊翻到某頁 / 打開目錄 |
 | `?stamps=preview` | 章面圖案預覽頁（每景點描線試做 + 8 個通用圖案） |
+| `?pop=s005` | 立體書試看（`&popdebug=1` 會把引擎放在 `window.__pop`，測試用） |
 | `&anim=1`（配 `?mock=1`） | 截圖模式照樣播動畫（在手機上用假數據試動畫） |
 
 **隱藏測試模式**：「我的」頁連按版本號 5 下（2 秒內）開關。可以「假裝在某景點」、設假定位誤差、蓋「測試章」、一鍵清走測試章。測試章帶 `test: true`，不佔 No.，只在測試模式開着時算進度。
@@ -194,6 +195,13 @@ lib/（數據、規則、計算，不碰畫面）
 | `nav.ts` | 跨分頁跳轉請求；底部四格的 `Tab` 型別 | |
 | `useMapZoom.ts`（約 410 行） | 地圖捏合縮放 / 拖動 / 橡皮筋 / 慣性；`fit`（點區時鏡頭推進到它）、`flyHome` | 移動中只改 CSS transform，停下才重畫 viewBox |
 | `where.ts`、`format.ts`、`mockData.ts` | 小工具（`where.ts` = Google 地圖導航連結）；假數據 | |
+
+### `src/pop/`（立體書，2026-12-27）
+自成一格，不碰章和用戶數據；怎樣造模型和貼圖見 `design/popup/README.md`。
+- `PopView.tsx` 是接進頁面的元件（給景點編號就行）；`load.ts` 管引擎的 `import()`，`updates.ts` 的 `preload()` 會叫它（這次打開用過立體書才預先載入）。
+- `engine.ts` 連 three.js 約 0.66 MB（gzip 167 KB），是獨立的 chunk，**不進預先緩存**；貼圖和模型在 `public/pop/<編號>/`（約 2.8 MB），看過才留在 `pop` 緩存。改了貼圖或模型，`spots.ts` 的 `v` 一定要 +1，不然手機一直用舊的（CacheFirst）。
+- 閒着時一秒畫 30 格、放後台就停；平均一格慢過 38 毫秒才降清晰度（33 毫秒是 iPhone 省電模式本身的上限，不算慢）。
+- iPhone 會收走後台頁面的 WebGL：先等系統還（three.js 自己重新上載），2.5 秒不還就由 `PopView` 重造一本打開好的。
 
 ### `tools/`（Node 腳本，打包前在本機跑，輸出入庫）
 `build-spots.mjs`、`check-spots.mjs`（也核對每個景點都有地方、`places.csv` 的名字和區跟地圖數據一致）、`check-deps.mjs`（代碼分層，見上）、`spots-lib.mjs`（CSV 解析、距離、Overpass）、`find-spots.mjs`（OSM 地名搜索找候選座標）、`build-map.mjs`、`coast-lib.mjs`（海岸線連成陸地多邊形，18 區和地方共用）、`places-lib.mjs`（地方的核對 + 幾何，地圖和核對頁共用）、`build-places.mjs`、`picto-board.mjs`（圖案對比板）、`gen-files-doc.mjs`（生成 `docs/FILES.md`）、`decode_echarts_map.py`（舊，解碼最初的低精度區界，已不用）。

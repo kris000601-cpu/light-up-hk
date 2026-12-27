@@ -7,6 +7,8 @@ import { BookPage } from './pages/BookPage'
 import { HOME_MOCK_REVEALED, HerePage } from './pages/HerePage'
 import { StampPreview } from './pages/StampPreview'
 import { FramePreview } from './pages/FramePreview'
+import { PopView } from './pop/PopView'
+import { POP } from './pop/spots'
 import { mockStamps } from './lib/stamps'
 import { MOCK_LIT, MOCK_STAMPS, manyStamps } from './lib/mockData'
 import { mockLit } from './lib/lit'
@@ -19,6 +21,8 @@ const params = new URLSearchParams(window.location.search)
 const PREVIEW = params.get('stamps') === 'preview'
 // 內部預覽：?frames=preview（配 ?mock=1）看分享卡片的六款邊框
 const FRAME_PREVIEW = params.get('frames') === 'preview'
+// 立體書試看：?pop=s005（App 裏還沒有入口，等 Chris 看過再決定放哪）
+const POP_SPOT = params.get('pop') ?? ''
 // 設計稿截圖：?mock=1 用假印章（&many=1 = 每個景點兩個章，測章多了會不會慢）；?tab=book / me / map 直接打開那一格（地圖的 ?d=E 也會打開地圖）
 if (params.get('mock') === '1') {
   mockStamps(params.get('many') === '1' ? manyStamps() : MOCK_STAMPS)
@@ -51,6 +55,12 @@ export default function App() {
   }, [nav])
   if (PREVIEW) return <StampPreview />
   if (FRAME_PREVIEW) return <FramePreview />
+  if (POP[POP_SPOT])
+    return (
+      <div className="pop-page">
+        <PopView spot={POP_SPOT} />
+      </div>
+    )
 
   return (
     <div className="app">

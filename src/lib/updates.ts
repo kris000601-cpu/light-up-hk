@@ -10,10 +10,11 @@
 //   · 「我的」頁版本號下面出現「有新版本，按這裏換上」，自己按才重新載入（回到「我的」頁）
 //
 // 舊頁面在新 Service Worker 底下繼續跑是安全的，前提是它要用的檔案都已經載入：
-// 新版接管時會清走舊版的緩存，伺服器上舊檔案也沒有了。現在只有 places.json 是「用到時才載入」，
+// 新版接管時會清走舊版的緩存，伺服器上舊檔案也沒有了。現在「用到時才載入」的只有 places.json 和立體書的引擎，
 // 所以一發現有新版在下載就先把它載入（preload）。**以後加任何 import()，都要加進 preload()。**
 import { useSyncExternalStore } from 'react'
 import { registerSW } from 'virtual:pwa-register'
+import { preloadPop } from '../pop/load'
 import { loadPlaces } from './places'
 
 let busy = 0
@@ -86,6 +87,7 @@ export function takeReopen(): 'me' | null {
 /** 新版開始下載：先把舊版「用到時才載入」的檔案載入，新版接管之後舊頁面照樣完整可用 */
 function preload() {
   loadPlaces().catch(() => {})
+  preloadPop()
 }
 
 /** 新版本已經接管了這個頁面：還沒碰過畫面就馬上換上，碰過就等下次打開（或用戶自己按「換上」） */

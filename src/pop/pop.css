@@ -1,0 +1,95 @@
+/* 立體書：整個畫面就是一張桌面（紙色），書放在上面 */
+.pop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--paper);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pop-page {
+  position: fixed;
+  inset: 0;
+  overscroll-behavior: none;
+}
+.pop-canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.pop-ready .pop-canvas {
+  opacity: 1;
+}
+/* 載入中：跟首頁同一種波紋 */
+.pop-wait {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.pop-wait i {
+  position: absolute;
+  left: -110px;
+  top: -110px;
+  width: 220px;
+  height: 220px;
+  border: 1px solid var(--navy);
+  border-radius: 50%;
+  opacity: 0;
+  animation: pop-wave 2.1s cubic-bezier(0.25, 0.6, 0.3, 1) infinite;
+}
+.pop-wait i:nth-child(2) {
+  animation-delay: 0.7s;
+}
+.pop-wait i:nth-child(3) {
+  animation-delay: 1.4s;
+}
+.pop-wait b,
+.pop-still b {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--navy);
+}
+.pop-still b {
+  left: calc(50% - 7px);
+  top: calc(50% - 7px);
+}
+@keyframes pop-wave {
+  0% {
+    transform: scale(0.06);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+/* 開不到 3D：那張蠟筆畫 */
+.pop-still {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 24px;
+  background: none;
+}
+.pop-still img {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-wait i {
+    animation-duration: 5s;
+  }
+}

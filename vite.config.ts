@@ -48,10 +48,17 @@ export default defineConfig({
       workbox: {
         // public/check/ 是內部的景點核對頁，不屬於 App：不預先緩存，也不要被 App 的離線頁面接管
         // pictos-traced（每個景點的描線圖案）還沒正式用，只有內部預覽頁 ?stamps=preview 用到：不放進每個用戶的離線緩存
-        globIgnores: ['check/**', '**/pictos-traced-*.js'],
+        // 立體書（engine = three.js，貼圖和模型在 public/pop/）也不預先下載：看過一次才留着
+        globIgnores: ['check/**', '**/pictos-traced-*.js', 'pop/**', '**/engine-*.js'],
         navigateFallbackDenylist: [/\/check\//],
         // Google Fonts 的字體檔：第一次載入後存起來，之後離線也能用
         runtimeCaching: [
+          {
+            // 立體書：每本約 2.8 MB，看過的留最近幾本，之後沒網絡也看得到（貼圖改了就加 src/pop/spots.ts 的 v）
+            urlPattern: ({ url }) => url.pathname.includes('/pop/') || /\/assets\/engine-[^/]+\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pop', expiration: { maxEntries: 50 }, cacheableResponse: { statuses: [200] } },
+          },
           {
             // 分享用的景點插畫（每張約 0.3 MB，不預先下載）：用過的留最近二十張，再分享不用等、離線也有
             urlPattern: ({ url }) => url.pathname.includes('/share-art/'),

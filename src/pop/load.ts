@@ -1,0 +1,13 @@
+// 立體書引擎（three.js，約 0.6 MB）只在要看立體書時才下載。
+// 這是一個 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用
+let wanted = false
+
+export function loadEngine() {
+  wanted = true
+  return import('./engine')
+}
+
+/** 新版開始下載時叫：這一次打開用過立體書才需要，其他人不用白下載 */
+export function preloadPop() {
+  if (wanted) loadEngine().catch(() => {})
+}
