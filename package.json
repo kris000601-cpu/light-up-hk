@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "node tools/check-spots.mjs && node tools/check-deps.mjs && tsc --noEmit && vite build",
+    "build": "node tools/check-spots.mjs && node tools/check-deps.mjs && tsc --noEmit && npm test && vite build",
+    "test": "node --test --test-timeout=60000 \"tests/*.test.mjs\"",
     "preview": "vite preview --host",
     "icons": "pwa-assets-generator",
     "map": "node tools/build-map.mjs",
@@ -22,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "fake-indexeddb": "^6.2.9",
     "mapshaper": "^0.6.121",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

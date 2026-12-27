@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 414 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 417 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -141,20 +141,20 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 56 KB | 60 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 58 KB | 409 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 37 KB | 346 | 本文件（自動生成） |
+| `docs/DECISIONS.md` | 57 KB | 62 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 59 KB | 417 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 37 KB | 347 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
-| `docs/PROGRESS.md` | 5 KB | 58 | 每日進展日誌 |
+| `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
 
 ## （根目錄）
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `index.html` | 1 KB | 28 | App 入口 HTML（字體、viewport、主題色） |
-| `package-lock.json` | 334 KB | 9659 | 鎖定依賴版本 |
-| `package.json` | 941 B | 34 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
+| `package-lock.json` | 335 KB | 9670 | 鎖定依賴版本 |
+| `package.json` | 1 KB | 36 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
 
 ## public/
 
@@ -318,6 +318,14 @@
 | `src/styles/stamp.css` | 6 KB | 362 | 蓋章頁、章面圖案預覽 |
 | `src/vite-env.d.ts` | 134 B | 3 | 打包時寫進去的版本標記，例如「b51c252 · 11.19 21:30」（見 vite.config.ts） |
 
+## tests/
+
+| 文件 | 大小 | 行數 | 用途 |
+|---|---|---|---|
+| `tests/data.test.mjs` | 11 KB | 202 | 自動測試：存章、數據庫升級、備份還原 |
+| `tests/phone.mjs` | 4 KB | 91 | 測試用的「假手機」：模擬數據庫 + 載入 src/lib 真正的代碼 |
+| `tests/range.test.mjs` | 4 KB | 69 | 自動測試：「到了沒有」的範圍，87 個景點逐個核對 |
+
 ## tools/
 
 | 文件 | 大小 | 行數 | 用途 |
@@ -330,7 +338,7 @@
 | `tools/coast-lib.mjs` | 3 KB | 60 | 香港的陸地輪廓（OpenStreetMap 海岸線連成的多邊形），用來把區界 / 選區界的海面裁掉。 build-map.mjs（18 區）和 build-places.mjs（地方）共用，保證兩張圖的海岸線一模一樣。 海岸線緩存在 tools/.cache/osm-coastline.json（不入庫，沒有會自動下載）。 |
 | `tools/decode_echarts_map.py` | 1 KB | 26 | 解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用 |
 | `tools/find-spots.mjs` | 5 KB | 97 | 景點核對（第一步：找候選） 對 spots.csv 的每個景點，在現有座標附近約 5 公里內，用 OpenStreetMap 的地名搜索（Nominatim）找同名地點， 列出候選（名字、類型、位置、離現有座標多遠），寫到 tools/.cache/spot-candidates.json。 只用來幫 Claude 人手挑選正確的地點，不直接改數據。 |
-| `tools/gen-files-doc.mjs` | 8 KB | 124 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。每日工程文檔排程任務會跑它；手動：node tools/gen-files-doc.mjs |
+| `tools/gen-files-doc.mjs` | 9 KB | 127 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs |
 | `tools/make-share-art.mjs` | 9 KB | 167 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊） 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖， |
 | `tools/make-test-photo.mjs` | 4 KB | 86 | 做一張帶拍攝時間和 GPS 的測試相（JPEG），試「補錄以前去過的地方」用（不用真的出門拍相）。 用法：node tools/make-test-photo.mjs 輸出.jpg 緯度 經度 "2026:12:11 12:42:58" [誤差米]       緯度寫 none 就做一張沒有位置的相。 |
 | `tools/picto-board.mjs` | 2 KB | 21 | 把章面圖案畫成一張對比板：design/pictos-board.svg（大圖，墨藍）+ 章面大小（紅）。用法：node tools/picto-board.mjs |

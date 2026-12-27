@@ -21,11 +21,11 @@ https://kris000601-cpu.github.io/light-up-hk/ ｜ 倉庫 github.com/kris000601-c
 - 只用免費方案：GitHub Pages / Cloudflare Pages、瀏覽器定位、自繪 SVG 地圖、IndexedDB；之後加 Supabase 免費額度。暫不上 App Store。
 - 定位只在用戶按按鈕時讀一次，不做後台追蹤；不做排行榜、積分。
 - **絕不在用戶用着時自動刷新、跳頁或丟掉畫面上的結果**（他眼中最大的 bug，見 `src/lib/updates.ts`；加任何 `import()` 要加進 `preload()`）。
-- 章只存在用戶手機，丟了就沒了：改存儲一定要寫遷移、舊備份要還原得到，並用真數據測升級。編號（s001…、p001…）用過就永遠不改、不重用。
+- 章只存在用戶手機，丟了就沒了：改存儲一定要寫遷移、舊備份要還原得到，先在 `tests/data.test.mjs` 加升級測試再改。編號（s001…、p001…）用過就永遠不改、不重用。
 - 高級感、少文字：用頁面本身引導，不加說明文字、提示、進度條。手勢照手指走，不加限制（像 IG）。不為不現實的場景加功能。
 
 ## 開發
-- Vite 8 + React 19 + TypeScript + vite-plugin-pwa。`npm run dev`、`npm run build`（先核對數據和依賴方向，再打包）。推送 `main` 就自動部署；只改 `docs/`、`design/`、`*.md` 不會部署。
+- Vite 8 + React 19 + TypeScript + vite-plugin-pwa。`npm run dev`、`npm run build`（先核對數據、跑自動測試，再打包；不過就不會上線）、`npm test`（約 3 秒，存儲 / 備份 / 「到了沒有」）。推送 `main` 就自動部署；只改 `docs/`、`design/`、`*.md` 不會部署。
 - 改 `data/spots.csv`（景點以它為準）要跑 `npm run spots`；改景點或地方要跑 `npm run map`；地方核對頁用 `npm run places`。欄位和「範圍」三檔的規則見 ENGINEERING 第 5 節。
 - Chris 的電腦開了 Windows「智能應用控制」，會擋沒簽名的原生 `.node` 文件，所以 `package.json` 用 `overrides` 換成 `@rollup/wasm-node`。不要刪，也不要叫他關掉這個安全功能。
 - 做用戶碰得到的新功能或改交互，先用技能 `think-like-user` 想一遍（`~/.claude/skills/think-like-user/`）；改手勢按記憶「手勢測試清單」測。iPhone 的長按、分享選單、動畫細節只有真機測得到，要請 Chris 試時先叫他看「我的」頁版本號。

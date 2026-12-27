@@ -1,6 +1,6 @@
 // 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。
 // 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。
-// 圖片多的設計資料夾合併成一行。每日工程文檔排程任務會跑它；手動：node tools/gen-files-doc.mjs
+// 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs
 import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
@@ -38,7 +38,10 @@ const NOTES = {
   'docs/DECISIONS.md': '每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜）',
   'docs/HANDOFF.md': '開工前（2026-11-17）的需求文檔，部分已被取代',
   'docs/ENGINEERING.md': '工程交接文檔（主文件）',
-  'docs/PROGRESS.md': '每日進展日誌',
+  'docs/PROGRESS.md': '開頭一週的進展日誌（2026-11-23 之後停寫）',
+  'tests/phone.mjs': '測試用的「假手機」：模擬數據庫 + 載入 src/lib 真正的代碼',
+  'tests/data.test.mjs': '自動測試：存章、數據庫升級、備份還原',
+  'tests/range.test.mjs': '自動測試：「到了沒有」的範圍，87 個景點逐個核對',
   'docs/FILES.md': '本文件（自動生成）',
   'docs/friend-guide.md': '給試用朋友的使用說明草稿（港式繁體）',
   'design/gemini/prompt.md': '給 Gemini 畫 87 個景點圖案的英文說明（逐個寫了畫甚麼）',
