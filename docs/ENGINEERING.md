@@ -346,6 +346,7 @@ lib/（數據、規則、計算，不碰畫面）
 | iPhone 瀏覽器不支援網頁震動 | — | 只在安卓震 |
 | 打開 App、按了點、出了結果，幾秒後整頁刷新跳回一點（不管在哪一頁；2026-12-14 Chris） | 舊設定（vite-plugin-pwa `autoUpdate` 的預設）：新版 Service Worker 一接管就 `location.reload()`；每次推送（連每晚的文檔提交）都會觸發，所以幾乎每次打開都撞上 | `updates.ts`：只在打開後還沒碰過畫面時換上，否則等下次打開；舊頁面在新 Service Worker 底下照樣能用（先 `preload()` 用到時才載入的檔案）；文檔提交不部署。測試：預覽裏開着頁面、重新打包、`reg.update()`——碰過畫面的不刷新、結果還在；沒碰過的約 4 秒內悄悄換上；下次打開直接是新版 |
 | Claude 預覽窗格隱藏時 `requestAnimationFrame` 不跑 | 背景頁 | 測試時改用 `setTimeout` 計時 |
+| Claude 預覽窗格報「An unknown error occurred when fetching the script」、離線功能註冊不到 | 窗格本身的限制（連無關的檔案都註冊不到，2026-12-27） | 不是 App 的問題；要測離線用 `design/popup/live.mjs`（獨立的隱藏 Chrome 開正式網址） |
 | 機場第三跑道被劃進屯門區 | 官方界畫於填海之前 | 地圖和地方腳本都歸回離島（`AIRPORT_IN_TUEN_MUN`） |
 | 補錄 / 紀念冊揀相：按「完成」後相簿停住，每張要等幾秒（Chris 2026-12-13：1 張 3–5 秒、2 張約 10 秒） | iPhone 那邊，不是我們：WebKit（`WKFileUploadPanel.mm`）**逐張**向系統要全尺寸相片（`_processPickerResults` 一張完了才下一張），全部準備好才關上相簿、一次過交給網頁；網頁不能「只要位置」。內部設定 `PhotoPickerPrefersOriginalImageFormat` 預設關，所以一律拿「兼容格式」（HEIC 轉 JPEG）；相片在 iCloud（「最佳化 iPhone 儲存空間」）還要先下載原相。我們自己讀很快：電腦上 40 張（228 MB）讀位置 89 毫秒、對景點 20 毫秒 | `accept="image/*"`（列明格式一定轉 JPEG，image/* 只在那個設定開着時才交原檔，不會更慢）；說明文字講清楚「相簿會停住一陣、按一次就好、同一個地方揀一張就夠」；測試模式顯示每步耗時。網頁讀不到整個相簿，「一鍵導入」做不到（見路線圖 M4 第 1 步） |
 

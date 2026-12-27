@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 513 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 515 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -67,13 +67,15 @@
 | `design/m1-home.png` | 278 KB |  | M1 首頁截圖 |
 | `design/pictos-board.svg` | 10 KB | 12 | 8 個通用章面圖案對比板（node tools/picto-board.mjs 生成） |
 | `design/popup/cut.mjs` | 9 KB | 114 | 剪紙：由白底的圖裏把每件東西剪出來 → 輪廓（多邊形）+ 拼成一張貼圖 用法：node design/popup/cut.mjs s005 → tools/.cache/3d/out/{atlas.png, cut.json, _check.jpg} |
+| `design/popup/live.mjs` | 4 KB | 33 | 上線後自查：用獨立的隱藏 Chrome 開正式網址（不碰 Chris 的 Chrome）→ 離線功能、每秒幾格、斷網重開、有沒有報錯；約 25 秒 用法：node design/popup/live.mjs "C:/Program Files/Google/Chrome/Application/chrome.exe" <放臨時文件的資料夾> |
 | `design/popup/pack.mjs` | 1 KB | 18 | 拼貼圖用的 MaxRects：items [{id,w,h}] → {id: [x,y]} |
 | `design/popup/publish.mjs` | 935 B | 14 | 把做好的貼圖、模型壓好放進 public/pop/<景點>/ 用法：node design/popup/publish.mjs s005 |
 | `design/popup/raw.mjs` | 877 B | 14 | Gemini 原圖存進倉庫 / 由倉庫還原到工作區（tools/.cache 不進 git） 用法：node design/popup/raw.mjs save s005 ｜ node design/popup/raw.mjs load s005 |
-| `design/popup/README.md` | 6 KB | 60 | 立體書（3D 景點） |
+| `design/popup/README.md` | 6 KB | 62 | 立體書（3D 景點） |
 | `design/popup/s005/build.py` | 25 KB | 329 | 堅尼地城海旁立體書：用 Blender 搭模型 → pop.glb（只有形狀，貼圖另外載入）+ path.json（電車走的路） blender --background --factory-startup --python design/popup/s005/build.py 場景坐標：x 左→右 0–8，y 書脊 0 → 前緣 10，z 向上；網頁裏是 (x-4, z, y) |
 | `design/popup/s005/faces.mjs` | 9 KB | 105 | 電車、唐樓、地面、天空的貼圖。由 Gemini 的圖裏量出每一面的外框 → 裁好 → 拼成 tram / bld 兩張；順便出「亮燈」圖 用法：node design/popup/s005/faces.mjs → tools/.cache/3d/out/{tram,bld,page,sky,lit-*}.png、faces.json |
 | `design/popup/s005/guides.mjs` | 6 KB | 98 | 堅尼地城海旁立體書：每張圖的版樣（位置、大小準確），發給 Gemini 照着位置重畫成濃蠟筆 用法：node design/popup/s005/guides.mjs → tools/.cache/3d/g-*.png |
+| `design/popup/s005/preview.jpg` | 165 KB |  |  |
 | `design/popup/s005/prompts.mjs` | 8 KB | 32 | 堅尼地城海旁立體書：每張圖發給 Gemini 的字、比例、要上傳的圖 用法：node design/popup/s005/prompts.mjs <名> → 印出比例、要上傳的圖、提示詞（用 JS 直接打進 Gemini 輸入框，不碰 Chris 的剪貼板） |
 | `design/popup/s005/raw/*` | 5.8 MB | 16 個文件 | 堅尼地城海旁立體書的 Gemini 原圖（WebP） |
 | `design/popup/s005/scene.mjs` | 2 KB | 30 | 堅尼地城海旁：剪哪些東西（來源圖上的位置，像素） |
@@ -181,8 +183,8 @@
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `docs/DECISIONS.md` | 58 KB | 66 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 60 KB | 425 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 37 KB | 355 | 本文件（自動生成） |
+| `docs/ENGINEERING.md` | 61 KB | 426 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 44 KB | 428 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |

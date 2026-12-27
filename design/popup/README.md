@@ -25,6 +25,8 @@ Claude 建議「立體書」（濃蠟筆畫成紙片一層層立起來，只有�
 | 9 | `src/pop/` | `engine.ts` 場景、時間表、鏡頭、手勢；`paint.ts` 即場寫字（封面、地名條、招牌、路線牌、站牌）；`sound.ts` 即場合成聲音；`PopView.tsx` 外殼；`spots.ts` 每個景點的字 |
 
 - Blender：`D:\Chrome\Blender\blender.exe --background --factory-startup --python design/popup/s005/build.py`，約 8 秒。
+- 成品樣子：`s005/preview.jpg`。
+- 上線後自查：`live.mjs`（隱藏 Chrome 開正式網址，測離線、流暢度、斷網；2026-12-27：一秒 60 格、斷網照看、零報錯）。
 - 自查：`sheet.js` 貼進瀏覽器，把不同時刻 / 角度排成一張圖；網址加 `popdebug=1` 才有 `window.__pop`。
 - **Gemini 不碰剪貼板**：提示詞用 `document.execCommand('insertText')` 打進 `.ql-editor`；圖畫到蓋滿視窗的 canvas 上，用瀏覽器工具的 `zoom` + `save_to_disk` 存。2026-12-27 舊做法清過剪貼板，把 Chris 自己剛截的圖弄走了（已還原），以後不用舊做法。
 
