@@ -11,6 +11,8 @@ import sharp from 'sharp'
 
 const W = 1080
 const H = 1920
+sharp.concurrency(1) // 幾張同時做（下面 JOBS），每張只用一條線程，不佔滿電腦
+const JOBS = 4
 const RAW = 'design/share-art/raw'
 const OUT = 'public/share-art'
 const MANIFEST = 'src/data/share-art.json'
@@ -39,18 +41,57 @@ const WIN = {
   's003-crayon': { x: 168, y: 234, w: 744, h: 936 }, // 
   s008: { x: 36, y: 84, w: 1008, h: 1116 }, // 石頭改回灰色
   's010-crayon': { x: 168, y: 328, w: 744, h: 882 }, // 相片在太陽鐘下面，光線和火花疊在相片前面
+  s026: { x: 36, y: 364, w: 680, h: 1152 },
+  's025-crayon': { x: 144, y: 414, w: 772, h: 932 },
+  's013-crayon': { x: 176, y: 364, w: 732, h: 992 },
+  's032-crayon': { x: 169, y: 234, w: 742, h: 812 },
+  's033-crayon': { x: 180, y: 374, w: 720, h: 952 },
+  s033: { x: 36, y: 254, w: 1008, h: 882 },
+  's041-crayon': { x: 164, y: 239, w: 752, h: 1022 },
+  s042: { x: 36, y: 94, w: 712, h: 1122 },
+  's042-crayon': { x: 186, y: 369, w: 708, h: 972 },
+  's044-crayon': { x: 176, y: 369, w: 732, h: 992 },
+  's046-crayon': { x: 169, y: 234, w: 742, h: 1022 },
+  's047-crayon': { x: 169, y: 254, w: 742, h: 962 },
+  's052-crayon': { x: 184, y: 344, w: 712, h: 992 },
+  's053-crayon': { x: 169, y: 239, w: 742, h: 952 },
+  's051-crayon': { x: 169, y: 389, w: 742, h: 962 },
+  s052: { x: 328, y: 304, w: 752, h: 982 },
+  's058-crayon': { x: 309, y: 226, w: 607, h: 982 },
+  s058: { x: 24, y: 294, w: 684, h: 1132 },
+  's055-crayon': { x: 164, y: 239, w: 752, h: 972 },
+  s065: { x: 36, y: 239, w: 752, h: 1092 },
+  's065-crayon': { x: 169, y: 342, w: 742, h: 967 },
+  s064: { x: 274, y: 344, w: 806, h: 1042 },
+  's064-crayon': { x: 169, y: 239, w: 742, h: 1062 },
+  s069: { x: 154, y: 284, w: 890, h: 1022 },
+  's069-crayon': { x: 72, y: 364, w: 649, h: 922 },
+  's066-crayon': { x: 179, y: 364, w: 724, h: 962 },
+  's073-crayon': { x: 176, y: 364, w: 730, h: 962 },
+  s074: { x: 124, y: 134, w: 832, h: 1132 },
+  's074-crayon': { x: 164, y: 619, w: 752, h: 922 },
+  's076-crayon': { x: 169, y: 239, w: 742, h: 1042 },
+  's078-crayon': { x: 294, y: 236, w: 617, h: 992 },
+  's075-crayon': { x: 179, y: 369, w: 722, h: 912 },
+  s078: { x: 36, y: 274, w: 632, h: 892 },
+  's087-crayon': { x: 174, y: 349, w: 732, h: 1012 },
 }
 
 // 插畫本身是拱門的，相片頂部裁成半圓
 const ARCH = ['s002-crayon']
 
+// 有東西伸到相片前面、又是淡色的（遮陽傘、花串）：畫出來的東西整塊不透明，相片才不會透出來
+const SOLID = ['s026', 's033', 's065', 's069', 's078']
+
 fs.mkdirSync(OUT, { recursive: true })
 const only = process.argv.slice(2)
 const manifest = only.length ? JSON.parse(fs.readFileSync(MANIFEST, 'utf8')) : {}
 
-for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jpg)$/.test(f)).sort()) {
+const queue = fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jpg)$/.test(f)).filter((f) => !only.length || only.includes(f.replace(/\.(png|jpg)$/, ''))).sort()
+await Promise.all(Array.from({ length: JOBS }, async () => { while (queue.length) await make(queue.shift()) }))
+
+async function make(file) {
   const id = file.replace(/\.(png|jpg)$/, '')
-  if (only.length && !only.includes(id)) continue
   const { data } = await sharp(path.join(RAW, file)).resize(W, H, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const out = Buffer.alloc(W * H * 4)
   const alpha = new Float32Array(W * H)
@@ -80,6 +121,7 @@ for (const file of fs.readdirSync(RAW).filter((f) => /^s\d{3}(-[a-z]+)?\.(png|jp
     out[i * 4 + 2] = Math.round(un(b) * 255)
     out[i * 4 + 3] = Math.round(a * 255)
   }
+  if (SOLID.includes(id)) solidify(out)
   // 整片顏色做底（例如黃底海報）：白框本身就是放相片的地方，伸進白框邊的線條照樣疊在相片上面
   manifest[id] = { win: WIN[id] ?? (solidGround(alpha) ? whiteWindow(alpha) : emptyRect(alpha)) }
   if (ARCH.includes(id)) manifest[id].arch = true
@@ -96,6 +138,31 @@ for (const id of Object.keys(manifest)) manifest[id].v = fs.statSync(path.join(O
 const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => (a < b ? -1 : 1)))
 fs.writeFileSync(MANIFEST, JSON.stringify(sorted, null, 2) + '\n')
 console.log(`寫好 ${Object.keys(manifest).length} 張 → ${OUT}/、${MANIFEST}`)
+
+/** 由畫面中間向外漫開的白紙照樣透明，其餘（被線條圍住的淡色、白色）填上紙色變成不透明 */
+function solidify(out) {
+  const bg = new Uint8Array(W * H)
+  const stack = [(H * 0.46 | 0) * W + W / 2, 0, W - 1]
+  while (stack.length) {
+    const i = stack.pop()
+    if (bg[i] || out[i * 4 + 3] > 26) continue
+    bg[i] = 1
+    const x = i % W
+    if (x > 0) stack.push(i - 1)
+    if (x < W - 1) stack.push(i + 1)
+    if (i >= W) stack.push(i - W)
+    if (i < W * (H - 1)) stack.push(i + W)
+  }
+  const card = [251, 248, 240] // 分享卡片的紙色 #FBF8F0
+  for (let i = 0; i < W * H; i++) {
+    if (bg[i]) continue
+    const a = out[i * 4 + 3] / 255
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(out[i * 4 + c] * a + card[c] * (1 - a))
+    // 貼着白紙的那一圈保留原來的淡度，邊緣才不會起鋸齒
+    const edge = bg[i - 1] || bg[i + 1] || bg[i - W] || bg[i + W]
+    out[i * 4 + 3] = edge ? Math.max(out[i * 4 + 3], 150) : 255
+  }
+}
 
 /** 四邊（外圍 4%）大部分都塗滿顏色 = 整片顏色做底 */
 function solidGround(alpha) {

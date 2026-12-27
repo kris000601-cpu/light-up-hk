@@ -1,26 +1,23 @@
 # 景點插畫邊框（分享卡片）
 
-> **2026-12-27 起不碰 Chris 的剪貼板**：下面凡是「剪貼板」「Ctrl+V」「複製圖片」的步驟都改用 `design/popup/README.md`「Gemini 不碰剪貼板」那個做法（舊做法弄走過他自己截的圖）。
+**87 個景點、174 張全部畫好（2026-12-28 凌晨）。** 之後只有加景點、或者 Chris 嫌哪張才要再畫。
+2026-12-15 Chris 定方向：用 Gemini 給每個景點畫一張插畫邊框，四周畫那個景點的元素，中間放用戶的相片；審美和配色要高級。
 
-2026-12-15 Chris 定方向：用 Gemini（Nano Banana）給每個景點畫一張插畫邊框，四周畫那個景點的元素，中間放用戶的相片；不用太複雜，審美和配色要高級。
-（之前用代碼做的熱力、字符、蠟筆三種畫法 Chris 嫌醜，已刪。）
+## 現行做法（2026-12-28 起，跟下面舊記錄不同時以這裏為準）
 
-> **2026-12-27 起先看這幾句，跟下面舊記錄不同時以這裏為準**：
-> 1. 現行流程是最後一節「2026-12-16 起的流程」；提示詞由 `scripts/prompt.mjs` 產生，不用手抄下面的骨架。
-> 2. Gemini 模式選「**自動**」、思考等級用預設（不是 Neon 高），解像度**不要揀 2K**，用預設的 1K（756 × 1344）：1K 一張約佔短時額度 1%，2K 約 4%，放大到 1080 看不出分別（2026-12-27 比過）。
-> 3. 新的一張開新對話；只改一處小毛病就留在同一個對話裏改。參考圖最多 3 張。
-> 4. 用的是 Chris 自己聊天的額度：他說畫才畫，先講要用多少，最多用一半。
-> 5. 在他的 Chrome 裏一張的做法（2026-12-16 最順的）：`prompt.mjs <編號>` → 開 `gemini.google.com/image`，等約 10 秒 → `find` 找檔案輸入框，傳給「更多上傳選項」下面**第一個** → 按輸入框、Ctrl+V → 用 JS 確認圖和字都在才送出 → 等圖（約 40～90 秒）→ JS 把大圖畫到 canvas、寫進剪貼板 → `step.ps1 <剛畫好的> <下一張>` → 看檢查圖。報「Navigation has not finished」就等 5 秒再試。幾步合成一次 `browser_batch`，省 Claude 額度。
-> 6. **一張可以整個包成一次 `browser_batch`**（2026-12-27 用了二十多次）：開頁 → 等 9 秒 → `find` 檔案輸入框 → 上傳 → JS `focus()` 輸入框 → Ctrl+V → JS 按「寬高比」再按 9:16 → JS 核對字數、圖的張數、9:16 都對才按「發送」→ 等 20 秒 → JS 等到闊過 700 的圖 → 畫到 canvas 寫進剪貼板。檔案輸入框的 ref 通常不變（ref_394 或 ref_402，看窗口大小），錯了批次會自己停。按鈕用 JS 按，不要用坐標（窗口大小會變）。跟着跑 `step.ps1`，一張約 1 分半鐘。
+**絕不碰 Chris 的剪貼板**（弄走過他自己截的圖）。用的是他自己聊天的額度：他說畫才畫，先講要用多少。模式「自動」、思考預設、解像度預設 1K（一張約佔短時額度 1%、每週 0.2%）。絕不按「升級」。
 
-## 第一輪做法（舊，只作記錄）
+1. **定構圖**：寫進 `plan.mjs`（英文名、實景相、淡 / 濃各一段）。實景相用 `scripts/refs.mjs` 在 Commons 找。
+2. **準備**：`node design/share-art/scripts/prompt.mjs` 列出還沒畫的；加編號（`s045-crayon`）印出提示詞和要用的三張參考圖。
+3. **送出**（他的 Chrome，自己開 4 個分頁）：提示詞和參考圖先放進頁面自己的 IndexedDB，再用頁面 JS 把圖變成 `File`、派發 `paste` 事件給輸入框（不經系統剪貼板），按 9:16，核對圖有 3 張、字齊了才按發送。每個分頁發一張，**發完就走、之後再回來看**，不要在一個指令裏等到底（45 秒會超時）。
+4. **收圖**：等 `model-response` 裏闊過 700 的圖，蓋滿頁面左上角 400 × 698，其餘塗洋紅，用 `zoom` 存檔。
+5. **入庫**：`node design/share-art/scripts/save.mjs 檢查圖.jpg s047=<存檔名尾巴> …`：剪走洋紅 → `raw/` → 去白底 → `public/share-art/` → 套上假相片。
+6. **看檢查圖**，過「交貨前自己檢查」。相片位置不好：`setwin.mjs s047=x,y,w,h`（1080 × 1920 的坐標）。假字：`unink.mjs s052 x,y,w,h`（756 × 1344 的坐標，用旁邊的顏色蓋掉、留住蠟筆紋）。
+7. 紙底不是純白（鉛筆紙那種）的圖，編號加進 `tools/make-share-art.mjs` 的 `SOLID`；拱形相框加進 `ARCH`。
 
-1. Chrome 打開 gemini.google.com（試樣那個對話：https://gemini.google.com/app/ff02ac5358fdc2bd ） →「+」→「製作圖片」；寬高比選 **9:16**；模型 **Neon**、思考等級 **高**。同一個對話裏一張張畫（後面的說「Same style … as the previous images」，風格比較統一）。
-2. 畫好按圖上的「複製圖片」，再用 PowerShell 從剪貼板存檔（1530 × 2720）：
-   `[System.Windows.Forms.Clipboard]::GetImage().Save(…)`，存成 `raw/sNNN.png`，之後轉成 JPEG（品質 94）放 `raw/sNNN.jpg`。
-3. `node tools/make-share-art.mjs`：縮到 1080 × 1920、白底變透明、量出中間放相片的空位（`src/data/share-art.json`），輸出 `public/share-art/sNNN.webp`（每張約 0.5 MB，分享時才下載，不放進離線緩存）。
-4. 卡片的畫法在 `src/lib/shareArt.ts`：紙（#FBF8F0）→ 相片 → 插畫疊在上面 → 景點名、日子、「點亮香港」。
-5. 內部設計板看效果：`?mock=1&frames=preview`（最上面「景點插畫」，可揀自己的相）。
+常見毛病：招牌、門匾、車頭有假字；飛機尾翼像真的航空公司（要改色）；相框被畫得太小（提示詞寫明「至少 68% 闊、50% 高」重畫）；主角坐在相片頂。
+
+卡片的畫法在 `src/lib/shareArt.ts`：紙（#FBF8F0）→ 相片 → 插畫疊在上面 → 景點名、日子、「點亮香港」。內部設計板：`?mock=1&frames=preview`。
 
 ## 提示詞（第一張用完整版；之後的開頭改成「Same style, palette, texture and layout rules as the previous images (…)」）
 
@@ -70,15 +67,7 @@ Chris 說的 naive 是**現在平面設計流行的「稚拙風」**：像 5～6
 1. **畫風樣板**（上表）。
 2. **實景相片** 1～2 張：Wikimedia Commons（可自由使用的相片庫）搜景點英文名，用 `https://commons.wikimedia.org/wiki/Special:FilePath/檔名?width=800` 下載到 `tools/.cache/ref/`（不入庫；搜尋 API 連續查太快會被限流，每次隔幾秒）。只用來讓 Gemini 畫得像，不照抄相片。
 3. **版面示意圖**：白底 1530×2720 + 一個灰色（#d9d9d9）長方形，標出相片放哪裏（提示詞叫它那一塊保持純白、不要畫灰框）。不給這張的話，Gemini 經常把東西畫到正中間，放不下相片。款式（橫 / 直的比例）：`guide-tall`（0.14–0.86 / 0.11–0.64，主角坐在下面三分之一）、`guide-mid`（0.17–0.83 / 0.30–0.76）、`guide-high`（0.17–0.83 / 0.20–0.66，下面留多點畫景點）、`guide-left`（0.08–0.72 / 0.26–0.72）、`guide-right`（0.28–0.92 / 0.26–0.72）。
-4. 9:16、Neon 高（每開一個新對話都要重新揀）；按「複製圖片」→ PowerShell 先清空剪貼板、等到有新圖才存（不清空的話，複製沒成功時會存成上一張，試過兩次）。
-   **複製失敗**（右上角寫「Can't copy to clipboard」，或者剪貼板一直是空的）：圖其實已經在頁面裏，用 JS 把頁面上那張 1530×2720 的 `img` 畫到 canvas、寫進剪貼板，再跑 `clip-save.ps1`。
-   **一次只畫一張**：同時開兩個對話畫，後面那個會回「image generation isn't available」。Gemini 出錯時（「I'm having a hard time…」「encountering an error」）先去「用量限額」看看是不是額度用完，不是就過幾分鐘再試。
-   **構圖對了但比例不對**（例如放相片的空位太矮）：開新對話，把那張圖當 Image 1、新的版面示意圖當 Image 2，叫它「redraw Image 1，只改比例」，比重頭畫穩。
-5. `node tools/make-share-art.mjs` → 設計板 `?mock=1&frames=preview` 揀一張相看放得好不好。
-
-小工具都在 `design/share-art/scripts/`：`guide.mjs`（版面示意圖）、`clip-clear.ps1` / `clip-save.ps1`（清空 / 存剪貼板的圖，原圖存到 `tools/.cache/gen/`，不入庫）、`tojpg.mjs`（PNG → `raw/` 的 JPG）、`check.mjs`（套上人像假相片自己檢查）、`pairs.mjs`（每個景點拼一張左淡右濃的對比圖，直接在對話裏發給 Chris）。
-
-在 Chris 的 Chrome 裏操作 Gemini（他 2026-12-15 授權）的次序：開 `gemini.google.com/image` → 用 `find` 找隱藏的 file-input（三個之中的**第二個**，收圖片那個）→ `file_upload` → 比例揀 9:16 → 模型選單「思考等級」揀「高」，確認寫着「Neon 高」（有時會自己變成 Hydrogen；額度用完時同一個位置會變成「升級」按鈕，不要按）→ 貼提示詞、送出 → 等圖（約 40～90 秒）→ 先跑 `clip-clear.ps1` → 按「複製圖片」→ `clip-save.ps1`。存完用 `md5sum` 看有沒有重複。
+4. `node tools/make-share-art.mjs` → 設計板 `?mock=1&frames=preview` 揀一張相看放得好不好。
 
 濃蠟筆的提示詞骨架（關鍵是一開頭就講清楚「不要彩色鉛筆」和「東西大、被畫面邊切掉」；只說 copy the style 的話 Gemini 會畫成精緻的彩鉛插畫）：
 
@@ -147,13 +136,11 @@ Gemini 額度：一輪大約 20 張，快用完時會提示「你的用量限額
 
 ## 2026-12-16 起的流程（畫其餘景點）
 
-- **構圖全部先定好**，寫在 `plan.mjs`（每個景點：英文名、實景相、淡 / 濃各一段構圖）。`node design/share-art/scripts/prompt.mjs` 列出還沒畫的；加編號（`s045-crayon`）就把提示詞放進剪貼板（在 Gemini 按 Ctrl+V），並印出要上傳的三張圖。
+- **構圖全部先定好**，寫在 `plan.mjs`（每個景點：英文名、實景相、淡 / 濃各一段構圖）。`node design/share-art/scripts/prompt.mjs` 列出還沒畫的。
 - 找實景相：`scripts/refs.mjs 總覽.jpg "s045=Tsing Ma Bridge" …`（Wikimedia Commons 查得太快會限流，腳本會自己等）。**先看實景再定構圖**：憑記憶寫錯過（午炮其實是藍金色、青山禪院的山門是黃牆）。
-- 取圖：按「複製圖片」常失敗 → 直接用頁面 JS 把 `model-response img` 裏闊過 1000 那張畫到 canvas、寫進剪貼板，再跑 `clip-save.ps1 …/tools/.cache/gen/sNNN.png`；然後 `scripts/take.mjs 檢查圖.jpg sNNN`（轉 JPG → 去白底 → 套假相片）。
 - **最好看的構圖是「那個地方本身做相框」**（紅磚拱門、故宮大門、兩幢彩虹樓）。淡蠟筆每張換位置：左邊一棵樹、右邊一幢樓、右下一條山脊……不要老是「下面一個景 + 上面兩朵雲」。
 - `make-share-art.mjs` 可以只做幾張（後面加編號）；自動找的空位不好就在 `WIN` 手寫，拱形寫進 `ARCH`。
 - 2026-12-16 晚起畫的景點不再逐個寫進上面的表，構圖看 `plan.mjs`。
-- 一張畫完接下一張：`scripts/step.ps1 剛畫好的 下一張`（存圖 → 檢查圖在 `tools/.cache/c-*.jpg` → 下一張提示詞進剪貼板；沒有存到就停）。改構圖 `comp.mjs`，相片位置 `win.mjs`（在檢查圖上量四邊），總覽 `sheet.mjs`。
 - **小毛病在同一個對話裏叫它改一處**（「Edit this picture and change only one thing…」）：其餘一點不變（青馬大橋補上遠處那座橋塔就是這樣）。冒出來的假字、小橫線自己用 `patch.mjs` 拿旁邊的顏色蓋掉，不用花額度。
 - **不要照抄樣圖的太陽和雲**：第一輪有四張濃蠟筆的太陽和粉紅雲一模一樣（提示詞已加「do not copy」；已畫的兩張左右翻轉、兩張淡的把雲搬了位）。
 - Gemini 額度：模式選「自動」，一個時段約 23 張（選 Neon 只有約 10 張，畫出來看不出分別；用量頁 https://gemini.google.com/usage ），約 5 小時恢復；另有每週總額，一張約佔 0.6%。用完會說「as soon as your limit resets」。不要按「升級」。
@@ -171,3 +158,7 @@ Gemini 額度：一輪大約 20 張，快用完時會提示「你的用量限額
 - **鐘面要核對時間**：午炮的鐘畫成 1 點，去掉短針變正午。
 - **主角放右邊（`left` 版面）的濃蠟筆，相片會太窄**：濃蠟筆一律用 `full`。
 - Gemini 說出錯或「愛莫能助」：同一句再試通常沒用，換一張參考相、把句子寫短就成。
+
+## 2026-12-27 晚～28 凌晨（其餘 50 個景點、100 張，一次畫完）
+
+Chris：「凌晨我不会用 Gemini 的，所以你可以用完它所有的额度」。4 個分頁輪流發，一張平均約 1 分鐘。整批總覽用 `sheet.mjs`（一次約 10 個景點，可以幾個同時跑）。

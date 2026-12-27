@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 515 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 715 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -109,6 +109,12 @@
 | `design/share-art/raw/s011.jpg` | 122 KB |  |  |
 | `design/share-art/raw/s012-crayon.jpg` | 1.3 MB |  |  |
 | `design/share-art/raw/s012.jpg` | 902 KB |  |  |
+| `design/share-art/raw/s013-crayon.jpg` | 216 KB |  |  |
+| `design/share-art/raw/s013.jpg` | 62 KB |  |  |
+| `design/share-art/raw/s014-crayon.jpg` | 230 KB |  |  |
+| `design/share-art/raw/s014.jpg` | 102 KB |  |  |
+| `design/share-art/raw/s015-crayon.jpg` | 197 KB |  |  |
+| `design/share-art/raw/s015.jpg` | 68 KB |  |  |
 | `design/share-art/raw/s016-crayon.jpg` | 818 KB |  |  |
 | `design/share-art/raw/s016.jpg` | 275 KB |  |  |
 | `design/share-art/raw/s017-crayon.jpg` | 795 KB |  |  |
@@ -127,6 +133,26 @@
 | `design/share-art/raw/s023.jpg` | 435 KB |  |  |
 | `design/share-art/raw/s024-crayon.jpg` | 1.2 MB |  |  |
 | `design/share-art/raw/s024.jpg` | 613 KB |  |  |
+| `design/share-art/raw/s025-crayon.jpg` | 261 KB |  |  |
+| `design/share-art/raw/s025.jpg` | 105 KB |  |  |
+| `design/share-art/raw/s026-crayon.jpg` | 224 KB |  |  |
+| `design/share-art/raw/s026.jpg` | 67 KB |  |  |
+| `design/share-art/raw/s027-crayon.jpg` | 209 KB |  |  |
+| `design/share-art/raw/s027.jpg` | 80 KB |  |  |
+| `design/share-art/raw/s028-crayon.jpg` | 208 KB |  |  |
+| `design/share-art/raw/s028.jpg` | 68 KB |  |  |
+| `design/share-art/raw/s029-crayon.jpg` | 218 KB |  |  |
+| `design/share-art/raw/s029.jpg` | 73 KB |  |  |
+| `design/share-art/raw/s030-crayon.jpg` | 229 KB |  |  |
+| `design/share-art/raw/s030.jpg` | 66 KB |  |  |
+| `design/share-art/raw/s031-crayon.jpg` | 219 KB |  |  |
+| `design/share-art/raw/s031.jpg` | 72 KB |  |  |
+| `design/share-art/raw/s032-crayon.jpg` | 235 KB |  |  |
+| `design/share-art/raw/s032.jpg` | 96 KB |  |  |
+| `design/share-art/raw/s033-crayon.jpg` | 238 KB |  |  |
+| `design/share-art/raw/s033.jpg` | 120 KB |  |  |
+| `design/share-art/raw/s034-crayon.jpg` | 215 KB |  |  |
+| `design/share-art/raw/s034.jpg` | 111 KB |  |  |
 | `design/share-art/raw/s035-crayon.jpg` | 813 KB |  |  |
 | `design/share-art/raw/s035.jpg` | 196 KB |  |  |
 | `design/share-art/raw/s036-crayon.jpg` | 1.1 MB |  |  |
@@ -137,43 +163,117 @@
 | `design/share-art/raw/s038.jpg` | 708 KB |  |  |
 | `design/share-art/raw/s039-crayon.jpg` | 249 KB |  |  |
 | `design/share-art/raw/s039.jpg` | 90 KB |  |  |
+| `design/share-art/raw/s040-crayon.jpg` | 220 KB |  |  |
+| `design/share-art/raw/s040.jpg` | 68 KB |  |  |
+| `design/share-art/raw/s041-crayon.jpg` | 217 KB |  |  |
+| `design/share-art/raw/s041.jpg` | 57 KB |  |  |
+| `design/share-art/raw/s042-crayon.jpg` | 219 KB |  |  |
+| `design/share-art/raw/s042.jpg` | 96 KB |  |  |
+| `design/share-art/raw/s043-crayon.jpg` | 219 KB |  |  |
+| `design/share-art/raw/s043.jpg` | 63 KB |  |  |
+| `design/share-art/raw/s044-crayon.jpg` | 210 KB |  |  |
+| `design/share-art/raw/s044.jpg` | 56 KB |  |  |
 | `design/share-art/raw/s045-crayon.jpg` | 918 KB |  |  |
 | `design/share-art/raw/s045.jpg` | 211 KB |  |  |
+| `design/share-art/raw/s046-crayon.jpg` | 237 KB |  |  |
+| `design/share-art/raw/s046.jpg` | 125 KB |  |  |
+| `design/share-art/raw/s047-crayon.jpg` | 214 KB |  |  |
+| `design/share-art/raw/s047.jpg` | 62 KB |  |  |
+| `design/share-art/raw/s048-crayon.jpg` | 218 KB |  |  |
+| `design/share-art/raw/s048.jpg` | 81 KB |  |  |
+| `design/share-art/raw/s049-crayon.jpg` | 217 KB |  |  |
+| `design/share-art/raw/s049.jpg` | 93 KB |  |  |
+| `design/share-art/raw/s050-crayon.jpg` | 210 KB |  |  |
+| `design/share-art/raw/s050.jpg` | 83 KB |  |  |
+| `design/share-art/raw/s051-crayon.jpg` | 226 KB |  |  |
+| `design/share-art/raw/s051.jpg` | 67 KB |  |  |
+| `design/share-art/raw/s052-crayon.jpg` | 234 KB |  |  |
+| `design/share-art/raw/s052.jpg` | 123 KB |  |  |
+| `design/share-art/raw/s053-crayon.jpg` | 241 KB |  |  |
+| `design/share-art/raw/s053.jpg` | 89 KB |  |  |
+| `design/share-art/raw/s054-crayon.jpg` | 218 KB |  |  |
+| `design/share-art/raw/s054.jpg` | 68 KB |  |  |
+| `design/share-art/raw/s055-crayon.jpg` | 211 KB |  |  |
+| `design/share-art/raw/s055.jpg` | 86 KB |  |  |
+| `design/share-art/raw/s056-crayon.jpg` | 217 KB |  |  |
+| `design/share-art/raw/s056.jpg` | 58 KB |  |  |
 | `design/share-art/raw/s057-crayon.jpg` | 251 KB |  |  |
 | `design/share-art/raw/s057.jpg` | 113 KB |  |  |
+| `design/share-art/raw/s058-crayon.jpg` | 239 KB |  |  |
+| `design/share-art/raw/s058.jpg` | 89 KB |  |  |
+| `design/share-art/raw/s059-crayon.jpg` | 203 KB |  |  |
+| `design/share-art/raw/s059.jpg` | 79 KB |  |  |
+| `design/share-art/raw/s060-crayon.jpg` | 218 KB |  |  |
+| `design/share-art/raw/s060.jpg` | 108 KB |  |  |
+| `design/share-art/raw/s061-crayon.jpg` | 234 KB |  |  |
+| `design/share-art/raw/s061.jpg` | 130 KB |  |  |
+| `design/share-art/raw/s062-crayon.jpg` | 208 KB |  |  |
+| `design/share-art/raw/s062.jpg` | 62 KB |  |  |
+| `design/share-art/raw/s063-crayon.jpg` | 223 KB |  |  |
+| `design/share-art/raw/s063.jpg` | 84 KB |  |  |
+| `design/share-art/raw/s064-crayon.jpg` | 221 KB |  |  |
+| `design/share-art/raw/s064.jpg` | 105 KB |  |  |
+| `design/share-art/raw/s065-crayon.jpg` | 235 KB |  |  |
+| `design/share-art/raw/s065.jpg` | 116 KB |  |  |
+| `design/share-art/raw/s066-crayon.jpg` | 228 KB |  |  |
+| `design/share-art/raw/s066.jpg` | 70 KB |  |  |
 | `design/share-art/raw/s067-crayon.jpg` | 288 KB |  |  |
 | `design/share-art/raw/s067.jpg` | 160 KB |  |  |
 | `design/share-art/raw/s068-crayon.jpg` | 255 KB |  |  |
 | `design/share-art/raw/s068.jpg` | 72 KB |  |  |
+| `design/share-art/raw/s069-crayon.jpg` | 233 KB |  |  |
+| `design/share-art/raw/s069.jpg` | 74 KB |  |  |
+| `design/share-art/raw/s070-crayon.jpg` | 238 KB |  |  |
+| `design/share-art/raw/s070.jpg` | 63 KB |  |  |
+| `design/share-art/raw/s071-crayon.jpg` | 232 KB |  |  |
+| `design/share-art/raw/s071.jpg` | 67 KB |  |  |
 | `design/share-art/raw/s072-crayon.jpg` | 943 KB |  |  |
 | `design/share-art/raw/s072.jpg` | 519 KB |  |  |
+| `design/share-art/raw/s073-crayon.jpg` | 230 KB |  |  |
+| `design/share-art/raw/s073.jpg` | 114 KB |  |  |
+| `design/share-art/raw/s074-crayon.jpg` | 218 KB |  |  |
+| `design/share-art/raw/s074.jpg` | 80 KB |  |  |
+| `design/share-art/raw/s075-crayon.jpg` | 234 KB |  |  |
+| `design/share-art/raw/s075.jpg` | 85 KB |  |  |
+| `design/share-art/raw/s076-crayon.jpg` | 209 KB |  |  |
+| `design/share-art/raw/s076.jpg` | 57 KB |  |  |
+| `design/share-art/raw/s077-crayon.jpg` | 213 KB |  |  |
+| `design/share-art/raw/s077.jpg` | 65 KB |  |  |
+| `design/share-art/raw/s078-crayon.jpg` | 244 KB |  |  |
+| `design/share-art/raw/s078.jpg` | 122 KB |  |  |
 | `design/share-art/raw/s079-crayon.jpg` | 260 KB |  |  |
 | `design/share-art/raw/s079.jpg` | 77 KB |  |  |
+| `design/share-art/raw/s080-crayon.jpg` | 211 KB |  |  |
+| `design/share-art/raw/s080.jpg` | 72 KB |  |  |
 | `design/share-art/raw/s081-crayon.jpg` | 214 KB |  |  |
 | `design/share-art/raw/s081.jpg` | 80 KB |  |  |
 | `design/share-art/raw/s082-crayon.jpg` | 1.0 MB |  |  |
 | `design/share-art/raw/s082.jpg` | 312 KB |  |  |
 | `design/share-art/raw/s083-crayon.jpg` | 990 KB |  |  |
 | `design/share-art/raw/s083.jpg` | 495 KB |  |  |
+| `design/share-art/raw/s084-crayon.jpg` | 229 KB |  |  |
+| `design/share-art/raw/s084.jpg` | 79 KB |  |  |
 | `design/share-art/raw/s085-crayon.jpg` | 946 KB |  |  |
 | `design/share-art/raw/s085.jpg` | 463 KB |  |  |
 | `design/share-art/raw/s086-crayon.jpg` | 897 KB |  |  |
 | `design/share-art/raw/s086.jpg` | 190 KB |  |  |
-| `design/share-art/README.md` | 23 KB | 174 | 景點插畫邊框（分享卡片） |
+| `design/share-art/raw/s087-crayon.jpg` | 214 KB |  |  |
+| `design/share-art/raw/s087.jpg` | 72 KB |  |  |
+| `design/share-art/README.md` | 20 KB | 165 | 景點插畫邊框（分享卡片） |
 | `design/share-art/scripts/check.mjs` | 3 KB | 28 | 交給 Chris 之前自己先檢查：把插畫套上一張「站着一個人」的假相片，看實際分享出去的樣子 （單看插畫看不出的問題在這裏才看得到，例如大佛坐在人的頭頂上） 用法：先跑 node tools/make-share-art.mjs，再 node design/share-art/scripts/check.mjs 輸出.jpg s082-crayon s024 … |
-| `design/share-art/scripts/clip-clear.ps1` | 96 B |  |  |
-| `design/share-art/scripts/clip-save.ps1` | 625 B |  |  |
 | `design/share-art/scripts/comp.mjs` | 679 B | 15 | node comp.mjs <id[-crayon]> "<新構圖>"：改 plan.mjs 裏一張的構圖 |
 | `design/share-art/scripts/guide.mjs` | 820 B | 10 | 版面示意圖：白底 765×1360 + 灰色長方形（相片放哪裏），發給 Gemini 看 用法：node design/share-art/scripts/guide.mjs tools/.cache/ref/guide-mid.png 0.17 0.30 0.83 0.76 |
 | `design/share-art/scripts/pairs.mjs` | 1 KB | 17 | 每個景點拼一張對比圖（左淡蠟筆、右濃蠟筆），方便直接在對話裏發給 Chris 看 用法：node design/share-art/scripts/pairs.mjs 輸出文件夾 s001=太平山頂 s023=尖沙咀鐘樓 … |
 | `design/share-art/scripts/patch.mjs` | 915 B | 10 | node patch.mjs <id> x y w h dx dy：用旁邊（位移 dx,dy）那塊蓋掉一小塊，邊緣羽化 |
-| `design/share-art/scripts/prompt.mjs` | 3 KB | 34 | 拼一張圖的提示詞和要上傳的三張圖（畫風樣板、實景、版面示意圖），內容在 design/share-art/plan.mjs 用法：node design/share-art/scripts/prompt.mjs s004 或 s004-crayon [實景相編號]   → 提示詞放進剪貼板（在 Gemini 輸入框按 Ctrl+V），印出三張圖的路徑 |
+| `design/share-art/scripts/prompt.mjs` | 3 KB | 40 | 拼一張圖的提示詞和要上傳的圖（畫風樣板、實景、版面示意圖），內容在 design/share-art/plan.mjs 用法：node design/share-art/scripts/prompt.mjs                → 列出還沒畫的       node design/share-art/scripts/prompt.mjs s004-crayon   → 印出提示詞和三張圖 |
 | `design/share-art/scripts/refs.mjs` | 3 KB | 51 | 找實景相片：Wikimedia Commons 搜尋，每個景點下載幾張縮圖，拼成一張總覽，揀一張發給 Gemini 參考（只為了畫得像，不照抄） 用法：node design/share-art/scripts/refs.mjs 總覽.jpg "s016=Dragon's Back Hong Kong trail" "s019=Repulse Bay beach Hong Kong" … |
 | `design/share-art/scripts/refsheet.mjs` | 1011 B | 14 | 把已下載的實景參考相拼成總覽（每個景點最多四張，一行兩個景點） 用法：node design/share-art/scripts/refsheet.mjs 總覽.jpg s008 s013 … |
+| `design/share-art/scripts/save.mjs` | 2 KB | 25 | 瀏覽器 zoom 存下來的截圖（左上角是原圖，右邊和下面是桃紅色）→ 裁好放進 tools/.cache/gen/ → 去白底、套假相片 用法：node design/share-art/scripts/save.mjs 檢查圖.jpg s013=1798388292770-3m0ofn s013-crayon=… （= 後面是截圖檔名的尾段） |
+| `design/share-art/scripts/setwin.mjs` | 1 KB | 18 | 手定相片位置（用 1080 × 1920 分享圖的座標，就是相片本身的左上角和闊高）→ 寫進 make-share-art.mjs 的 WIN 用法：node design/share-art/scripts/setwin.mjs s026=72,400,608,960 s025-crayon=180,450,700,740 …（之後跑 make-share-art.mjs 和 check.mjs |
 | `design/share-art/scripts/sheet.mjs` | 1 KB | 23 | 把幾個景點套上假相片的樣子拼成一張總覽（上排淡、下排濃），自己檢查、也直接發給 Chris 用法：node design/share-art/scripts/sheet.mjs 總覽.jpg s004 s006 … |
-| `design/share-art/scripts/step.ps1` | 681 B |  |  |
-| `design/share-art/scripts/take.mjs` | 816 B | 9 | 一張新圖由 PNG 到自己檢查，一步做完：轉 JPG → 去白底 → 套假相片 用法：node design/share-art/scripts/take.mjs 檢查圖.jpg s002 [s002-crayon …]（原圖在 tools/.cache/gen/sNNN.png） |
+| `design/share-art/scripts/take.mjs` | 914 B | 10 | 一張新圖由 PNG 到自己檢查，一步做完：轉 JPG → 去白底 → 套假相片 用法：node design/share-art/scripts/take.mjs 檢查圖.jpg s002 [s002-crayon …]（原圖在 tools/.cache/gen/sNNN.png） |
 | `design/share-art/scripts/tojpg.mjs` | 306 B | 7 | Gemini 原圖 PNG → 入庫用的 JPG 用法：node design/share-art/scripts/tojpg.mjs tools/.cache/gen/s086.png design/share-art/raw/s086.jpg |
+| `design/share-art/scripts/unink.mjs` | 2 KB | 24 | 抹掉畫裏亂寫的字（只抹跟底色不同的筆畫，底色和蠟筆紋理留着）；座標用 756 × 1344 的原圖 用法：node design/share-art/scripts/unink.mjs s052 x,y,w,h [x,y,w,h …]（之後跑 take.mjs） |
 | `design/share-art/scripts/win.mjs` | 1 KB | 14 | node win.mjs <id> x1 y1 x2 y2 "說明"：在檢查圖上量到的相片四邊 → 寫進 WIN，重做、重畫檢查圖 |
 | `design/source/*` | 156 KB | 7 個文件 | 最初設計稿原始文件（Claude Design 格式） |
 | `design/stamp-renders/*` | 5.2 MB | 7 個文件 | 蓋章方案對比渲染圖（定了「鋼印凸紋」八角章） |
@@ -184,7 +284,7 @@
 |---|---|---|---|
 | `docs/DECISIONS.md` | 58 KB | 66 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
 | `docs/ENGINEERING.md` | 61 KB | 426 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 44 KB | 428 | 本文件（自動生成） |
+| `docs/FILES.md` | 45 KB | 430 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -241,6 +341,12 @@
 | `public/share-art/s011.webp` | 280 KB |  |  |
 | `public/share-art/s012-crayon.webp` | 757 KB |  |  |
 | `public/share-art/s012.webp` | 498 KB |  |  |
+| `public/share-art/s013-crayon.webp` | 481 KB |  |  |
+| `public/share-art/s013.webp` | 129 KB |  |  |
+| `public/share-art/s014-crayon.webp` | 567 KB |  |  |
+| `public/share-art/s014.webp` | 241 KB |  |  |
+| `public/share-art/s015-crayon.webp` | 474 KB |  |  |
+| `public/share-art/s015.webp` | 155 KB |  |  |
 | `public/share-art/s016-crayon.webp` | 704 KB |  |  |
 | `public/share-art/s016.webp` | 236 KB |  |  |
 | `public/share-art/s017-crayon.webp` | 704 KB |  |  |
@@ -259,6 +365,26 @@
 | `public/share-art/s023.webp` | 199 KB |  |  |
 | `public/share-art/s024-crayon.webp` | 642 KB |  |  |
 | `public/share-art/s024.webp` | 330 KB |  |  |
+| `public/share-art/s025-crayon.webp` | 625 KB |  |  |
+| `public/share-art/s025.webp` | 266 KB |  |  |
+| `public/share-art/s026-crayon.webp` | 511 KB |  |  |
+| `public/share-art/s026.webp` | 58 KB |  |  |
+| `public/share-art/s027-crayon.webp` | 477 KB |  |  |
+| `public/share-art/s027.webp` | 185 KB |  |  |
+| `public/share-art/s028-crayon.webp` | 471 KB |  |  |
+| `public/share-art/s028.webp` | 148 KB |  |  |
+| `public/share-art/s029-crayon.webp` | 489 KB |  |  |
+| `public/share-art/s029.webp` | 170 KB |  |  |
+| `public/share-art/s030-crayon.webp` | 490 KB |  |  |
+| `public/share-art/s030.webp` | 143 KB |  |  |
+| `public/share-art/s031-crayon.webp` | 469 KB |  |  |
+| `public/share-art/s031.webp` | 141 KB |  |  |
+| `public/share-art/s032-crayon.webp` | 559 KB |  |  |
+| `public/share-art/s032.webp` | 230 KB |  |  |
+| `public/share-art/s033-crayon.webp` | 532 KB |  |  |
+| `public/share-art/s033.webp` | 102 KB |  |  |
+| `public/share-art/s034-crayon.webp` | 487 KB |  |  |
+| `public/share-art/s034.webp` | 223 KB |  |  |
 | `public/share-art/s035-crayon.webp` | 638 KB |  |  |
 | `public/share-art/s035.webp` | 163 KB |  |  |
 | `public/share-art/s036-crayon.webp` | 664 KB |  |  |
@@ -269,28 +395,102 @@
 | `public/share-art/s038.webp` | 319 KB |  |  |
 | `public/share-art/s039-crayon.webp` | 587 KB |  |  |
 | `public/share-art/s039.webp` | 200 KB |  |  |
+| `public/share-art/s040-crayon.webp` | 484 KB |  |  |
+| `public/share-art/s040.webp` | 143 KB |  |  |
+| `public/share-art/s041-crayon.webp` | 465 KB |  |  |
+| `public/share-art/s041.webp` | 115 KB |  |  |
+| `public/share-art/s042-crayon.webp` | 492 KB |  |  |
+| `public/share-art/s042.webp` | 217 KB |  |  |
+| `public/share-art/s043-crayon.webp` | 455 KB |  |  |
+| `public/share-art/s043.webp` | 132 KB |  |  |
+| `public/share-art/s044-crayon.webp` | 475 KB |  |  |
+| `public/share-art/s044.webp` | 127 KB |  |  |
 | `public/share-art/s045-crayon.webp` | 738 KB |  |  |
 | `public/share-art/s045.webp` | 153 KB |  |  |
+| `public/share-art/s046-crayon.webp` | 550 KB |  |  |
+| `public/share-art/s046.webp` | 309 KB |  |  |
+| `public/share-art/s047-crayon.webp` | 491 KB |  |  |
+| `public/share-art/s047.webp` | 147 KB |  |  |
+| `public/share-art/s048-crayon.webp` | 506 KB |  |  |
+| `public/share-art/s048.webp` | 174 KB |  |  |
+| `public/share-art/s049-crayon.webp` | 519 KB |  |  |
+| `public/share-art/s049.webp` | 231 KB |  |  |
+| `public/share-art/s050-crayon.webp` | 480 KB |  |  |
+| `public/share-art/s050.webp` | 194 KB |  |  |
+| `public/share-art/s051-crayon.webp` | 495 KB |  |  |
+| `public/share-art/s051.webp` | 132 KB |  |  |
+| `public/share-art/s052-crayon.webp` | 533 KB |  |  |
+| `public/share-art/s052.webp` | 304 KB |  |  |
+| `public/share-art/s053-crayon.webp` | 550 KB |  |  |
+| `public/share-art/s053.webp` | 197 KB |  |  |
+| `public/share-art/s054-crayon.webp` | 476 KB |  |  |
+| `public/share-art/s054.webp` | 141 KB |  |  |
+| `public/share-art/s055-crayon.webp` | 508 KB |  |  |
+| `public/share-art/s055.webp` | 201 KB |  |  |
+| `public/share-art/s056-crayon.webp` | 468 KB |  |  |
+| `public/share-art/s056.webp` | 138 KB |  |  |
 | `public/share-art/s057-crayon.webp` | 619 KB |  |  |
 | `public/share-art/s057.webp` | 272 KB |  |  |
+| `public/share-art/s058-crayon.webp` | 541 KB |  |  |
+| `public/share-art/s058.webp` | 190 KB |  |  |
+| `public/share-art/s059-crayon.webp` | 445 KB |  |  |
+| `public/share-art/s059.webp` | 171 KB |  |  |
+| `public/share-art/s060-crayon.webp` | 460 KB |  |  |
+| `public/share-art/s060.webp` | 269 KB |  |  |
+| `public/share-art/s061-crayon.webp` | 553 KB |  |  |
+| `public/share-art/s061.webp` | 341 KB |  |  |
+| `public/share-art/s062-crayon.webp` | 460 KB |  |  |
+| `public/share-art/s062.webp` | 128 KB |  |  |
+| `public/share-art/s063-crayon.webp` | 504 KB |  |  |
+| `public/share-art/s063.webp` | 161 KB |  |  |
+| `public/share-art/s064-crayon.webp` | 517 KB |  |  |
+| `public/share-art/s064.webp` | 272 KB |  |  |
+| `public/share-art/s065-crayon.webp` | 555 KB |  |  |
+| `public/share-art/s065.webp` | 101 KB |  |  |
+| `public/share-art/s066-crayon.webp` | 529 KB |  |  |
+| `public/share-art/s066.webp` | 147 KB |  |  |
 | `public/share-art/s067-crayon.webp` | 680 KB |  |  |
 | `public/share-art/s067.webp` | 374 KB |  |  |
 | `public/share-art/s068-crayon.webp` | 579 KB |  |  |
 | `public/share-art/s068.webp` | 139 KB |  |  |
+| `public/share-art/s069-crayon.webp` | 544 KB |  |  |
+| `public/share-art/s069.webp` | 60 KB |  |  |
+| `public/share-art/s070-crayon.webp` | 553 KB |  |  |
+| `public/share-art/s070.webp` | 135 KB |  |  |
+| `public/share-art/s071-crayon.webp` | 550 KB |  |  |
+| `public/share-art/s071.webp` | 139 KB |  |  |
 | `public/share-art/s072-crayon.webp` | 754 KB |  |  |
 | `public/share-art/s072.webp` | 462 KB |  |  |
+| `public/share-art/s073-crayon.webp` | 507 KB |  |  |
+| `public/share-art/s073.webp` | 249 KB |  |  |
+| `public/share-art/s074-crayon.webp` | 490 KB |  |  |
+| `public/share-art/s074.webp` | 170 KB |  |  |
+| `public/share-art/s075-crayon.webp` | 576 KB |  |  |
+| `public/share-art/s075.webp` | 205 KB |  |  |
+| `public/share-art/s076-crayon.webp` | 453 KB |  |  |
+| `public/share-art/s076.webp` | 122 KB |  |  |
+| `public/share-art/s077-crayon.webp` | 499 KB |  |  |
+| `public/share-art/s077.webp` | 145 KB |  |  |
+| `public/share-art/s078-crayon.webp` | 597 KB |  |  |
+| `public/share-art/s078.webp` | 165 KB |  |  |
 | `public/share-art/s079-crayon.webp` | 591 KB |  |  |
 | `public/share-art/s079.webp` | 153 KB |  |  |
+| `public/share-art/s080-crayon.webp` | 477 KB |  |  |
+| `public/share-art/s080.webp` | 158 KB |  |  |
 | `public/share-art/s081-crayon.webp` | 479 KB |  |  |
 | `public/share-art/s081.webp` | 190 KB |  |  |
 | `public/share-art/s082-crayon.webp` | 693 KB |  |  |
 | `public/share-art/s082.webp` | 142 KB |  |  |
 | `public/share-art/s083-crayon.webp` | 582 KB |  |  |
 | `public/share-art/s083.webp` | 216 KB |  |  |
+| `public/share-art/s084-crayon.webp` | 544 KB |  |  |
+| `public/share-art/s084.webp` | 159 KB |  |  |
 | `public/share-art/s085-crayon.webp` | 571 KB |  |  |
 | `public/share-art/s085.webp` | 270 KB |  |  |
 | `public/share-art/s086-crayon.webp` | 768 KB |  |  |
 | `public/share-art/s086.webp` | 165 KB |  |  |
+| `public/share-art/s087-crayon.webp` | 501 KB |  |  |
+| `public/share-art/s087.webp` | 149 KB |  |  |
 
 ## （根目錄）
 
@@ -322,7 +522,7 @@
 | `src/components/TabBar.tsx` | 2 KB | 67 | 底部四格導航「蓋章 · 地圖 · 印章冊 · 我的」；首頁剛打開時先藏起來 |
 | `src/data/hkmap.json` | 178 KB | 1 | 由 npm run map 生成：18 區 SVG 路徑（由地方拼成、已裁海面、投影）、每區的地方、每個景點在哪個地方、投影參數；App 直接 import |
 | `src/data/places.json` | 293 KB | 1 | 由 npm run map 生成：152 個地方的 SVG 路徑（同一投影）；App 用到時才動態載入（src/lib/places.ts） |
-| `src/data/share-art.json` | 9 KB | 670 |  |
+| `src/data/share-art.json` | 20 KB | 1570 |  |
 | `src/index.css` | 634 B | 17 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
 | `src/lib/album.ts` | 15 KB | 345 | 紀念冊那一頁怎樣擺相片（2026-12-13 Chris：相片直接鋪在紙上，像真的相簿，不要小格子、不要框）。 一張放正中；兩張左右岔開（左邊朝左上斜、右邊朝右上斜）；再多就按固定的位置擺開，每張有少少歪、少少錯開， 但不會亂：位置是按張數定好的，歪多少由相片編號算出來（每次打開都一樣，不會跳）。 座標用紙的邏輯尺寸（PAPER_W × PAPER_H，跟章一樣），畫的時候整張縮放。 |
 | `src/lib/backfill.ts` | 8 KB | 165 | 補錄以前去過的地方（M4，2026-11-24 朋友提議、Chris 定方向；2026-12-13 做）： 用戶在相簿裏揀以前在外面拍的相 → 讀相片的拍攝時間和位置（exif.ts）→ 位置落在景點範圍裏，就算去過。   · 補錄章：虛線、寫「補錄」、不佔 No.，日子是相片拍攝的那天；一個景點最多一個，已經現場蓋過章的不用補錄 |
@@ -414,7 +614,7 @@
 | `tools/decode_echarts_map.py` | 1 KB | 26 | 解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用 |
 | `tools/find-spots.mjs` | 5 KB | 97 | 景點核對（第一步：找候選） 對 spots.csv 的每個景點，在現有座標附近約 5 公里內，用 OpenStreetMap 的地名搜索（Nominatim）找同名地點， 列出候選（名字、類型、位置、離現有座標多遠），寫到 tools/.cache/spot-candidates.json。 只用來幫 Claude 人手挑選正確的地點，不直接改數據。 |
 | `tools/gen-files-doc.mjs` | 9 KB | 129 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs |
-| `tools/make-share-art.mjs` | 9 KB | 177 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊） 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖， |
+| `tools/make-share-art.mjs` | 13 KB | 244 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊） 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖， |
 | `tools/make-test-photo.mjs` | 4 KB | 86 | 做一張帶拍攝時間和 GPS 的測試相（JPEG），試「補錄以前去過的地方」用（不用真的出門拍相）。 用法：node tools/make-test-photo.mjs 輸出.jpg 緯度 經度 "2026:12:11 12:42:58" [誤差米]       緯度寫 none 就做一張沒有位置的相。 |
 | `tools/picto-board.mjs` | 2 KB | 21 | 把章面圖案畫成一張對比板：design/pictos-board.svg（大圖，墨藍）+ 章面大小（紅）。用法：node tools/picto-board.mjs |
 | `tools/places-lib.mjs` | 6 KB | 98 | 「地方」（M3）的幾何：2019 年區議會選區 − 海面，按 data/places.csv 歸到各個地方，郊區大選區按 data/place-splits.csv 再切。 build-map.mjs（App 的地圖）和 build-places.mjs（核對頁）共用，保證兩邊的地方一模一樣。 |
