@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 715 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 716 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -57,11 +57,12 @@
 | `design/gemini/out-board-2026-11-24b.png` | 784 KB |  |  |
 | `design/gemini/out-board-2026-11-24c.png` | 732 KB |  |  |
 | `design/gemini/out-board-2026-11-24d.png` | 316 KB |  |  |
-| `design/gemini/out/*` | 20.2 MB | 87 個文件 | Gemini 畫的景點專屬圖案（2048×2048 JPEG）+ 逐張狀態表 README.md |
+| `design/gemini/out/*` | 18.8 MB | 87 個文件 | Gemini 畫的景點專屬圖案（2048×2048 JPEG）+ 逐張狀態表 README.md |
 | `design/gemini/prompt.md` | 17 KB | 147 | 給 Gemini 畫 87 個景點圖案的英文說明（逐個寫了畫甚麼） |
 | `design/gemini/reference-clock.png` | 79 KB |  | 圖案參考圖：尖沙咀鐘樓（原型） |
 | `design/gemini/reference-clock.svg` | 601 B | 1 | 圖案參考圖的 SVG 原稿 |
-| `design/gemini/traced-sheet.png` | 295 KB |  |  |
+| `design/gemini/take.mjs` | 1 KB | 15 | 把 Gemini 那頁截圖裏左上角的圖案存成 design/gemini/out/sNNN.jpg（1024 × 1024） 用法：node design/gemini/take.mjs s012=<截圖檔> s082=<截圖檔> …，然後 node tools/trace-picto.mjs s012 s082 --sheet |
+| `design/gemini/traced-sheet.png` | 290 KB |  |  |
 | `design/home-renders/*` | 831 KB | 8 個文件 | 首頁設計截圖 |
 | `design/html/*` | 156 KB | 6 個文件 | 最初設計稿的靜態 HTML（可直接打開） |
 | `design/m1-home.png` | 278 KB |  | M1 首頁截圖 |
@@ -284,7 +285,7 @@
 |---|---|---|---|
 | `docs/DECISIONS.md` | 58 KB | 66 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
 | `docs/ENGINEERING.md` | 61 KB | 426 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 45 KB | 430 | 本文件（自動生成） |
+| `docs/FILES.md` | 56 KB | 630 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -541,7 +542,7 @@
 | `src/lib/nav.ts` | 1 KB | 41 | 跨分頁跳轉：例如在區詳情按一個蓋過章的景點，跳到印章冊的那一頁；首頁的備份提示跳到「我的」頁的備份 |
 | `src/lib/pageTurn.ts` | 7 KB | 166 | 翻頁的幾何（印章冊：章那一頁翻過去，下面是紀念冊那一頁；2026-12-13 Chris 要「真實翻書」，取代原來的整張轉身）。 |
 | `src/lib/photos.ts` | 14 KB | 396 | 紀念冊的相片（M4，2026-11-24 朋友提議；2026-12-13 做，用 Claude 推薦的乙「背面」：印章冊那一頁翻到背面放相）。 |
-| `src/lib/pictos-traced.ts` | 159 KB | 91 | 自動生成（node tools/trace-picto.mjs …），不要手改：由 design/gemini/out/sNNN.jpg 描出來的景點專屬圖案。 路徑在 100 × 100 的格子裏，跟 pictos.ts 的通用圖案一樣用粗細一樣的線畫。 |
+| `src/lib/pictos-traced.ts` | 177 KB | 91 | 自動生成（node tools/trace-picto.mjs …），不要手改：由 design/gemini/out/sNNN.jpg 描出來的景點專屬圖案。 路徑在 100 × 100 的格子裏，跟 pictos.ts 的通用圖案一樣用粗細一樣的線畫。 |
 | `src/lib/pictos.ts` | 5 KB | 70 | 章面左邊的簡筆圖案（100 × 100 的格子，只用線條，章面上縮小到約 66 像素）。 |
 | `src/lib/places.ts` | 4 KB | 108 | 「地方」的形狀（M3）：判斷手機讀到的位置在哪個地方。 |
 | `src/lib/progress.ts` | 4 KB | 96 | 收集進度：按手機裏的章和點亮的地方，算出每區亮了多少、集了幾個章。 規則（甚麼算亮、幾成算深色、測試章算不算）全部在這個檔案，改規則只改這裏。 |
@@ -619,7 +620,7 @@
 | `tools/picto-board.mjs` | 2 KB | 21 | 把章面圖案畫成一張對比板：design/pictos-board.svg（大圖，墨藍）+ 章面大小（紅）。用法：node tools/picto-board.mjs |
 | `tools/places-lib.mjs` | 6 KB | 98 | 「地方」（M3）的幾何：2019 年區議會選區 − 海面，按 data/places.csv 歸到各個地方，郊區大選區按 data/place-splits.csv 再切。 build-map.mjs（App 的地圖）和 build-places.mjs（核對頁）共用，保證兩邊的地方一模一樣。 |
 | `tools/spots-lib.mjs` | 3 KB | 90 | 景點數據的共用小工具：讀 spots.csv、算距離 |
-| `tools/trace-picto.mjs` | 12 KB | 254 | 把 Gemini 畫的景點圖案（design/gemini/out/sNNN.jpg，白底墨藍線）描成章面用的線條路徑。 |
+| `tools/trace-picto.mjs` | 26 KB | 586 | 把 Gemini 畫的景點圖案（design/gemini/out/sNNN.jpg，白底墨藍線）描成章面用的線條路徑。 |
 
 ## （根目錄）
 

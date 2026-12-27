@@ -39,7 +39,7 @@ https://kris000601-cpu.github.io/light-up-hk/ ｜ 倉庫 github.com/kris000601-c
   - [ ] 分享（面板 12-16 上線）：**等 Chris 在 iPhone 試**。景點插畫邊框 87 個景點全部畫好（12-28；做法 `design/share-art/README.md`）。用他的 Gemini 之前先問。
   - [ ] 立體書（12-27，M4 以外的試做）：堅尼地城海旁做好了，試看頁 `?pop=s005`，App 裏沒有入口。**等 Chris 在 iPhone 看**，再定放哪、做不做其他景點（做法 `design/popup/README.md`）。
 - [ ] **M5** 朋友（Supabase）：朋友只讀「點亮了哪些區」，不同步精確位置和時間，用行級權限。
-- 未決：章面的景點專屬圖案（描線版 `?stamps=preview` 等他看；s074、s078 要重畫，s043 待他點頭）；社群相片（要雲端 + 審核，屬 M5）；改名（App Store 已有 ExploreHK）；景點加不加。
+- 未決：章面的景點專屬圖案（描線版 `?stamps=preview` 等他看；2026-12-28 重描過，s074、s078 等 10 張重畫好了；s043 待他點頭）；社群相片（要雲端 + 審核，屬 M5）；改名（App Store 已有 ExploreHK）；景點加不加。
 
 ## 已定的設計（細節和理由搜 DECISIONS）
 - **風格「方案 A · 遊歷護照」**：米色護照內頁、墨藍線條、印泥紅。設計稿 https://claude.ai/artifact/3JS8mZ6aUkQ259GyMQt8Es 。字體 Noto Sans TC（正文）、Noto Serif TC（標題、印章）。
