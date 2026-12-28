@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
 
 const kids = []
-async function run(name, { old, entry, book, offline, play }, n) {
+async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
   let root = old ? OLD : NEW
   let down = false
   const srv = http.createServer((q, s) => {
@@ -58,6 +58,26 @@ async function run(name, { old, entry, book, offline, play }, n) {
     await send('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'iPhone' })
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    if (fresh) { // 存着上一版 3D，出了新版，一打開就碰畫面：都要是最新那版；之後斷網也打得開
+      const js = `[...document.scripts].map((s)=>s.src.split('/').pop()).find((s)=>s.startsWith('index-'))`
+      const want = fs.readFileSync(path.join(NEW, 'check/3d/index.html'), 'utf8').match(/index-[\w-]+\.js/)[0]
+      root = OLD
+      await send('Page.navigate', { url: U + entry })
+      await until(`(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'&&!!navigator.serviceWorker.controller`)
+      await wait(1500)
+      const was = await ev(`return ${js}`)
+      root = NEW
+      await send('Page.navigate', { url: U + entry })
+      await until(`!!q('button[aria-label^="讀取位置"]')`)
+      await press(`q('button[aria-label^="讀取位置"]')`)
+      const now = await ev(`return ${js}`)
+      await wait(3500)
+      const stay = await ev(`return !!q('.home-slot button')`)
+      down = true
+      await send('Page.navigate', { url: U + entry })
+      const off = await until(`!!q('button[aria-label^="讀取位置"]')&&${js}`, 8000)
+      return `${name}：${was === want ? '（兩版一樣，測不到）' : now === want ? '✓ 是最新版' : '✗ 還是舊版'}，用着時沒有跳走${stay ? '✓' : '✗'}，斷網${off === want ? '✓' : '✗ ' + off}`
+    }
     if (old) {
       await send('Page.navigate', { url: U })
       await until(`(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'&&!!navigator.serviceWorker.controller`)
@@ -97,7 +117,41 @@ async function run(name, { old, entry, book, offline, play }, n) {
         await touch('touchEnd', [])
         await wait(to ?? 700)
       }
+      // 動畫途中就碰：按、拖、兩指、一隻手指一直按着，都不可以弄壞之後的把玩
+      const mid = []
+      if (early) {
+        const T = () => ev(`return window.__pop.T`)
+        await touch('touchStart', [[200, 300]]); await touch('touchEnd', [])
+        // 途中：手指按着時輕輕讓一讓，放手彈回
+        const nudge = async (from) => {
+          await touch('touchStart', from(0))
+          for (let i = 1; i <= 10; i++) { await touch('touchMove', from(i / 10)); await wait(16) }
+          const v = await look()
+          await touch('touchEnd', [])
+          await wait(900)
+          const w = await look()
+          mid.push([v.az, v.k, w.az, w.k].map((x) => +x.toFixed(2)))
+        }
+        await nudge((k) => [[120 + 150 * k, 420]])
+        await nudge((k) => [[165 - 70 * k, 420], [225 + 70 * k, 420]])
+        while ((await T()) < 5) await wait(100)
+        await touch('touchStart', [[200, 300]]) // 一直按到動畫完
+        await wait(500)
+      }
       await until(`window.__pop&&!window.__pop.running&&!window.__pop.first`, 20000)
+      let soon = ''
+      if (early) {
+        await wait(150)
+        const v = await look()
+        for (let i = 1; i <= 10; i++) { await touch('touchMove', [[200 + 12 * i, 300]]); await wait(16) }
+        const w = await look()
+        await touch('touchEnd', [])
+        await wait(900)
+        await ev(`window.__pop.reset()`)
+        await wait(800)
+        const [a, b] = mid
+        soon = `途中碰：輕輕讓${a[0] && Math.abs(a[0]) < 0.45 && b[1] > 1.02 && b[1] < 1.2 ? '✓' : '✗'} 放手彈回${!a[2] && b[3] === 1 ? '✓' : '✗'} 一直按到動畫完就接手${Math.abs(w.az - v.az) > 0.2 ? '✓' : '✗'}；完了之後 `
+      }
       await wait(300)
       await ev(`window.__n=0;window.addEventListener('touchmove',()=>window.__n++,true)`)
       const a = await look()
@@ -114,7 +168,7 @@ async function run(name, { old, entry, book, offline, play }, n) {
       const e = await look()
       const yes = (v) => (v ? '✓' : '✗')
       if (!(await ev(`return window.__n`))) return '（工具沒把觸摸送進網頁，這次不算）'
-      return `轉${yes(Math.abs(b.az - a.az) > 0.2)} 放大${yes(c.k > b.k * 1.5)} 還原${yes(Math.abs(d.k - 1) < 0.01 && Math.abs(d.az) < 0.01 && c.k > 1.5)} 按電車${yes(e.run)}${e.touching ? '（手指放了，書還以為按着）' : ''}`
+      return `${soon}轉${yes(Math.abs(b.az - a.az) > 0.2)} 放大${yes(c.k > b.k * 1.5)} 還原${yes(Math.abs(d.k - 1) < 0.01 && Math.abs(d.az) < 0.01 && c.k > 1.5)} 按電車${yes(e.run)}${e.touching ? '（手指放了，書還以為按着）' : ''}`
     }
     async function flow() {
     STEP(n, '按點 ' + (await ev(`return location.href+' '+!!(${DOT})`)) + ' ' + logs.join('/').slice(0, 300))
@@ -169,8 +223,9 @@ const STEP = process.env.STEP ? (n, m) => console.log(((performance.now() / 1000
 const kill = setTimeout(() => { console.log('超時'); kids.forEach((k) => k.kill()); process.exit(1) }, 100000)
 const all = [
   ['正式版（存着上一版，經 try.html 換新）', { old: true, entry: 'check/try.html?at=s005' }],
-  ['3D 版（存着上一版正式版）', { old: true, entry: 'check/3d/?popdebug=1', book: true, play: 'stamp' }],
+  ['3D 版（存着上一版正式版）', { old: true, entry: 'check/3d/?popdebug=1', book: true, play: 'stamp', early: true }],
   ['3D 版（第一次開，之後斷網再蓋一次）', { entry: 'check/3d/?popdebug=1', book: true, offline: true, play: 'album' }],
+  ['3D 版（存着上一版 3D，一打開就碰）', { entry: 'check/3d/', fresh: true }],
 ]
 // ONLY=2 = 只跑第二個（量「放手到彈開」要多久時用：三個一起跑會互相拖慢）
 await Promise.all(all.map(async ([name, o], i) => (process.env.ONLY && +process.env.ONLY !== i + 1) || console.log(await run(name, o, i + 1).catch((e) => `${name}：出錯 ${e.message}`))))

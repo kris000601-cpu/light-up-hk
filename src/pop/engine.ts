@@ -883,13 +883,22 @@ export class PopBook {
     this.resetting = 1
   }
 
+  /** 第一次翻開的動畫還未演完（電車未停） */
+  private get showing() {
+    return this.first && this.T >= 0
+  }
+
   // ---------- 手勢（像 iPhone 看 3D 物件：拖 = 轉，兩指 = 放大和移動，連按兩下 = 還原） ----------
+  // 動畫途中隨時可以碰：書跟着手指輕輕讓一讓，放手彈回，不打亂動畫（像 iPhone 捲到盡頭）；
+  // 電車一停就可以真的把玩，手指一直沒放開的話直接接手（2026-12-28 Chris：隨時都能觸碰屏幕，只是動畫結束了才能玩）
   private listen() {
     type P = { x: number; y: number }
     const pts = new Map<number, P>()
     let down: { x: number; y: number; t: number; moved: boolean } | null = null
     let lastTap = 0
     let vt = 0
+    const soft = (v: number, max: number) => (max * v) / (max + Math.abs(v)) // 越拖越重，最多去到 max
+    let give = { x: 0, y: 0, s: 1, az: 0, el: 0 } // 動畫途中：手指拖了多少、由哪個角度開始
 
     const start = (id: number, x: number, y: number) => {
       pts.set(id, { x, y })
@@ -898,6 +907,7 @@ export class PopBook {
       this.touching = true
       this.resetting = 0
       this.vaz = this.vel = 0
+      if (pts.size === 1) give = { x: 0, y: 0, s: 1, az: clamp(this.az, -0.1, 0.1), el: clamp(this.el, -0.05, 0.05) }
     }
     const move = (id: number, x: number, y: number) => {
       const p = pts.get(id)
@@ -910,6 +920,13 @@ export class PopBook {
         p.y = y
         if (!down?.moved) return
         const g = 2.3 / (Math.min(this.w, 620) * Math.max(1, this.k))
+        if (this.showing) {
+          give.x += dx
+          give.y += dy
+          this.az = give.az - soft(give.x * g, 0.32)
+          this.el = give.el + soft(give.y * g, 0.16)
+          return
+        }
         this.az -= dx * g
         this.tilt(dy * g)
         const now = performance.now()
@@ -927,6 +944,11 @@ export class PopBook {
       if (p !== a && p !== b) return
       const d1 = Math.hypot(a.x - b.x, a.y - b.y)
       const m1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      if (this.showing) {
+        if (d0 > 4) give.s *= d1 / d0
+        this.k = Math.exp(soft(Math.log(give.s), 0.13))
+        return
+      }
       this.zoomAt(d0 > 4 ? d1 / d0 : 1, m0, m1)
     }
     const end = (id: number, cancelled = false) => {
@@ -936,6 +958,7 @@ export class PopBook {
         return
       }
       this.touching = false
+      if (this.showing && down?.moved) return this.reset() // 彈回
       const now = performance.now()
       if (now - vt > 60) this.vaz = this.vel = 0 // 停了才放手：不甩
       if (!down || down.moved || cancelled || now - down.t > 450) return
@@ -980,6 +1003,7 @@ export class PopBook {
     on(window, 'mouseup', () => end(-1))
     on(el, 'wheel', (e: WheelEvent) => {
       e.preventDefault()
+      if (this.showing) return
       this.resetting = 0
       const m = { x: e.clientX, y: e.clientY }
       this.zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), m, m)

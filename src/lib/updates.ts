@@ -15,6 +15,7 @@
 import { useSyncExternalStore } from 'react'
 import { registerSW } from 'virtual:pwa-register'
 import { preloadPop } from '../pop/load'
+import { BOOKS } from './edition'
 import { loadPlaces } from './places'
 
 let busy = 0
@@ -92,6 +93,7 @@ function preload() {
 
 /** 新版本已經接管了這個頁面：還沒碰過畫面就馬上換上，碰過就等下次打開（或用戶自己按「換上」） */
 function tookOver() {
+  if (BOOKS) return // 3D 試用版每次打開已經是最新的（vite.config.ts 的 NetworkFirst），不用換
   if (ready) return
   ready = true
   if (!touched) reloadWhenFree()
@@ -99,6 +101,10 @@ function tookOver() {
 }
 
 export function startUpdates() {
+  // 3D 試用版：頁面不在預先緩存裏，存一份給沒網絡時用
+  if (BOOKS && import.meta.env.PROD && 'caches' in window) {
+    caches.open('page-3d').then((c) => c.add(import.meta.env.BASE_URL)).catch(() => {})
+  }
   // 碰過畫面就不再自動換新版（任何地方按下都算；capture：比頁面自己的處理更早）
   const events = ['pointerdown', 'touchstart', 'keydown'] as const
   const mark = () => {

@@ -66,10 +66,28 @@ export default defineConfig(({ mode }) => {
         // public/check/ 是內部的景點核對頁，不屬於 App：不預先緩存，也不要被 App 的離線頁面接管
         // pictos-traced（每個景點的描線圖案）還沒正式用，只有內部預覽頁 ?stamps=preview 用到：不放進每個用戶的離線緩存
         // 立體書（engine = three.js，貼圖和模型在 public/pop/）也不預先下載：看過一次才留着
-        globIgnores: ['check/**', '**/pictos-traced-*.js', 'pop/**', '**/engine-*.js', ...(books ? ['*.png'] : ['icon-3d/**'])],
+        globIgnores: ['check/**', '**/pictos-traced-*.js', 'pop/**', '**/engine-*.js', ...(books ? ['*.png', 'index.html'] : ['icon-3d/**'])],
+        // 3D 試用版：有網絡就一定開最新那一版（4 秒拿不到才用存着的）。正式版先出存着的、下次打開才換，
+        // 但試用時 Chris 一打開就碰畫面，結果一直停在舊版，以為沒修好（2026-12-28）
+        ...(books ? { navigateFallback: null } : {}),
         navigateFallbackDenylist: books ? [] : [/\/check\//],
         // Google Fonts 的字體檔：第一次載入後存起來，之後離線也能用
         runtimeCaching: [
+          ...(books
+            ? [
+                {
+                  urlPattern: ({ request }: { request: Request }) => request.mode === 'navigate',
+                  handler: 'NetworkFirst' as const,
+                  options: { cacheName: 'page-3d', networkTimeoutSeconds: 4, matchOptions: { ignoreSearch: true } },
+                },
+                {
+                  // 新頁面配的檔案：離線副本還未更新好就斷網，也打得開
+                  urlPattern: /\/check\/3d\/assets\/(index|places|workbox)[^/]*$/,
+                  handler: 'CacheFirst' as const,
+                  options: { cacheName: 'assets-3d', expiration: { maxEntries: 12 }, cacheableResponse: { statuses: [200] } },
+                },
+              ]
+            : []),
           {
             // 立體書：每本約 2.8 MB，看過的留最近幾本，之後沒網絡也看得到（貼圖改了就加 src/pop/spots.ts 的 v）
             urlPattern: ({ url }) => url.pathname.includes('/pop/') || /\/assets\/engine-[^/]+\.js$/.test(url.pathname),
