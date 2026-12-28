@@ -1,0 +1,206 @@
+/* 朋友（M5）的面板 */
+
+.fmap-defs {
+  position: absolute;
+}
+.fmap-defs path {
+  vector-effect: non-scaling-stroke;
+}
+.fmap {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.fmap use {
+  fill: none;
+  stroke: none;
+}
+.fmap .lit {
+  fill: rgba(45, 62, 92, 0.34); /* 跟自己地圖上亮了的地方同一個顏色 */
+}
+.fmap .full {
+  fill: var(--seal);
+}
+.fmap .line {
+  stroke: var(--navy);
+  stroke-width: 0.7px;
+  stroke-linejoin: round;
+}
+.fmap .fresh {
+  animation: ink-bloom 2.2s cubic-bezier(0.3, 0.5, 0.3, 1);
+}
+
+.fhead {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+}
+.fback {
+  margin: -6px 0 -6px -12px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  display: grid;
+  place-items: center;
+}
+
+/* 每人一張小地圖 */
+.fgrid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.fgrid li {
+  display: flex;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}
+.fcard {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 10px 9px;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  background: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+.fcard-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 15px;
+  text-align: center;
+  align-self: center;
+}
+.fcard.finvite {
+  min-height: 132px;
+  justify-content: center;
+  align-items: center;
+  border: 1.5px dashed var(--navy);
+  background: none;
+  color: var(--navy);
+}
+.finvite-code {
+  min-height: 1.5em;
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  color: var(--sub);
+}
+
+/* 填名字、貼邀請碼 */
+.fform {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.fname {
+  align-self: center;
+  width: 100%;
+  max-width: 260px;
+  height: 46px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1.5px solid var(--navy);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 20px;
+  text-align: center;
+  outline: none;
+}
+.fname::placeholder {
+  color: var(--hair);
+}
+.fname-code {
+  margin: 12px 0 20px;
+  letter-spacing: 2px;
+}
+.fform .fine {
+  margin: 0;
+}
+.fbtns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.fbtns button {
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+.fcode {
+  align-self: center;
+  padding: 10px 18px;
+  border: 1.5px dashed var(--navy);
+  border-radius: 12px;
+  background: none;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 3px;
+  color: var(--navy);
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.fnames {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: space-between;
+  gap: 4px 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--hair);
+}
+.fnames .on {
+  color: var(--ink);
+  font-weight: 700;
+}
+.fnames .full {
+  color: var(--seal-text);
+  font-weight: 700;
+}
+.fnote {
+  margin: 0;
+  text-align: center;
+  white-space: pre-wrap;
+  font-size: 13px;
+  color: var(--navy);
+}
+.friends-layer .btn-text {
+  min-height: 44px;
+  margin-top: 0;
+  padding: 0 16px;
+  font-size: 13px;
+}
+.friends-layer .btn-text.sure {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* 地圖頁下面那兩個小字按鈕：朋友 · 分享這張地圖 */
+.map-links {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.map-links .share-map {
+  margin: 0;
+}

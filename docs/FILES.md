@@ -1,14 +1,14 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 716 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 727 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `.claude/launch.json` | 307 B | 18 | Claude 桌面 App 預覽窗格用的 dev / preview 伺服器設定 |
+| `.claude/launch.json` | 462 B | 24 | Claude 桌面 App 預覽窗格用的 dev / preview 伺服器設定 |
 
 ## .github/
 
@@ -283,9 +283,9 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 58 KB | 66 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 61 KB | 426 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 56 KB | 630 | 本文件（自動生成） |
+| `docs/DECISIONS.md` | 60 KB | 70 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 63 KB | 440 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 56 KB | 631 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -295,8 +295,8 @@
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `index.html` | 1 KB | 28 | App 入口 HTML（字體、viewport、主題色） |
-| `package-lock.json` | 338 KB | 9735 | 鎖定依賴版本 |
-| `package.json` | 1 KB | 38 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
+| `package-lock.json` | 338 KB | 9743 | 鎖定依賴版本 |
+| `package.json` | 1 KB | 40 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
 
 ## public/
 
@@ -503,14 +503,15 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `src/App.tsx` | 4 KB | 80 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
+| `src/App.tsx` | 4 KB | 93 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
 | `src/components/AlbumEdit.tsx` | 20 KB | 472 | 紀念冊那一頁的相片像 IG 限時動態那樣擺（2026-12-13 Chris）： · 長按一張相（約 0.3 秒）→ 相片提起來，跟着手指拖；放手就放在那裏 · 兩隻手指 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按。只要有一隻按在相片上就算：   兩隻同時落下、先後落下、另一隻在紙外都可以（相片大過紙時，兩指張開去縮，常常是這樣） |
 | `src/components/Backfill.tsx` | 14 KB | 282 | 「我的」頁：補錄以前去過的地方（M4）。揀相 → 讀位置 → 列出找到的景點讓用戶揀 → 按了才寫進手機。 規則和寫入在 lib/backfill.ts，讀相片在 lib/exif.ts；這裏只管畫面。 |
-| `src/components/Backup.tsx` | 13 KB | 290 | 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。 |
+| `src/components/Backup.tsx` | 13 KB | 296 | 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。 |
 | `src/components/BookPaper.tsx` | 9 KB | 231 | 印章冊用到的紙和章：一頁紙（章按蓋的位置重現）、單獨一枚小章、沒去過的空章位、一頁的完整內容。 |
 | `src/components/BrowserWarn.tsx` | 1 KB | 32 | iPhone 瀏覽器 / App 內置瀏覽器裏不能蓋章，要先加到主畫面。 原因：iPhone Safari 裏長按紙面會被系統搶走（Chris 2026-11-20 試過蓋不成）； 而且瀏覽器和主畫面 App 分開存印章，在瀏覽器裏蓋了也帶不過去。 安卓 Chrome 的瀏覽器和主畫面 App 共用儲存，照常可以蓋。 |
 | `src/components/DistrictSheet.tsx` | 4 KB | 93 | 區詳情：這個區的景點。蓋過章的左邊是最近那一枚（照蓋的角度），按一下跳到印章冊那一頁；沒去過的是虛線章位，右邊「帶我去」導航 |
 | `src/components/Dots.tsx` | 441 B | 13 | 一排小格：每格一個景點，蓋過的塗上該區的進度色 |
+| `src/components/FriendsSheet.tsx` | 14 KB | 416 | 朋友（M5）：地圖頁下面「朋友」打開的面板。   · 還沒開始：一張「朋友看到的你」，填了名字就開始   · 開始了：每人一張小地圖（自己排第一，其他照加入的先後，不排名），最後一格虛線是「邀請朋友」   · 收到邀請（按了朋友的連結、或者貼了邀請碼）：先看到是誰，再按「加朋友」 iPhone 的瀏覽器和主畫面 App 分開存東西：在瀏覽器裏只給邀請碼，叫人從主畫面打開再貼。 |
 | `src/components/HKMap.tsx` | 9 KB | 202 | 全港 18 區 SVG 地圖：三墨上色（墨藍深淺 = 進度，集齊才印泥紅）、選中描邊、配合 useMapZoom |
 | `src/components/InstallHint.tsx` | 3 KB | 70 | 教用戶把 App 加到主畫面的那幾句話（按手機類型不同） |
 | `src/components/PageTurn.tsx` | 16 KB | 362 | 印章冊的翻頁（2026-12-13 Chris：原來整張轉身的翻法太草率，要像真的翻書）。 章那一頁的右下角平時微微摺起；手指拉住它，紙就跟着手卷起、翻過去，下面是紀念冊那一頁； 放手時拉過了一半（或者用力一揮）就翻過去，不然輕輕落回原位。按一下紙角也會自己翻。 紙角向哪裏拉都跟着手（2026-12-13 Chris：向下拉也要摺，手指拉出紙、拉到螢幕底都照樣跟）； |
@@ -524,28 +525,30 @@
 | `src/data/hkmap.json` | 178 KB | 1 | 由 npm run map 生成：18 區 SVG 路徑（由地方拼成、已裁海面、投影）、每區的地方、每個景點在哪個地方、投影參數；App 直接 import |
 | `src/data/places.json` | 293 KB | 1 | 由 npm run map 生成：152 個地方的 SVG 路徑（同一投影）；App 用到時才動態載入（src/lib/places.ts） |
 | `src/data/share-art.json` | 20 KB | 1570 |  |
-| `src/index.css` | 634 B | 17 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
+| `src/index.css` | 666 B | 18 | 全部樣式（三墨顏色變量、各頁面、雷達、蓋章頁、印章冊） |
 | `src/lib/album.ts` | 15 KB | 345 | 紀念冊那一頁怎樣擺相片（2026-12-13 Chris：相片直接鋪在紙上，像真的相簿，不要小格子、不要框）。 一張放正中；兩張左右岔開（左邊朝左上斜、右邊朝右上斜）；再多就按固定的位置擺開，每張有少少歪、少少錯開， 但不會亂：位置是按張數定好的，歪多少由相片編號算出來（每次打開都一樣，不會跳）。 座標用紙的邏輯尺寸（PAPER_W × PAPER_H，跟章一樣），畫的時候整張縮放。 |
 | `src/lib/backfill.ts` | 8 KB | 165 | 補錄以前去過的地方（M4，2026-11-24 朋友提議、Chris 定方向；2026-12-13 做）： 用戶在相簿裏揀以前在外面拍的相 → 讀相片的拍攝時間和位置（exif.ts）→ 位置落在景點範圍裏，就算去過。   · 補錄章：虛線、寫「補錄」、不佔 No.，日子是相片拍攝的那天；一個景點最多一個，已經現場蓋過章的不用補錄 |
-| `src/lib/backup.ts` | 16 KB | 347 | 備份：把手機裏的章導出成一個檔案；換手機、清了瀏覽器資料、或者把 iPhone Safari 裏蓋的章搬到主畫面 App 時，再導入。 |
+| `src/lib/backup.ts` | 16 KB | 355 | 備份：把手機裏的章導出成一個檔案；換手機、清了瀏覽器資料、或者把 iPhone Safari 裏蓋的章搬到主畫面 App 時，再導入。 |
 | `src/lib/book.ts` | 4 KB | 105 | 印章冊：每個景點一頁，章按蓋的時候在紙上的位置（px / py / rot）重現。 |
 | `src/lib/catalog.ts` | 2 KB | 68 | 靜態資料：景點、區、地方的名字和形狀（打包時就定好，App 運行時不會變）。 這裏不讀手機裏的章、不管測試模式——那些在 progress.ts。 想改「有哪些景點 / 區 / 地方」就改 data/ 和 tools/，這個檔案只是把生成好的數據交給 App。 |
 | `src/lib/db.ts` | 5 KB | 102 | 手機裏的數據庫（IndexedDB）：印章（stamps）、點亮的地方（lit）、紀念冊的相片（photos）和相片的位置（places）。不上網。 |
 | `src/lib/exif.ts` | 5 KB | 125 | 讀照片裏的拍攝時間和位置（EXIF），補錄以前去過的地方用（M4）。全部在手機裏讀，不上傳、不存相片。 |
 | `src/lib/face.ts` | 2 KB | 48 | 章面上寫甚麼（區名、日子、No.、景點名、圖案）：從一枚章的記錄算出來。 畫法在 components/StampArt.tsx；這裏只管「寫甚麼字」，印章冊、蓋章頁、預覽頁都用同一套。 |
 | `src/lib/format.ts` | 340 B | 7 | 「11.19」這種月·日寫法（香港時間） |
+| `src/lib/friends.ts` | 13 KB | 344 | 朋友（M5）：互相看「點亮了哪些區」。伺服器那邊的規矩在 supabase/setup.sql。 |
+| `src/lib/friendsConfig.ts` | 636 B | 7 | 朋友功能（M5）用的 Supabase 項目。url 空着 = 整個功能不出現（截圖模式 ?mock=1 除外，用假朋友）。 開通的步驟見 supabase/README.md。這條 key 是 publishable key，本來就是公開的（任何人打開網頁都看得到）： 能做甚麼由 supabase/setup.sql 管，不靠藏着它。**絕不可以放 secret / service_role k |
 | `src/lib/install.ts` | 3 KB | 84 | 「加到主畫面」：判斷現在是不是從主畫面打開、是甚麼手機，安卓 Chrome 還可以直接彈出安裝框。 |
 | `src/lib/lit.ts` | 4 KB | 121 | 點亮的地方（M3，2026-11-20 Chris 定「選 B」）： 按首頁正中那一點讀位置時，人在哪一個「地方」就順手點亮那一塊——不加按鈕、不加字，地圖上悄悄變色。 蓋章仍是唯一的儀式；蓋了章，景點所在的地方也算亮（那部分由章推出來，見 districts.ts，不另外存）。 |
 | `src/lib/locate.ts` | 5 KB | 117 | 讀位置：只在用戶按首頁正中那一點時開始，一次最多 10 秒，不在背景追蹤。 |
 | `src/lib/mapSeen.ts` | 1 KB | 30 | 地圖上「新亮的地方」：上次打開地圖之後才亮的地方，這次打開地圖時那一塊墨暈開一次（只一次）。 跟事件掛鈎（真的點亮了新地方），不是每次點區都播（2026-12-10 決定不做霧時說好的）。 只記在這部手機（localStorage）；從沒記過（第一次打開地圖、舊版升上來）就甚麼都不播，免得整張地圖一起暈開。 |
-| `src/lib/mockData.ts` | 3 KB | 77 | 設計稿截圖用的一套假印章（網址加 ?mock=1）。不會寫進手機。 |
+| `src/lib/mockData.ts` | 3 KB | 84 | 設計稿截圖用的一套假印章（網址加 ?mock=1）。不會寫進手機。 |
 | `src/lib/nav.ts` | 1 KB | 41 | 跨分頁跳轉：例如在區詳情按一個蓋過章的景點，跳到印章冊的那一頁；首頁的備份提示跳到「我的」頁的備份 |
 | `src/lib/pageTurn.ts` | 7 KB | 166 | 翻頁的幾何（印章冊：章那一頁翻過去，下面是紀念冊那一頁；2026-12-13 Chris 要「真實翻書」，取代原來的整張轉身）。 |
 | `src/lib/photos.ts` | 14 KB | 396 | 紀念冊的相片（M4，2026-11-24 朋友提議；2026-12-13 做，用 Claude 推薦的乙「背面」：印章冊那一頁翻到背面放相）。 |
 | `src/lib/pictos-traced.ts` | 177 KB | 91 | 自動生成（node tools/trace-picto.mjs …），不要手改：由 design/gemini/out/sNNN.jpg 描出來的景點專屬圖案。 路徑在 100 × 100 的格子裏，跟 pictos.ts 的通用圖案一樣用粗細一樣的線畫。 |
 | `src/lib/pictos.ts` | 5 KB | 70 | 章面左邊的簡筆圖案（100 × 100 的格子，只用線條，章面上縮小到約 66 像素）。 |
 | `src/lib/places.ts` | 4 KB | 108 | 「地方」的形狀（M3）：判斷手機讀到的位置在哪個地方。 |
-| `src/lib/progress.ts` | 4 KB | 96 | 收集進度：按手機裏的章和點亮的地方，算出每區亮了多少、集了幾個章。 規則（甚麼算亮、幾成算深色、測試章算不算）全部在這個檔案，改規則只改這裏。 |
+| `src/lib/progress.ts` | 4 KB | 99 | 收集進度：按手機裏的章和點亮的地方，算出每區亮了多少、集了幾個章。 規則（甚麼算亮、幾成算深色、測試章算不算）全部在這個檔案，改規則只改這裏。 |
 | `src/lib/radar.ts` | 8 KB | 179 | 首頁「雷達」的計算：讀到位置之後，最近的 10 個景點放在紙上哪裏。 |
 | `src/lib/range.ts` | 5 KB | 106 | 「站在這裏算不算到了」：算一個位置離景點的可蓋章範圍有多遠 |
 | `src/lib/shareArt.ts` | 5 KB | 138 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片；審美和配色要高級）。 插畫由 Gemini 畫（白底、9:16、中間留白），tools/make-share-art.mjs 轉成透明底的 public/share-art/sNNN.webp， 並量好中間空位（src/data/share-art.json）。這裏：紙 → 相片 → 插 |
@@ -568,7 +571,7 @@
 | `src/pages/here/text.ts` | 2 KB | 30 | 首頁上的文字：讀不到位置的原因、時間、距離。改字只改這裏。 |
 | `src/pages/here/useEmerge.ts` | 3 KB | 57 | 首頁雷達的浮現動畫（像雷達找到東西）：一圈波紋從正中慢慢掃出去，掃到哪個章，那個章就在原地從紙底下慢慢透出來 （由淡到濃、由模糊到清楚，位置一點都不動），不飛、不彈、不往上移。近的先出現。 只管動畫；章放在哪裏由 lib/radar.ts 決定。 |
 | `src/pages/HerePage.tsx` | 13 KB | 263 | 首頁「蓋章」（2026-11-20 Chris 定稿，取代舊的「我在哪」卡片） |
-| `src/pages/MapPage.tsx` | 7 KB | 187 | 「地圖」分頁：18 區地圖、港島 / 九龍 / 新界分組、區詳情；加到主畫面和備份提示也在這頁 |
+| `src/pages/MapPage.tsx` | 8 KB | 195 | 「地圖」分頁：18 區地圖、港島 / 九龍 / 新界分組、區詳情；加到主畫面和備份提示也在這頁 |
 | `src/pages/MePage.tsx` | 8 KB | 203 |  |
 | `src/pages/StampPreview.tsx` | 4 KB | 71 | 內部頁（網址 ?stamps=preview，App 裏沒有入口）： 1. 每個景點的專屬圖案（Gemini 畫的圖描成線條，tools/trace-picto.mjs），放在真的章面上看效果——還沒用在正式的章上 2. 8 個按類型的通用圖案（現在正式的章用的） |
 | `src/pop/engine.ts` | 35 KB | 892 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
@@ -583,6 +586,7 @@
 | `src/styles/base.css` | 3 KB | 144 | 顏色（三墨規則）、字體、紙紋、護照抬頭——全 App 共用 |
 | `src/styles/book.css` | 6 KB | 356 | 印章冊、區詳情裏的小章 |
 | `src/styles/common.css` | 2 KB | 140 | 底部分頁、加到主畫面提示、按鈕——幾個頁面共用 |
+| `src/styles/friends.css` | 4 KB | 207 | 朋友（M5）的面板 |
 | `src/styles/home.css` | 8 KB | 397 | 首頁「蓋章」：雷達、長條章、小卡片 |
 | `src/styles/links.css` | 588 B | 26 | 「帶我去 ›」連結、加大點擊範圍——幾個頁面共用 |
 | `src/styles/map.css` | 6 KB | 282 | 地圖頁：全港地圖、選中、亮了的地方、撥雲見霧、港島 / 九龍 / 新界分組 |
@@ -594,12 +598,22 @@
 | `src/styles/stamp.css` | 6 KB | 362 | 蓋章頁、章面圖案預覽 |
 | `src/vite-env.d.ts` | 134 B | 3 | 打包時寫進去的版本標記，例如「b51c252 · 11.19 21:30」（見 vite.config.ts） |
 
+## supabase/
+
+| 文件 | 大小 | 行數 | 用途 |
+|---|---|---|---|
+| `supabase/keep-alive.yml` | 801 B | 21 | 朋友功能開通時，把這個檔案搬到 .github/workflows/，並填上下面兩個值（publishable key 本來就是公開的）。 免費的 Supabase 項目太久沒有人用（約七日）會自動暫停，所以每星期叫它兩次。 注意：GitHub 對公開倉庫的定時任務，60 日沒有新提交會自動停掉，到時 GitHub 會發電郵，按一下就恢復。 |
+| `supabase/README.md` | 3 KB | 38 | 朋友功能（M5）：開通步驟 |
+| `supabase/setup.sql` | 10 KB |  |  |
+
 ## tests/
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `tests/data.test.mjs` | 11 KB | 202 | 自動測試：存章、數據庫升級、備份還原 |
-| `tests/phone.mjs` | 4 KB | 91 | 測試用的「假手機」：模擬數據庫 + 載入 src/lib 真正的代碼 |
+| `tests/data.test.mjs` | 12 KB | 222 | 自動測試：存章、數據庫升級、備份還原 |
+| `tests/friends-db.mjs` | 2 KB | 33 | 朋友功能（M5）的「假 Supabase」：真的 Postgres（PGlite，WebAssembly 版，只在電腦上跑）+ supabase/setup.sql 原封不動。 自動測試（tests/friends.test.mjs）和本機試用的伺服器（tools/friends-server.mjs）都用它。 |
+| `tests/friends.test.mjs` | 17 KB | 318 | 朋友（M5）：伺服器那邊的規矩（supabase/setup.sql，用真的 Postgres 跑）和手機那邊的行為（src/lib/friends.ts） |
+| `tests/phone.mjs` | 4 KB | 97 | 測試用的「假手機」：模擬數據庫 + 載入 src/lib 真正的代碼 |
 | `tests/range.test.mjs` | 4 KB | 69 | 自動測試：「到了沒有」的範圍，87 個景點逐個核對 |
 
 ## tools/
@@ -610,10 +624,12 @@
 | `tools/build-places.mjs` | 5 KB | 96 | 生成「地方」（M3）：2019 年區議會選區 − 海面，按 data/places.csv 合併成香港人熟悉的地名 |
 | `tools/build-spots.mjs` | 8 KB | 162 | 生成景點數據：data/spots.csv → data/spots.json（App 用）+ public/check/data.js（核對頁用） |
 | `tools/check-deps.mjs` | 3 KB | 76 | 檢查代碼的分層有沒有被打亂（npm run check、npm run build 都會先跑它）。 目的：每個功能可以獨立修改，不會「牽一髮動全身」。規則：   1. src/lib（數據、規則、計算）不可以 import 畫面（src/components、src/pages）   2. src/components（共用的畫面零件）不可以 import 頁面（src/pages） |
+| `tools/check-friends.mjs` | 2 KB | 45 | 朋友功能（M5）開通後、或者改了 supabase/setup.sql 之後，對着真的 Supabase 走一遍。   node tools/check-friends.mjs <Project URL> <publishable key> 開兩個臨時的人 → 互加 → 看得到對方 → 移除 → 兩個都刪掉（不留東西）；順便確認直接讀表讀不到。 |
 | `tools/check-spots.mjs` | 5 KB | 79 | 上線前的數據檢查（不用上網）：spots.csv 和 App 用的 spots.json、核對頁的 data.js 必須對得上。 改了 CSV 卻忘了跑 npm run spots、區名打錯字、座標打錯……都會在這裏擋下來，部署直接失敗。 用法：npm run check（npm run build 也會先跑它） |
 | `tools/coast-lib.mjs` | 3 KB | 60 | 香港的陸地輪廓（OpenStreetMap 海岸線連成的多邊形），用來把區界 / 選區界的海面裁掉。 build-map.mjs（18 區）和 build-places.mjs（地方）共用，保證兩張圖的海岸線一模一樣。 海岸線緩存在 tools/.cache/osm-coastline.json（不入庫，沒有會自動下載）。 |
 | `tools/decode_echarts_map.py` | 1 KB | 26 | 解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用 |
 | `tools/find-spots.mjs` | 5 KB | 97 | 景點核對（第一步：找候選） 對 spots.csv 的每個景點，在現有座標附近約 5 公里內，用 OpenStreetMap 的地名搜索（Nominatim）找同名地點， 列出候選（名字、類型、位置、離現有座標多遠），寫到 tools/.cache/spot-candidates.json。 只用來幫 Claude 人手挑選正確的地點，不直接改數據。 |
+| `tools/friends-server.mjs` | 2 KB | 41 | 朋友功能（M5）的本機試用：假 Supabase（真的 Postgres，見 tests/friends-db.mjs）+ 開發伺服器，資料只在記憶體裏，關掉就沒有。   npm run friends        → http://localhost:5174/ ，朋友功能是開着的；http://b.localhost:5174/ 是另一部手機（分開存） |
 | `tools/gen-files-doc.mjs` | 9 KB | 129 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs |
 | `tools/make-share-art.mjs` | 13 KB | 244 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊） 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖， |
 | `tools/make-test-photo.mjs` | 4 KB | 86 | 做一張帶拍攝時間和 GPS 的測試相（JPEG），試「補錄以前去過的地方」用（不用真的出門拍相）。 用法：node tools/make-test-photo.mjs 輸出.jpg 緯度 經度 "2026:12:11 12:42:58" [誤差米]       緯度寫 none 就做一張沒有位置的相。 |

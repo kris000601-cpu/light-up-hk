@@ -199,3 +199,23 @@ test('只有補錄章刪得到；現場蓋的章刪不走', async () => {
   await p.backfill.deleteBackfill({ ...all.find((s) => s.spotId === 's001'), backfill: true })
   assert.equal((await p.rows('stamps')).length, 3)
 })
+
+test('朋友的身份跟着備份走：新手機拿回來；已經有身份的不蓋掉；沒有或壞了都不影響還原', async () => {
+  const me = { secret: 'a'.repeat(43), name: '阿明' }
+  const p = await usedPhone()
+  assert.ok(!('friends' in JSON.parse(await (await exportFrom(p)).text())), '沒用過朋友功能：備份裏沒有這一項')
+  p.friends.restoreIdentity(me)
+  const f = await exportFrom(p)
+  const q = await newPhone()
+  const d = await q.backup.readBackup(f)
+  assert.deepEqual(d.friends, me)
+  assert.equal(q.friends.restoreIdentity(d.friends), true)
+  assert.deepEqual(q.friends.friendIdentity(), me)
+  assert.equal(q.friends.restoreIdentity({ secret: 'b'.repeat(43), name: '別人' }), false)
+  assert.deepEqual(q.friends.friendIdentity(), me)
+  const good = JSON.parse(await f.text())
+  for (const bad of [null, 1, {}, { secret: 'x', name: 'x' }, { ...me, name: ' ' }]) {
+    const r = await q.backup.readBackup(file({ ...good, friends: bad }))
+    assert.deepEqual([r.friends, r.stamps.length], [null, 4])
+  }
+})

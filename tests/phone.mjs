@@ -49,29 +49,35 @@ async function boot() {
   runner ??= createServerModuleRunner(server.environments.ssr, { hmr: false })
 }
 
+/** 關掉 App 再打開：數據照舊，代碼全新載入 */
+export const reopen = (phone) => newPhone(null, phone)
+
 export async function closePhone() {
   await runner?.close()
   await server?.close()
 }
 
-/** 一部新手機。old(factory)：App 打開之前先放進舊版數據庫（測升級用） */
-export async function newPhone(old) {
+/** 一部新手機。old(factory)：App 打開之前先放進舊版數據庫（測升級用）；same：不是新手機，是關掉 App 再打開（數據照舊） */
+export async function newPhone(old, same) {
   await boot()
-  const idb = new fake.IDBFactory()
+  const idb = same?.idb ?? new fake.IDBFactory()
   put('indexedDB', idb)
-  const store = new Map()
-  put('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) })
+  const store = same?.saved ?? new Map()
+  const ls = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) }
+  put('localStorage', ls)
   put('sessionStorage', g.localStorage)
   await old?.(idb)
   runner.clearCache()
   const load = (n) => runner.import(`/src/lib/${n}.ts`)
-  const [db, stamps, lit, backup, photos, backfill, testData, range, catalog] = await Promise.all(
-    ['db', 'stamps', 'lit', 'backup', 'photos', 'backfill', 'testData', 'range', 'catalog'].map(load),
+  const [db, stamps, lit, backup, photos, backfill, testData, range, catalog, friends] = await Promise.all(
+    ['db', 'stamps', 'lit', 'backup', 'photos', 'backfill', 'testData', 'range', 'catalog', 'friends'].map(load),
   )
   /** 直接看數據庫裏某個表有甚麼（不經 App 的記憶體） */
   const rows = (name) => db.transact([name], 'readonly', ([s], done) => { s.getAll().onsuccess = (e) => done(e.target.result) })
   const write = (name, list) => db.transact([name], 'readwrite', ([s], done) => { done(); for (const x of list) s.put(x) })
-  return { idb, db, stamps, lit, backup, photos, backfill, testData, range, catalog, rows, write }
+  /** 同一個測試裏有幾部手機時：輪到這部用（它自己的 localStorage 和數據庫） */
+  const use = () => { put('localStorage', ls); put('indexedDB', idb) }
+  return { idb, db, stamps, lit, backup, photos, backfill, testData, range, catalog, friends, rows, write, use, saved: store }
 }
 
 /** 用舊版本的樣子建一個數據庫 */

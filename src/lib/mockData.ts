@@ -74,3 +74,10 @@ export function manyStamps(): Stamp[] {
 export const MOCK_LIT: Lit[] = ['p014', 'p015', 'p016', 'p017', 'p018', 'p019', 'p020', 'p021', 'p022', 'p008', 'p009', 'p011', 'p002', 'p003', 'p032', 'p033', 'p116', 'p120'].map(
   (place, i) => ({ place, at: Date.UTC(2026, 9, 1) + i * 86400e3 }),
 )
+
+/** 假朋友（朋友功能 M5 的截圖） */
+export const MOCK_FRIENDS = [
+  { id: 'm1', name: '阿明', lit: 'ABCDEFJKQRT', full: 'AB' },
+  { id: 'm2', name: '小美', lit: 'EFGH', full: '' },
+  { id: 'm3', name: 'Jason', lit: 'KLMNPQRST', full: 'NT' },
+]

@@ -8,8 +8,11 @@
 // v3（M4，2026-12-13）章可以是「補錄章」（backfill: true，no 是 0）。舊的 v1、v2 檔案照樣能還原；
 // 舊版 App 讀到 v3 會說「來自較新版本」（不然它會把補錄章當成壞資料）。
 // v4（M4，2026-12-13）加上紀念冊的相片（photos：base64 JPEG）；沒有相片的備份也是 v4。
+// 2026-12-28（M5）起可以多一個 friends（朋友功能的身份：密鑰 + 名字），用過朋友功能的才有。不升版本號：
+// 舊版 App 不認得它就略過，章照樣還原得到——比整份拒絕好。
 import { useSyncExternalStore } from 'react'
 import { LIT, MOCK, STAMPS, transact } from './db'
+import { cleanIdentity, friendIdentity, type FriendIdentity } from './friends'
 import { isIOS } from './install'
 import { mergeLit, reloadLit, type Lit } from './lit'
 import { reloadStamps, requestPersist, stampsMocked, takesNo, type Stamp } from './stamps'
@@ -31,6 +34,7 @@ const hkDate = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asi
  */
 export function makeBackup(stamps: Stamp[], lit: Lit[], photos: BackupPhoto[] = []) {
   const now = Date.now()
+  const friends = friendIdentity()
   const head = {
     format: FORMAT,
     version: VERSION,
@@ -39,6 +43,7 @@ export function makeBackup(stamps: Stamp[], lit: Lit[], photos: BackupPhoto[] = 
     count: stamps.length,
     stamps: stamps.map(({ id: _id, ...rest }) => rest),
     lit: lit.map((x) => (x.test ? { place: x.place, at: x.at, test: true } : { place: x.place, at: x.at })),
+    ...(friends && { friends }),
   }
   const text = JSON.stringify(head, null, 1)
   const parts = [text.slice(0, text.lastIndexOf('}')).trimEnd(), ',\n "photos": [']
@@ -121,6 +126,8 @@ export interface BackupData {
   lit: Lit[]
   /** v4 起：紀念冊的相片 */
   photos: BackupPhoto[]
+  /** 朋友功能的身份（沒用過、或者壞了 = null，不影響還原其他東西） */
+  friends: FriendIdentity | null
 }
 
 /** 檢查一張相片的記錄 */
@@ -148,7 +155,7 @@ export async function readBackup(file: File): Promise<BackupData> {
   } catch {
     throw 'notOurs' satisfies BackupError
   }
-  const d = data as { format?: unknown; version?: unknown; stamps?: unknown; lit?: unknown; photos?: unknown }
+  const d = data as { format?: unknown; version?: unknown; stamps?: unknown; lit?: unknown; photos?: unknown; friends?: unknown }
   if (!d || d.format !== FORMAT || !Array.isArray(d.stamps)) throw 'notOurs' satisfies BackupError
   if (typeof d.version !== 'number' || !Number.isFinite(d.version) || d.version < 1) throw 'notOurs' satisfies BackupError
   if (d.version > VERSION) throw 'newer' satisfies BackupError
@@ -171,6 +178,7 @@ export async function readBackup(file: File): Promise<BackupData> {
     stamps: (list as BackupStamp[]).filter((s) => !seen.has(s.uid) && seen.add(s.uid)),
     lit: [...byPlace.values()],
     photos: (photos as BackupPhoto[]).filter((p) => !seenPhoto.has(p.uid) && seenPhoto.add(p.uid)),
+    friends: cleanIdentity(d.friends),
   }
 }
 

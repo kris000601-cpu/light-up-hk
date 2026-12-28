@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { DISTRICT_BASE, SPOT_PLACE, type DistrictBase, type Region } from './catalog'
 import { reloadStamps, useStamps, type Stamp } from './stamps'
 import { useTestMode } from './testMode'
-import { reloadLit, useLit } from './lit'
+import { reloadLit, useLit, type Lit } from './lit'
 
 /** 0 一塊都沒亮 · 1 亮了不到一半 · 2 亮了一半或以上 · 3 全部亮了（M3 起按「地方」算，以前按景點） */
 export type Level = 0 | 1 | 2 | 3
@@ -56,6 +56,14 @@ export function useCountedStamps(): Stamp[] {
   return useMemo(() => (test ? stamps : stamps.filter((s) => !s.test)), [stamps, test])
 }
 
+/** 亮了的地方（規則見 useLitPlaces）；要不要算測試的，由叫的人先篩走 */
+export function litPlacesOf(stamps: Stamp[], lit: Lit[]): Set<string> {
+  const s = new Set<string>()
+  for (const x of lit) s.add(x.place)
+  for (const x of stamps) if (SPOT_PLACE[x.spotId]) s.add(SPOT_PLACE[x.spotId])
+  return s
+}
+
 /**
  * 亮了的地方：在首頁按點時亮的（測試的只在測試模式開着時算）+ 蓋過章的景點所在的地方。
  * 後者由章推出來、不另外存：以前（M3 之前）蓋的章也照樣點亮。
@@ -64,12 +72,7 @@ export function useLitPlaces(): Set<string> {
   const stamps = useCountedStamps()
   const { lit } = useLit()
   const test = useTestMode()
-  return useMemo(() => {
-    const s = new Set<string>()
-    for (const x of lit) if (test || !x.test) s.add(x.place)
-    for (const x of stamps) if (SPOT_PLACE[x.spotId]) s.add(SPOT_PLACE[x.spotId])
-    return s
-  }, [stamps, lit, test])
+  return useMemo(() => litPlacesOf(stamps, test ? lit : lit.filter((x) => !x.test)), [stamps, lit, test])
 }
 
 /** 各區（含進度），印章或點亮的地方一變就重算 */

@@ -1,6 +1,7 @@
 // 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。
 import { useEffect, useRef, useState } from 'react'
 import { hideBackupHint, backupHintHidden, importBackup, markBackedUp, planImport, readBackup, saveBackup, useLastBackup, type BackupError, type BackupStamp } from '../lib/backup'
+import { friendIdentity, restoreIdentity, type FriendIdentity } from '../lib/friends'
 import { reloadLit, useLit, type Lit } from '../lib/lit'
 import { isIOS } from '../lib/install'
 import { clearNav, navigate, useNavRequest } from '../lib/nav'
@@ -47,6 +48,8 @@ interface Pending {
   photos: BackupPhoto[]
   /** 其中手機裏還沒有的 */
   newPhotos: number
+  /** 朋友功能的身份：備份裏有、這部手機還沒有才會加回來 */
+  friends: FriendIdentity | null
 }
 
 /** 「我的」頁：備份卡 */
@@ -129,7 +132,7 @@ export function BackupCard() {
       const have = incoming.photos.length ? await photoUids().catch(() => new Set<string>()) : new Set<string>()
       const plan = planImport(stamps, lit, incoming, have)
       const times = [...incoming.stamps, ...incoming.lit].map((s) => s.at)
-      setPending({ name: f.name, total: incoming.stamps.length, places: incoming.lit.length, from: Math.min(...times), to: Math.max(...times), ...plan, photos: incoming.photos })
+      setPending({ name: f.name, total: incoming.stamps.length, places: incoming.lit.length, from: Math.min(...times), to: Math.max(...times), ...plan, photos: incoming.photos, friends: friendIdentity() ? null : incoming.friends })
     } catch (e) {
       setMsg({ ok: false, text: ERRORS[(e as BackupError) in ERRORS ? (e as BackupError) : 'notOurs'] })
     } finally {
@@ -143,8 +146,9 @@ export function BackupCard() {
     setBusy(true)
     try {
       const r = await importBackup(pending.fresh, pending.lit, pending.photos)
+      const friends = restoreIdentity(pending.friends)
       setPending(null)
-      const parts = [r.added ? `${r.added} 個章` : '', r.places ? `${r.places} 個地方` : '', r.photos ? `${r.photos} 張相片` : ''].filter(Boolean)
+      const parts = [r.added ? `${r.added} 個章` : '', r.places ? `${r.places} 個地方` : '', r.photos ? `${r.photos} 張相片` : '', friends ? '你的朋友' : ''].filter(Boolean)
       setMsg({
         ok: !r.photosFailed,
         text:
@@ -212,7 +216,7 @@ export function BackupCard() {
               連 {pending.photos.length} 張相片{pending.newPhotos < pending.photos.length ? `（手機裏已經有 ${pending.photos.length - pending.newPhotos} 張）` : ''}。
             </p>
           )}
-          {pending.fresh.length || pending.newPlaces || pending.newPhotos ? (
+          {pending.fresh.length || pending.newPlaces || pending.newPhotos || pending.friends ? (
             <>
               <p>
                 {pending.fresh.length ? (
@@ -222,14 +226,16 @@ export function BackupCard() {
                   </>
                 ) : pending.newPlaces ? (
                   <>章手機裏全部都有了，會加入 <b>{pending.newPlaces}</b> 個亮了的地方。</>
-                ) : (
+                ) : pending.newPhotos ? (
                   <>章和地方手機裏全部都有了，會加回 <b>{pending.newPhotos}</b> 張相片。</>
+                ) : (
+                  <>章和地方手機裏全部都有了，會加回你的朋友。</>
                 )}
                 {pending.renumber ? '兩邊的章都從 No.1 數起，合併後會按蓋章日子重新編號；章本身不會刪走。' : '手機裏現有的章不會改動。'}
               </p>
               <div className="backup-btns">
                 <button type="button" className="btn-primary" disabled={busy} onClick={doImport}>
-                  {pending.fresh.length ? `加入 ${pending.fresh.length} 個章` : pending.newPlaces ? `加入 ${pending.newPlaces} 個地方` : `加回 ${pending.newPhotos} 張相片`}
+                  {pending.fresh.length ? `加入 ${pending.fresh.length} 個章` : pending.newPlaces ? `加入 ${pending.newPlaces} 個地方` : pending.newPhotos ? `加回 ${pending.newPhotos} 張相片` : '加回朋友'}
                 </button>
                 <button type="button" className="btn-small" disabled={busy} onClick={() => setPending(null)}>
                   取消

@@ -12,6 +12,7 @@ import { REGIONS, SPOT_BY_ID, type Region } from '../lib/catalog'
 import { regionSummary, summary, useCountedStamps, useDistricts, useLitPlaces, type District, reloadProgress, useProgressReady } from '../lib/progress'
 import { useLit } from '../lib/lit'
 import { useTestMode } from '../lib/testMode'
+import { FRIENDS_ON } from '../lib/friends'
 import { monthDay } from '../lib/format'
 import { useStamps } from '../lib/stamps'
 
@@ -27,7 +28,7 @@ const params = new URLSearchParams(window.location.search)
 const initial = params.get('d')
 const initialRegion = (REGIONS as string[]).includes(params.get('region') ?? '') ? (params.get('region') as Region) : null
 
-export function MapPage() {
+export function MapPage({ onFriends }: { onFriends: () => void }) {
   // 只記住區的代號：印章一變，區的進度會重算，要拿新的那份
   const [selCode, setSelCode] = useState<string | null>(initial)
   const [region, setRegion] = useState<Region | null>(initialRegion)
@@ -148,11 +149,18 @@ export function MapPage() {
       </div>
 
       {/* 一塊都沒亮時沒有東西好分享（全是 0 的卡片），等亮了第一塊才出現 */}
-      {ready && s.places > 0 && (
-        <button type="button" className="btn-text share-map" onClick={() => setSharing(true)}>
-          分享這張地圖
-        </button>
-      )}
+      <div className="map-links">
+        {FRIENDS_ON && (
+          <button type="button" className="btn-text share-map" onClick={onFriends}>
+            朋友
+          </button>
+        )}
+        {ready && s.places > 0 && (
+          <button type="button" className="btn-text share-map" onClick={() => setSharing(true)}>
+            分享這張地圖
+          </button>
+        )}
+      </div>
 
       <p className="credit">
         區界、地方：選舉管理委員會、民政事務總署（DATA.GOV.HK）；海岸線、景點範圍：

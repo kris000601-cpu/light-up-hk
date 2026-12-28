@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { TabBar } from './components/TabBar'
+import { FriendsSheet } from './components/FriendsSheet'
 import type { Tab } from './lib/nav'
 import { MapPage } from './pages/MapPage'
 import { MePage } from './pages/MePage'
@@ -15,6 +16,7 @@ import { mockLit } from './lib/lit'
 import { clearNav, useNavRequest } from './lib/nav'
 import { loadPlaces } from './lib/places'
 import { takeReopen } from './lib/updates'
+import { FRIENDS_ON, keepFriendsOpen, takeInviteLink, useFriendSync } from './lib/friends'
 
 const params = new URLSearchParams(window.location.search)
 // 內部預覽：網址加 ?stamps=preview 看 8 個章面圖案（App 裏沒有入口）
@@ -35,6 +37,9 @@ const reopen = takeReopen()
 const wantTab = params.get('tab') ?? (params.get('d') ? 'map' : null) ?? reopen
 const TAB0: Tab = wantTab === 'book' || wantTab === 'me' || wantTab === 'map' ? wantTab : 'here'
 
+// 按了朋友傳來的邀請連結（?f=…）：一打開就看到是誰
+const INVITED = takeInviteLink()
+
 export default function App() {
   const [tab, setTab] = useState<Tab>(TAB0)
   // 首頁：一打開只有正中一點，按了讀位置之後（成功或失敗）抬頭和底部導航才浮現；浮現過就不再藏
@@ -46,6 +51,13 @@ export default function App() {
     const t = setTimeout(() => loadPlaces().catch(() => {}), 1500)
     return () => clearTimeout(t)
   }, [])
+  const [friends, setFriends] = useState(INVITED)
+  const openFriends = useCallback(() => setFriends(true), [])
+  const closeFriends = useCallback(() => {
+    setFriends(false)
+    keepFriendsOpen(false)
+  }, [])
+  useFriendSync()
   const nav = useNavRequest()
   useEffect(() => {
     if (!nav) return
@@ -69,11 +81,12 @@ export default function App() {
         <div className="home-slot" hidden={tab !== 'here'}>
           <HerePage active={tab === 'here'} revealed={revealed} onReveal={reveal} />
         </div>
-        {tab === 'map' && <MapPage />}
+        {tab === 'map' && <MapPage onFriends={openFriends} />}
         {tab === 'me' && <MePage />}
         {tab === 'book' && <BookPage />}
       </main>
       <TabBar current={tab} onChange={setTab} hidden={!revealed} />
+      {FRIENDS_ON && <FriendsSheet open={friends} onClose={closeFriends} />}
     </div>
   )
 }

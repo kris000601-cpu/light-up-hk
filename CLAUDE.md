@@ -25,20 +25,20 @@ https://kris000601-cpu.github.io/light-up-hk/ ｜ 倉庫 github.com/kris000601-c
 - 高級感、少文字：用頁面本身引導，不加說明文字、提示、進度條。手勢照手指走，不加限制（像 IG）。不為不現實的場景加功能。
 
 ## 開發
-- Vite 8 + React 19 + TypeScript + vite-plugin-pwa。`npm run dev`、`npm run build`（先核對數據、跑自動測試，再打包；不過就不會上線）、`npm test`（約 3 秒，存儲 / 備份 / 「到了沒有」）。推送 `main` 就自動部署；只改 `docs/`、`design/`、`*.md` 不會部署。
-- 改 `data/spots.csv`（景點以它為準）要跑 `npm run spots`；改景點或地方要跑 `npm run map`；地方核對頁用 `npm run places`。欄位和「範圍」三檔的規則見 ENGINEERING 第 5 節。
+- Vite 8 + React 19 + TypeScript + vite-plugin-pwa。`npm run dev`、`npm run build`（先核對數據、跑自動測試，再打包；不過就不會上線）、`npm test`（約 5 秒，存儲 / 備份 / 「到了沒有」/ 朋友）。推送 `main` 就自動部署；只改 `docs/`、`design/`、`*.md` 不會部署。
+- 改 `data/spots.csv`（景點以它為準）要跑 `npm run spots`；改景點或地方要跑 `npm run map`；地方核對頁用 `npm run places`；朋友功能本機試用 `npm run friends`。欄位和「範圍」三檔的規則見 ENGINEERING 第 5 節。
 - Chris 的電腦開了 Windows「智能應用控制」，會擋沒簽名的原生 `.node` 文件，所以 `package.json` 用 `overrides` 換成 `@rollup/wasm-node`。不要刪，也不要叫他關掉這個安全功能。
 - 做用戶碰得到的新功能或改交互，先用技能 `think-like-user` 想一遍（`~/.claude/skills/think-like-user/`）；改手勢按記憶「手勢測試清單」測。iPhone 的長按、分享選單、動畫細節只有真機測得到，要請 Chris 試時先叫他看「我的」頁版本號。
 - 改了架構、數據格式、存儲，同一個提交裏更新 ENGINEERING 對應章節；新決定短的寫進本文，經過寫進 DECISIONS。
 
-## 現在在哪（2026-12-27）
+## 現在在哪（2026-12-28）
 - [x] **M0** 搭架子（11-17）・**M1** 全港地圖（11-18）・**M2** 蓋章（11-23，朋友試過）・**M3** 152 個「地方」+ 點區推近（12-10，霧不做）
 - [ ] **M4** 補錄、相片、分享
   - [x] 補錄（12-13）：在相簿揀舊相，按相片位置補虛線章。揀相慢是 iPhone 的限制；一鍵導入網頁做不到，已定不做。
   - [x] 照片紀念冊（12-14）：翻紙角到背面，相片像 IG 那樣隨意擺。
   - [ ] 分享（面板 12-16 上線）：**等 Chris 在 iPhone 試**。景點插畫邊框 87 個景點全部畫好（12-28；做法 `design/share-art/README.md`）。用他的 Gemini 之前先問。
   - [ ] 立體書（12-27，M4 以外的試做）：堅尼地城海旁做好了，試看頁 `?pop=s005`，App 裏沒有入口。**等 Chris 在 iPhone 看**，再定放哪、做不做其他景點（做法 `design/popup/README.md`）。
-- [ ] **M5** 朋友（Supabase）：朋友只讀「點亮了哪些區」，不同步精確位置和時間，用行級權限。
+- [ ] **M5** 朋友（12-28 寫好、測好，**未開通**，用戶看不到）：只送名字和亮了哪些區，不送位置和時間；不用帳號。樣子 `?mock=1&tab=map&friends=1`。**等 Chris 看樣子，然後開 Supabase 帳號**（步驟 `supabase/README.md`）。
 - 未決：章面的景點專屬圖案（描線版 `?stamps=preview` 等他看；2026-12-28 重描過，s074、s078 等 10 張重畫好了；s043 待他點頭）；社群相片（要雲端 + 審核，屬 M5）；改名（App Store 已有 ExploreHK）；景點加不加。
 
 ## 已定的設計（細節和理由搜 DECISIONS）
