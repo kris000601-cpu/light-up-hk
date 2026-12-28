@@ -958,15 +958,16 @@ export class PopBook {
       t.addEventListener(k, f as EventListener, o)
       this.off.push(() => t.removeEventListener(k, f as EventListener, o))
     }
-    // 手機：開始只看書上的手指，之後的移動、放手掛在 window（手指滑出去也收到）
+    // 手機：開始只看書上的手指，之後的移動、放手掛在 window（手指滑出去也收到）。
+    // 一定要 capture：PopOver 會停住觸摸事件（不讓印章冊跟着翻頁），不搶先收就只有「按下」，轉不動、放不大
     on(el, 'touchstart', (e: TouchEvent) => {
       if ((e.target as HTMLElement).closest?.('button, a')) return
       if (e.cancelable) e.preventDefault()
       for (const t of e.changedTouches) start(t.identifier, t.clientX, t.clientY)
     }, { passive: false })
-    on(window, 'touchmove', (e: TouchEvent) => { for (const t of e.changedTouches) move(t.identifier, t.clientX, t.clientY) }, { passive: true })
-    on(window, 'touchend', (e: TouchEvent) => { for (const t of e.changedTouches) end(t.identifier) })
-    on(window, 'touchcancel', (e: TouchEvent) => { for (const t of e.changedTouches) end(t.identifier, true) })
+    on(window, 'touchmove', (e: TouchEvent) => { for (const t of e.changedTouches) move(t.identifier, t.clientX, t.clientY) }, { passive: true, capture: true })
+    on(window, 'touchend', (e: TouchEvent) => { for (const t of e.changedTouches) end(t.identifier) }, { capture: true })
+    on(window, 'touchcancel', (e: TouchEvent) => { for (const t of e.changedTouches) end(t.identifier, true) }, { capture: true })
     // 電腦：滑鼠拖、滾輪放大
     on(el, 'mousedown', (e: MouseEvent) => {
       if (e.button || (e.target as HTMLElement).closest?.('button, a')) return

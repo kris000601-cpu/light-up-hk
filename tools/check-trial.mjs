@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
 
 const kids = []
-async function run(name, { old, entry, book, offline }, n) {
+async function run(name, { old, entry, book, offline, play }, n) {
   let root = old ? OLD : NEW
   let down = false
   const srv = http.createServer((q, s) => {
@@ -69,21 +69,52 @@ async function run(name, { old, entry, book, offline }, n) {
     const DOT = `q('button[aria-label^="讀取位置"]')`
     await until(`!location.pathname.includes('try')&&!!${DOT}`, 20000)
     await wait(1500)
+    let first = ''
     if (offline && !LIVE) { // 上網看過一次，斷網再開
       await until(`(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'&&!!navigator.serviceWorker.controller`)
       await ev(`await fetch(location.pathname+'pop/s005/still.webp?v=1')`)
-      await flow()
+      first = (await flow()) + '；斷網後 '
       await wait(2500)
       down = true
       await send('Page.navigate', { url: U + entry })
       await until(`!!${DOT}`)
       await wait(1000)
     }
-    return `${name}：${await flow()}${logs.length ? ' ⚠ ' + logs.join(' / ').slice(0, 300) : ''}`
+    return `${name}：${first}${await flow()}${logs.length ? ' ⚠ ' + logs.join(' / ').slice(0, 300) : ''}`
 
     async function shot(k) {
       const d = (await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).result?.data
       if (d) fs.writeFileSync(path.join(SHOT, `trial-${n}-${k}.jpg`), Buffer.from(d, 'base64'))
+    }
+    // 每個 Chrome 只把玩一次：兩指之後再換頁，隱藏 Chrome 就不再把觸摸送進網頁（跟我們的代碼無關）
+    // 動畫完了之後把玩：一指拖 = 轉，兩指 = 放大，連按兩下 = 還原，按電車 = 再開一圈（引擎的狀態由 ?popdebug=1 露出來）
+    async function hands() {
+      const touch = (type, pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+      const look = () => ev(`const p=window.__pop;return {az:p.az,el:p.el,k:p.k,run:p.running,touching:p.touching}`)
+      const drag = async (from, to) => {
+        await touch('touchStart', from(0))
+        for (let i = 1; i <= 12; i++) { await touch('touchMove', from(i / 12)); await wait(16) }
+        await touch('touchEnd', [])
+        await wait(to ?? 700)
+      }
+      await until(`window.__pop&&!window.__pop.running&&!window.__pop.first`, 20000)
+      await wait(300)
+      await ev(`window.__n=0;window.addEventListener('touchmove',()=>window.__n++,true)`)
+      const a = await look()
+      await drag((k) => [[120 + 150 * k, 420 + 40 * k]])
+      const b = await look()
+      await drag((k) => [[195 - 30 - 70 * k, 420], [195 + 30 + 70 * k, 420]])
+      const c = await look()
+      if (SHOT) await shot('hands')
+      for (let i = 0; i < 2; i++) { await touch('touchStart', [[60, 120]]); await touch('touchEnd', []); await wait(90) }
+      await wait(900)
+      const d = await look()
+      const at = await ev(`const p=window.__pop;for(let y=300;y<760;y+=6)for(let x=20;x<370;x+=6)if(p.hitTram(x,y))return [x,y]`)
+      if (at) { await wait(400); await touch('touchStart', [at]); await touch('touchEnd', []); await wait(400) }
+      const e = await look()
+      const yes = (v) => (v ? '✓' : '✗')
+      if (!(await ev(`return window.__n`))) return '（工具沒把觸摸送進網頁，這次不算）'
+      return `轉${yes(Math.abs(b.az - a.az) > 0.2)} 放大${yes(c.k > b.k * 1.5)} 還原${yes(Math.abs(d.k - 1) < 0.01 && Math.abs(d.az) < 0.01 && c.k > 1.5)} 按電車${yes(e.run)}${e.touching ? '（手指放了，書還以為按着）' : ''}`
     }
     async function flow() {
     STEP(n, '按點 ' + (await ev(`return location.href+' '+!!(${DOT})`)) + ' ' + logs.join('/').slice(0, 300))
@@ -102,6 +133,7 @@ async function run(name, { old, entry, book, offline }, n) {
       await wait(1500)
       if (up && SHOT) { await shot('up'); await wait(11000); await shot('end') }
       const seen = up ? `放手 ${(t1 / 1000).toFixed(1)} 秒內彈開` : `停在蓋章頁，沒有立體書（${await ev(`return q('.sp-stage')?.className+'，立體書元件 '+document.querySelectorAll('.pop-over').length`)}）`
+      const did = up && !down && play === 'stamp' ? '；把玩 ' + (await hands()) : ''
       // 印章冊那一頁
       await send('Page.navigate', { url: 'about:blank' })
       if (down) return seen
@@ -112,12 +144,19 @@ async function run(name, { old, entry, book, offline }, n) {
       await until(`!!q('.pv .paper')`, 5000)
       await wait(800)
       if (SHOT) await shot('book')
+      let play2 = ''
+      if (up && play === 'album') {
+        await press(`q('.pop-sheet')`)
+        await until(`!!q('.pop-over .pop-ready')`)
+        await wait(1200)
+        play2 = '，打開後 ' + (await hands())
+      }
       const page = await ev(`return q('.pop-sheet img')?.naturalWidth?'那一頁是立體書':q('.pv .paper')?'那一頁是章':'沒有那一頁 '+document.body.innerText.slice(0,80)`)
       const dbs = await ev(`return (await indexedDB.databases()).map((d)=>d.name).filter((x)=>x.startsWith('light')).join('、')`)
       await send('Page.navigate', { url: U + entry })
       await until(`!!${DOT}`)
       await wait(800)
-      return `${seen}；印章冊${page}；資料庫 ${dbs}`
+      return `${seen}${did}；印章冊${page}${play2}；資料庫 ${dbs}`
     }
   } finally {
     p.kill()
@@ -127,11 +166,11 @@ async function run(name, { old, entry, book, offline }, n) {
 }
 // 三個情況互不相干，一起跑
 const STEP = process.env.STEP ? (n, m) => console.log(((performance.now() / 1000) | 0) + 's', n, m) : () => {}
-const kill = setTimeout(() => { console.log('超時'); kids.forEach((k) => k.kill()); process.exit(1) }, 60000)
+const kill = setTimeout(() => { console.log('超時'); kids.forEach((k) => k.kill()); process.exit(1) }, 100000)
 const all = [
   ['正式版（存着上一版，經 try.html 換新）', { old: true, entry: 'check/try.html?at=s005' }],
-  ['3D 版（存着上一版正式版）', { old: true, entry: 'check/3d/', book: true }],
-  ['3D 版（第一次開，之後斷網再蓋一次）', { entry: 'check/3d/', book: true, offline: true }],
+  ['3D 版（存着上一版正式版）', { old: true, entry: 'check/3d/?popdebug=1', book: true, play: 'stamp' }],
+  ['3D 版（第一次開，之後斷網再蓋一次）', { entry: 'check/3d/?popdebug=1', book: true, offline: true, play: 'album' }],
 ]
 // ONLY=2 = 只跑第二個（量「放手到彈開」要多久時用：三個一起跑會互相拖慢）
 await Promise.all(all.map(async ([name, o], i) => (process.env.ONLY && +process.env.ONLY !== i + 1) || console.log(await run(name, o, i + 1).catch((e) => `${name}：出錯 ${e.message}`))))
