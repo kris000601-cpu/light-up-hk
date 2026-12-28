@@ -116,9 +116,13 @@
 .pop-over:not(.is-live) > :not(.pop) {
   visibility: hidden;
 }
-/* 封面跟下面那張紙疊得剛剛好，所以放手那一刻快快換上就彈開 */
+/* 3D 那張紙跟下面蓋了章的紙疊得剛剛好：停住那一刻換過去（engine.ts T_HOLD），只覺得旁邊的字慢慢淡掉 */
 .pop-over .pop-canvas {
-  transition: opacity 0.1s linear;
+  transition: opacity 0.3s ease;
+}
+/* 底色等 3D 完全蓋住才鋪上：早了會連章一起淡一淡 */
+.pop-over.is-sheet .pop {
+  transition: background-color 0s linear 0.4s;
 }
 .pop-over.is-live .pop-ready,
 .pop-over.is-live .pop-failed {

@@ -113,7 +113,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
   }
   const [saveError, setSaveError] = useState(false)
 
-  // ---------- 立體書（3D 版）：蓋章 = 打開它。書在後台先造好，存好章、手指一抬起，這張紙就彈開 ----------
+  // ---------- 立體書（3D 版）：蓋章 = 打開它。書在後台先造好，存好章、手指一抬起，這張紙就掀開 ----------
   const hasBook = BOOKS && !!POP[spot.id]
   const [popSound] = useState(() => new PopSound())
   useEffect(() => () => popSound.close(), [popSound])
@@ -395,7 +395,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
       n.style.opacity = '1'
     })
   }
-  // 有立體書：一放手就彈開，看不到變乾；那幾層紋理很重，會拖慢彈開。書沒彈出來才照樣變乾
+  // 有立體書：放手 0.4 秒後就掀開，看不到變乾；那幾層紋理很重，會拖慢動畫。書沒出來才照樣變乾
   useEffect(() => {
     if (!hasBook || !lifted || behind) return
     const t = setTimeout(dryOut, 3000)
@@ -643,7 +643,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
           page={sheet}
           go={lifted && !!saved}
           rest={rest}
-          onLive={() => setTimeout(() => setBehind(true), 160)}
+          onCovered={() => setBehind(true)}
           onClose={back}
         >
           <span className="pop-count">

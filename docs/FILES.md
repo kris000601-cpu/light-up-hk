@@ -283,8 +283,8 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 61 KB | 73 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 68 KB | 456 | 工程交接文檔（主文件） |
+| `docs/DECISIONS.md` | 62 KB | 74 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 69 KB | 457 | 工程交接文檔（主文件） |
 | `docs/FILES.md` | 61 KB | 658 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
@@ -580,11 +580,11 @@
 | `src/pages/MePage.tsx` | 8 KB | 203 |  |
 | `src/pages/StampPreview.tsx` | 4 KB | 71 | 內部頁（網址 ?stamps=preview，App 裏沒有入口）： 1. 每個景點的專屬圖案（Gemini 畫的圖描成線條，tools/trace-picto.mjs），放在真的章面上看效果——還沒用在正式的章上 2. 8 個按類型的通用圖案（現在正式的章用的） |
 | `src/pop/cover.ts` | 3 KB | 81 | 立體書的封面 = 剛才畫面上那一頁紙：同一種紙、章在同一個位置和角度，所以看起來是那一頁自己翻起來 |
-| `src/pop/engine.ts` | 43 KB | 1087 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
+| `src/pop/engine.ts` | 47 KB | 1166 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
 | `src/pop/load.ts` | 775 B | 23 | 立體書引擎（three.js，約 0.6 MB）只在要看立體書時才下載。 這是一個 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用 |
 | `src/pop/paint.ts` | 7 KB | 227 | 立體書裏要寫字的地方（封面、紙條、招牌、路線牌）和幾種小紋理：用 canvas 即場畫，字體跟 App 一樣 |
-| `src/pop/pop.css` | 4 KB | 211 | 立體書：整個畫面就是一張桌面（紙色），書放在上面 |
-| `src/pop/PopOver.tsx` | 5 KB | 144 | 疊在 App 上面的一整屏立體書（只有 3D 版用，見 lib/edition.ts）。兩種用法：   · 蓋章頁：一打開就在後台造好等着（看不見、不接手指）；蓋好（page）、放手（go）那一刻，那張紙彈開   · 印章冊：still = 那一頁的書在畫面上的位置，由那裏長成整個畫面，電車再開一圈 |
+| `src/pop/pop.css` | 4 KB | 215 | 立體書：整個畫面就是一張桌面（紙色），書放在上面 |
+| `src/pop/PopOver.tsx` | 6 KB | 154 | 疊在 App 上面的一整屏立體書（只有 3D 版用，見 lib/edition.ts）。兩種用法：   · 蓋章頁：一打開就在後台造好等着（看不見、不接手指）；蓋好（page）、放手（go）那一刻，那張紙掀開   · 印章冊：still = 那一頁的書在畫面上的位置，由那裏長成整個畫面，電車再開一圈 |
 | `src/pop/PopPage.tsx` | 3 KB | 74 | 印章冊裏的立體書（只有 3D 版）：一張打開好的書的圖 + 書角的郵戳（這次的日子和編號）。按一下就由原位長成整個畫面 |
 | `src/pop/PopView.tsx` | 3 KB | 99 | 一本立體書：合着 → 按一下翻開 → 停在 3D 模型，可以用手指轉。 載入中是紙上一圈圈波紋；手機開不到 3D（或者沒網絡）就顯示那張蠟筆畫，按一下再試。 |
 | `src/pop/size.ts` | 156 B | 4 | 郵戳紙片的圖有多大（engine 先造好空的，cover 之後畫上去，兩邊要一樣大） |

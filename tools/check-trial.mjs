@@ -186,7 +186,7 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
       if (up && SHOT) await shot('pop')
       await wait(1500)
       if (up && SHOT) { await shot('up'); await wait(11000); await shot('end') }
-      const seen = up ? `放手 ${(t1 / 1000).toFixed(1)} 秒內彈開` : `停在蓋章頁，沒有立體書（${await ev(`return q('.sp-stage')?.className+'，立體書元件 '+document.querySelectorAll('.pop-over').length`)}）`
+      const seen = up ? `放手 ${(t1 / 1000).toFixed(1)} 秒內接手` : `停在蓋章頁，沒有立體書（${await ev(`return q('.sp-stage')?.className+'，立體書元件 '+document.querySelectorAll('.pop-over').length`)}）`
       const did = up && !down && play === 'stamp' ? '；把玩 ' + (await hands()) : ''
       // 印章冊那一頁
       await send('Page.navigate', { url: 'about:blank' })

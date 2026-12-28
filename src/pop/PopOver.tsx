@@ -1,5 +1,5 @@
 // 疊在 App 上面的一整屏立體書（只有 3D 版用，見 lib/edition.ts）。兩種用法：
-//   · 蓋章頁：一打開就在後台造好等着（看不見、不接手指）；蓋好（page）、放手（go）那一刻，那張紙彈開
+//   · 蓋章頁：一打開就在後台造好等着（看不見、不接手指）；蓋好（page）、放手（go）那一刻，那張紙掀開
 //   · 印章冊：still = 那一頁的書在畫面上的位置，由那裏長成整個畫面，電車再開一圈
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -22,11 +22,12 @@ interface Props {
   still?: { x: number; y: number; w: number; h: number }
   /** 電車停下之後在最下面淡淡出現 */
   children?: ReactNode
-  onLive?: () => void
+  /** 3D 已經完全蓋住下面那一頁 */
+  onCovered?: () => void
   onClose: () => void
 }
 
-/** 放手之後這麼久還未造好就不彈了：過了一陣才突然跳出來會嚇人 */
+/** 放手之後這麼久還未造好就不掀了：過了一陣才突然跳出來會嚇人 */
 const TOO_LATE = 7000
 const stop = (e: { stopPropagation(): void }) => e.stopPropagation()
 
@@ -47,7 +48,16 @@ export function PopOver(p: Props) {
     const b = book.current
     if (now.current.still || !now.current.go || !b || dressed.current !== b || late.current) return
     setLive(true)
-    now.current.onLive?.()
+    // 下面那一頁等完全蓋住才收起；趁紙還停着做，掀起時就不會頓一頓
+    let done = false
+    const covered = () => {
+      if (done) return
+      done = true
+      now.current.onCovered?.()
+      requestAnimationFrame(() => requestAnimationFrame(() => b.peel()))
+    }
+    root.current?.querySelector('.pop-canvas')?.addEventListener('transitionend', covered, { once: true })
+    setTimeout(covered, 900)
     b.open()
   }, [])
 
@@ -118,7 +128,7 @@ export function PopOver(p: Props) {
     // React 的事件會穿過 portal 傳回印章冊（左右掃 = 翻頁），所以在這裏停住
     <div
       ref={root}
-      className={`pop-over${live ? ' is-live' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`pop-over${p.still ? '' : ' is-sheet'}${live ? ' is-live' : ''}${leaving ? ' is-leaving' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="立體書"

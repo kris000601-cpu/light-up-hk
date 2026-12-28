@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { POP } from './spots'
 import { PopSound } from './sound'
 import { MARK_H, MARK_W } from './size'
+import { Sheet, skySheet, type Curl } from './sheet'
 import { coverCanvas, destCanvas, edgeCanvas, flipped, fontsReady, glowCanvas, hubCanvas, labelCanvas, signCanvas, stopCanvas } from './paint'
 
 type Path = { spur: [number, number, number, number][]; spurLen: number; join: number; r: number; cx: number; cy1: number; cy2: number }
@@ -31,14 +32,17 @@ const STREET = new Vector3(-1.5, 1.1, 2.6)
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+const smooth = (t: number) => t * t * (3 - 2 * t)
 const swing = (t: number) => (1 - Math.cos(Math.PI * t)) / 2
 const outCubic = (t: number) => 1 - (1 - t) ** 3
 const outBack = (t: number, s = 1.25) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2
 
 // 時間表（秒）
 const T_COVER = 1.5 // 封面掀起
-const T_LEAD = 1.5 // 由蓋章那一頁彈開：鏡頭同時由正上方轉到書前面
-const T_SNAP = 0.95 // 彈開比平時翻開快
+// 由蓋章那一頁掀開（Chris 2026-12-28 選的「掀開」）：停一停 → 紙由手指那邊捲起、翻過去 → 背面就是天空，定住 → 一層層立起
+const T_HOLD = 0.36 // 甚麼都不動，看清楚自己蓋的章；畫面也趁這時由蓋章頁換成 3D
+const T_LAND = 1.7 // 紙翻過去、立直，換成書的硬背板
+const T_LATE = 0.5 // 之後的事（電車、鏡頭）全部順延
 const T_MARK = 0.24 // 郵戳落下
 const T_POP = 0.62 // 第一片紙開始立
 const T_SPAN = 2.5 // 各片先後相差
@@ -136,6 +140,8 @@ export class PopBook {
   private back = new Group()
   private skyRoot = new Group()
   private spine!: Mesh
+  private sheet!: Sheet
+  private boards: Object3D[] = []
   private cover!: MeshLambertMaterial
   private coverFront!: Texture
   private coverBack!: Texture
@@ -145,6 +151,7 @@ export class PopBook {
   private glows: { s: Sprite; k: number }[] = []
   private poolGlow: { m: MeshBasicMaterial; k: number }[] = []
   private ground!: Mesh
+  private shade!: ShadowMaterial
   private contact!: Mesh
   private trash: { dispose(): void }[] = []
 
@@ -155,9 +162,9 @@ export class PopBook {
   private markTex!: Texture
   private marked = false
   private markT = -1 // 郵戳：-1 = 未落，之後是幾多秒
-  private lead = -1 // 由那一頁開始的鏡頭：-1 = 未開始，之後是幾多秒
   private poseS = { az: 0, el: 89 * RAD, d: 30, t: new Vector3() } // 正上方：書的封面剛好疊在畫面上那張紙
   private T = -1 // -1 = 書還合着；≥ 0 = 打開了幾多秒
+  private held = false // 掀起之前停着，等 peel() 才繼續
   private clock = 0 // 閒着時的擺動用
   private last = 0
   private raf = 0
@@ -178,6 +185,7 @@ export class PopBook {
 
   // 鏡頭：兩個基本位置 + 用戶轉了多少、放大多少
   private poseA = { az: 0, el: 58 * RAD, d: 30, t: new Vector3() }
+  private poseP = { az: -3 * RAD, el: 52 * RAD, d: 30, t: new Vector3() } // 紙翻過去、天空定住那一刻
   private poseC = { az: -34 * RAD, el: 31 * RAD, d: 30, t: new Vector3() } // 看電車由遠處出來
   private poseB = { az: 14 * RAD, el: 26 * RAD, d: 30, t: new Vector3() }
   private az = 0
@@ -247,7 +255,6 @@ export class PopBook {
   /** 直接跳到最後的樣子：全部立好、電車停在站、燈都亮了 */
   private finish() {
     this.T = T_END + 8
-    this.lead = T_LEAD
     this.d = this.goal = this.stopAt
     this.uLit.value = 1
     this.first = false
@@ -308,7 +315,7 @@ export class PopBook {
       edge: L({ map: edge }),
       board: L({ color: '#2d3e5c' }),
       cover: this.cover,
-      paper: L({ color: '#fbf8f0' }),
+      paper: this.backPrint(L({ map: t.cut })),
       navy: L({ color: '#26325a' }),
       wood: L({ color: '#a8743f' }),
       red: L({ color: '#c8402f' }),
@@ -333,7 +340,11 @@ export class PopBook {
     this.scene.add(root)
 
     // 封面 + 背景頁：繞書脊轉
-    for (const n of ['back_pages', 'back_cover']) this.back.add(byName.get(n)!)
+    this.boards = ['back_pages', 'back_cover'].map((n) => byName.get(n)!)
+    this.back.add(...this.boards)
+    this.sheet = new Sheet(this.coverFront, this.canvasTex(skySheet(t.sky.image as CanvasImageSource)))
+    this.trash.push(this.sheet)
+    this.scene.add(this.sheet.group)
     this.skyRoot.rotation.x = Math.PI / 2
     this.back.add(this.skyRoot)
     this.scene.add(this.back)
@@ -400,7 +411,12 @@ export class PopBook {
 
     // 書放在桌上的影
     const gGeo = new PlaneGeometry(60, 60)
-    const gMat = new ShadowMaterial({ color: '#3a3550', opacity: 0.13 })
+    const gMat = this.shade = new ShadowMaterial({ color: '#3a3550', opacity: 0.13 })
+    // 影子離書越遠越淡，融進紙裏（不然天空的長影會在桌上切出硬邊）
+    gMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vGround;\nvoid main() {\nvGround = position.xy;')
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec2 vGround;\nvoid main() {').replace('#include <tonemapping_fragment>', 'gl_FragColor.a *= 1.0 - smoothstep(4.6, 9.0, length((vGround - vec2(0.0, -5.1)) * vec2(1.0, 0.82)));\n#include <tonemapping_fragment>')
+    }
     this.ground = new Mesh(gGeo, gMat)
     this.ground.rotation.x = -Math.PI / 2
     this.ground.position.y = -0.445
@@ -415,6 +431,16 @@ export class PopBook {
     this.scene.add(this.contact, this.ground)
   }
 
+  /** 紙片背面印着同一幅畫（像透過來那樣），立起途中就不會見到白紙；只有切口是白的（切口沒有貼圖位置，全部是 0,0） */
+  private backPrint(m: MeshLambertMaterial) {
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+        vec4 ink = texture2D(map, vMapUv);
+        diffuseColor.rgb = mix(vec3(0.965, 0.939, 0.871), ink.rgb, step(0.0005, vMapUv.x + vMapUv.y));`)
+    }
+    return m
+  }
+
   async prepare(left: () => void) {
     const rest = async () => {
       await this.opt.rest?.()
@@ -422,6 +448,7 @@ export class PopBook {
     }
     for (const p of this.pops) p.node.visible = true
     this.tram.visible = true
+    this.sheet.group.visible = this.back.visible = this.spine.visible = true
     if (this.opt.rest) await this.renderer.compileAsync(this.scene, this.cam)
     else this.renderer.compile(this.scene, this.cam)
     const maps = new Set<Texture>([this.coverBack])
@@ -509,7 +536,7 @@ export class PopBook {
 
   /** 翻開（只有合着時有用；由用戶按一下叫，才准出聲） */
   open() {
-    if (this.T >= 0 || this.lead >= 0) return
+    if (this.T >= 0) return
     this.wake()
     this.sound.unlock()
     if (this.opt.reduced) {
@@ -519,24 +546,37 @@ export class PopBook {
       this.sound.bell(0.8)
       return
     }
-    if (this.page?.rect) this.lead = 0
     this.lift()
   }
 
   /** 封面開始掀起 */
   private lift() {
     this.T = 0
+    if (this.page?.rect) {
+      this.held = true
+      return
+    }
     this.sound.puff(520, 0.75, 0.5, 0, 2.4)
     this.sound.puff(1600, 0.4, 0.2, 0.7, 0.5)
+  }
+
+  /** 下面那一頁收拾好了，可以掀（慢的手機就多停一點點，不會掀到一半才頓） */
+  peel() {
+    this.held = false
   }
 
   /** 按電車：停着 = 再開一圈，行駛中 = 只響鈴 */
   ring() {
     this.sound.unlock()
     this.sound.bell(1)
-    if (this.T < T_END || this.running) return
+    if (this.T < T_END + this.late || this.running) return
     this.runStart = this.d
     this.goal = this.d + this.loopLen
+  }
+
+  /** 由蓋章那一頁掀開：多了停一停、翻過去，之後的事順延 */
+  private get late() {
+    return this.page?.rect ? T_LATE : 0
   }
 
   private get loopLen() {
@@ -573,7 +613,7 @@ export class PopBook {
     this.raf = requestAnimationFrame(this.tick)
     if (this.hidden) return
     const raw = (now - this.last) / 1000
-    const busy = this.touching || (this.lead >= 0 && this.lead < T_LEAD) || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + 0.2 || this.running || (this.markT >= 0 && this.markT < T_MARK))) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
+    const busy = this.touching || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + this.late + 0.2 || this.running || (this.markT >= 0 && this.markT < T_MARK))) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
     // 閒着時一秒 30 格就夠，省電
     if (!busy && raw < 0.031) return
     this.last = now
@@ -590,25 +630,29 @@ export class PopBook {
     }
   }
 
-  /** 每片紙幾時開始立：由蓋章那一頁彈開時，跟封面一齊起，快一點 */
+  /** 每片紙幾時開始立：由蓋章那一頁掀開時，天空定住了才由遠到近一片片起 */
   private starts(at: number) {
-    return this.page?.rect ? 0.14 + at * 1.9 : T_POP + at * T_SPAN
+    return this.page?.rect ? T_LAND - 0.16 + at * 1.05 : T_POP + at * T_SPAN
   }
 
   private step(dt: number) {
     this.clock += dt
     this.frame++
-    if (this.lead >= 0 && this.lead < T_LEAD) {
-      this.lead += dt
-    }
     if (this.T >= 0) {
       const before = this.T
       this.T += dt
+      if (this.held) this.T = Math.min(this.T, T_HOLD)
+      if (this.page?.rect && before <= T_HOLD && this.T > T_HOLD) {
+        this.sound.puff(900, 0.55, 0.16, 0.05, 1.5) // 紙邊離開
+        this.sound.puff(480, 0.6, 0.5, 0.66, 2.3) // 翻過去
+        this.sound.puff(300, 0.14, 0.45, T_LAND - T_HOLD - 0.03, 0.7) // 定住
+      }
       for (const p of this.pops) {
         const t0 = this.starts(p.at)
         if (before < t0 && this.T >= t0 && this.T < t0 + 1) this.sound.puff(p.kind === 'sky' ? 2600 : 900 + (p.i % 5) * 230, 0.15, 0.2, 0, 1.7)
       }
-      if (this.first && before < T_TRAM && this.T >= T_TRAM) {
+      const tram = T_TRAM + this.late
+      if (this.first && before < tram && this.T >= tram) {
         this.runStart = this.d
         this.goal = this.stopAt + this.loopLen
         this.sound.bell(0.75)
@@ -661,14 +705,41 @@ export class PopBook {
     return clamp(0.2 + (z / 8.3) * 0.8, 0.2, 1) * s
   }
 
+  /** 那張紙掀到哪：下邊慢慢翹起 → 捲着翻過去 → 立直，跟背板重疊 */
+  private curl(T: number): Curl {
+    const u = clamp((T - T_HOLD) / (T_LAND - T_HOLD))
+    const lift = swing(clamp(u / 0.55)) ** 0.75
+    const flip = swing(clamp((u - 0.36) / 0.64)) ** 1.25
+    return {
+      s0: 10.2 * (1 - 0.36 * lift) * (1 - flip),
+      r: mix(mix(1.5, 2.6, flip), 0.03, smooth(clamp((u - 0.66) / 0.34))),
+      phi: mix(2.6, BACK_ANGLE, smooth(clamp((u - 0.5) / 0.5))),
+      skew: 0.9 * Math.sin(Math.PI * clamp(u / 0.85)),
+      lag: -0.4 * Math.sin(Math.PI * clamp((u - 0.45) / 0.55)) ** 2,
+    }
+  }
+
   /** 按時間擺好每一件東西 */
   private pose(T: number) {
     // 封面
     const c = clamp(T / T_COVER)
-    const ang = T < 0 ? 0 : this.page?.rect ? BACK_ANGLE * outBack(clamp(T / T_SNAP), 0.55) : BACK_ANGLE * inOut(c) + Math.sin(clamp((T - T_COVER) / 0.7) * Math.PI * 2) * 0.018 * (1 - clamp((T - T_COVER) / 0.7))
+    const peel = !!this.page?.rect
+    const flying = peel && T < T_LAND
+    const e0 = clamp((T - T_LAND) / 0.55)
+    const ang = T < 0 ? 0 : peel ? BACK_ANGLE + (Math.sin(e0 * Math.PI * 2) * 0.022 * (1 - e0)) : BACK_ANGLE * inOut(c) + Math.sin(clamp((T - T_COVER) / 0.7) * Math.PI * 2) * 0.018 * (1 - clamp((T - T_COVER) / 0.7))
     this.back.rotation.x = -ang
     const up = ang > 0.12
     this.skyRoot.visible = up
+    this.back.visible = this.spine.visible = !flying
+    this.sheet.group.visible = flying
+    this.shade.opacity = peel ? mix(0.05, 0.13, smooth(clamp((T - T_HOLD) / 1.4))) : 0.13 // 剛換成 3D 時只是一張紙，影子很淡
+    if (flying) {
+      this.sheet.bend(this.curl(T))
+      this.sheet.glow(1 - smooth(clamp((T - T_LAND + 0.4) / 0.4)))
+    }
+    // 一換成硬背板，厚度由紙那麼薄長出來（天空那一面不動）
+    const thick = peel ? Math.max(0.02, outCubic(clamp((T - T_LAND) / 0.3))) : 1
+    for (const b of this.boards) b.scale.y = thick
     if (ang > 100 * 0.0162 && this.cover.map !== this.coverBack) this.cover.map = this.coverBack // 轉到看不見的一刻，換成由後面看是正的那張
     // 書脊：連着兩邊書殼
     const y0 = -0.39
@@ -677,6 +748,7 @@ export class PopBook {
     const len = Math.hypot(y1 - y0, z1)
     this.spine.position.set(0, (y0 + y1) / 2, z1 / 2 - 0.05)
     this.spine.scale.y = len + 0.08
+    this.spine.scale.z = thick
     this.spine.rotation.x = Math.atan2(z1, y1 - y0)
 
     const w = this.clock
@@ -707,17 +779,19 @@ export class PopBook {
         continue
       }
       const a = Math.PI / 2 * (t <= 0 ? 0 : outBack(t)) // 0 = 平躺，90° = 立好
-      n.visible = this.page?.rect ? t > 0 : up // 封面彈得快，未立的紙片背面是白的，未輪到就不露面
+      n.visible = peel ? t > 0 : up // 掀開時一片片來，未輪到就不露面
+      const g = peel ? 0.02 + 0.98 * smooth(clamp(t / 0.45)) : 1 // 由摺線長出來，不會一下子整片出現
       const lift = (1 - t) * (0.03 + p.i * 0.011)
       if (p.kind === 'shear') {
         // 摺紙盒：底不動，直邊一齊由平躺斜着立起（四邊形），跟真的立體書一樣
-        const sy = Math.max(0.0015, Math.sin(a))
-        const cz = p.dir * Math.cos(a)
+        const sy = Math.max(0.0015, Math.sin(a) * g)
+        const cz = p.dir * Math.cos(a) * g
         n.matrix.set(1, 0, 0, p.x, 0, sy, 0, p.y + lift, 0, cz, 1, p.z, 0, 0, 0, 1)
         n.matrixWorldNeedsUpdate = true
         continue
       }
       n.rotation.x = p.dir * (Math.PI / 2 - a) * (p.extra.amt ?? 1)
+      n.scale.y = g
       n.position.set(p.x, p.y + lift, p.z)
       // 立好之後輕輕動
       if (live) {
@@ -739,7 +813,7 @@ export class PopBook {
     const [x, z, s] = this.at(this.d)
     const [ax, az] = this.at(this.d + 0.55 * s)
     const [bx, bz] = this.at(Math.max(0, this.d - 0.55 * s))
-    this.tram.visible = T > T_TRAM - 0.4 || (T >= 0 && !this.first)
+    this.tram.visible = T > T_TRAM + this.late - 0.4 || (T >= 0 && !this.first)
     const v = this.v / VMAX
     this.tram.position.set(mix(x, (ax + bx) / 2, 0.6), 0.026 * s + Math.abs(Math.sin(this.d * 3.3)) * 0.014 * v, mix(z, (az + bz) / 2, 0.6))
     this.tram.rotation.set(Math.sin(this.d * 2.1) * 0.006 * v, Math.atan2(ax - bx, az - bz), Math.sin(this.d * 1.7) * 0.012 * v, 'YXZ')
@@ -811,13 +885,14 @@ export class PopBook {
     const base = [-4.18, 4.18].flatMap((x) => [0, 10.2].map((z) => new Vector3(x, -0.44, z)))
     const back = [-4.18, 4.18].map((x) => new Vector3(x, 10.2 * Math.sin(BACK_ANGLE), 10.2 * Math.cos(BACK_ANGLE)))
     this.fit(this.poseA, base, 0.74, 0.2, 0.2)
+    this.fit(this.poseP, [...base, ...back], 0.93, 0.1, 0.12)
     this.fit(this.poseC, [...base, ...back], 0.95, 0.12, 0.12)
     this.fit(this.poseB, [...base, ...back], 0.95, 0.12, 0.12)
     const r = this.page?.rect
     if (r) {
       const u = 8.36 / r.w // 畫面上一個像素 = 場景幾多單位
       this.poseS.d = (h * u) / (2 * Math.tan((this.cam.fov / 2) * RAD))
-      this.poseS.t.set(-(r.x + r.w / 2 - w / 2) * u, 0.36, 5.1 - (r.y + r.h / 2 - h / 2) * u)
+      this.poseS.t.set(-(r.x + r.w / 2 - w / 2) * u, 0.05, 5.1 - (r.y + r.h / 2 - h / 2) * u)
     }
     this.applyCamera()
   }
@@ -825,19 +900,22 @@ export class PopBook {
   applyCamera() {
     // 合着 → 翻開時繞到左邊（看得到遠處的街口）→ 電車出來就跟着它轉到海旁那邊
     const still = this.opt.reduced
-    const e1 = this.T < 0 ? 0 : still ? 1 : inOut(clamp((this.T - 0.1) / 2.7))
-    const e2 = this.T < 0 ? 0 : still ? 1 : swing(clamp((this.T - T_SWING) / 4))
+    const peel = !!this.page?.rect
+    const T = this.T - this.late
+    const e1 = this.T < 0 ? 0 : still ? 1 : peel ? inOut(clamp((this.T - T_LAND + 0.1) / 1.9)) : inOut(clamp((T - 0.1) / 2.7))
+    const e2 = this.T < 0 ? 0 : still ? 1 : swing(clamp((T - T_SWING) / 4))
     const [b, c] = [this.poseC, this.poseB]
-    let a = this.poseA
-    if (this.page?.rect && this.lead < T_LEAD && !(still && this.T >= 0)) {
+    let a: typeof b = this.poseA
+    if (peel && !(still && this.T >= 0)) {
       const s = this.poseS
-      const e = swing(clamp(this.lead / T_LEAD))
-      a = { az: mix(s.az, a.az, e), el: mix(s.el, a.el, e), d: mix(s.d, a.d, e), t: s.t.clone().lerp(a.t, e) }
+      const p = this.poseP
+      const e = swing(clamp((this.T - T_HOLD - 0.25) / 1.3)) // 紙翹起了才開始放低
+      a = { az: mix(s.az, p.az, e), el: mix(s.el, p.el, e), d: mix(s.d, p.d, e), t: s.t.clone().lerp(p.t, e) }
     }
     const m = (x: number, y: number, z: number) => mix(mix(x, y, e1), z, e2)
     const el = clamp(m(a.el, b.el, c.el) + this.el, 1.5 * RAD, 89 * RAD)
     // 電車在遠處出現時湊近那個街口，它開過來再退開
-    const near = this.T < 0 || still ? 0 : swing(clamp((this.T - 2.2) / 2.1)) * (1 - swing(clamp((this.T - 5.1) / 2.9)))
+    const near = this.T < 0 || still ? 0 : swing(clamp((T - 2.2) / 2.1)) * (1 - swing(clamp((T - 5.1) / 2.9)))
     this.place(m(a.az, b.az, c.az) + this.az, el, m(a.d, b.d, c.d) * mix(1, 0.56, near), a.t.clone().lerp(b.t, e1).lerp(c.t, e2).lerp(STREET, near))
     // 放大、移動：像放大一張相那樣，手指按着的地方不會走開
     if (this.k !== 1 || this.px || this.py) {
@@ -1054,7 +1132,7 @@ export class PopBook {
   }
 
   private hitTram(x: number, y: number) {
-    if (this.T < T_TRAM || !this.tram.visible) return false
+    if (this.T < T_TRAM + this.late || !this.tram.visible) return false
     const r = this.host.getBoundingClientRect()
     const ray = new Raycaster()
     ray.setFromCamera(new Vector2(((x - r.left) / this.w) * 2 - 1, 1 - ((y - r.top) / this.h) * 2), this.cam)
@@ -1065,6 +1143,7 @@ export class PopBook {
   /** 測試用：跳到打開後第 t 秒（聲音不補播） */
   seek(t: number) {
     if (this.T < 0) this.T = 0
+    this.held = false
     const n = Math.round((t - this.T) * 60)
     for (let i = 0; i < n; i++) this.step(1 / 60)
     this.draw(true)
