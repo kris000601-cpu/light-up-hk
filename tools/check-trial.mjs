@@ -16,6 +16,7 @@ const kids = []
 async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
   let root = old ? OLD : NEW
   let down = false
+  if (SHOT) early = false // 留畫面時會先等動畫演完，就沒有「途中」
   const srv = http.createServer((q, s) => {
     if (down) return q.socket.destroy()
     let p = decodeURIComponent(new URL(q.url, 'http://x').pathname)
@@ -58,6 +59,7 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
     await send('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'iPhone' })
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    if (fresh && LIVE) return `${name}：跳過（要兩個本機版本互換，對着網上測不到）`
     if (fresh) { // 存着上一版 3D，出了新版，一打開就碰畫面：都要是最新那版；之後斷網也打得開
       const js = `[...document.scripts].map((s)=>s.src.split('/').pop()).find((s)=>s.startsWith('index-'))`
       const want = fs.readFileSync(path.join(NEW, 'check/3d/index.html'), 'utf8').match(/index-[\w-]+\.js/)[0]
