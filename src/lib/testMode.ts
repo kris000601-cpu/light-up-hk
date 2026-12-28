@@ -56,6 +56,13 @@ export function useTestMode(): boolean {
   return useSyncExternalStore(subscribe, () => state.on)
 }
 
+/** 試用網址（?at=…）：蓋的測試章在印章冊、地圖也看得到，但不開測試工具 */
+const TRIAL = typeof window !== 'undefined' && new URLSearchParams(window.location?.search ?? '').has('at')
+/** 測試章算不算進度 */
+export function useCountTests(): boolean {
+  return useTestMode() || TRIAL
+}
+
 export function useFakeLocation(): FakeLocation | null {
   return useSyncExternalStore(subscribe, () => state.fake)
 }

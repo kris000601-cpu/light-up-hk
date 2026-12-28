@@ -18,6 +18,11 @@ import { DRY_THRESHOLDS, DryStamp, StampLayer } from './StampArt'
 import { faceOf } from '../lib/face'
 import { MAX_PER_SPOT, addPhotos } from '../lib/photos'
 import { MOCK } from '../lib/db'
+import { POP } from '../pop/spots'
+import { PopOver } from '../pop/PopOver'
+import { PopSound } from '../pop/sound'
+import { dropPop, warmPop } from '../pop/load'
+import type { PageOnScreen } from '../pop/cover'
 
 interface Props {
   spot: Spot
@@ -108,6 +113,43 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
   }
   const [saveError, setSaveError] = useState(false)
 
+  // ---------- 立體書：蓋好、手指抬起、濕墨看夠了，這一頁就自己翻起來（有立體書的景點才有） ----------
+  const hasPop = !!POP[spot.id]
+  const [popSound] = useState(() => new PopSound())
+  const [pop, setPop] = useState<{ page: PageOnScreen; auto: boolean } | null>(null)
+  const [lifted, setLifted] = useState(false)
+  const popSkip = useRef(false) // 他已經去做別的事（留張相），就不要自己翻
+  useEffect(() => {
+    if (!hasPop) return
+    warmPop(spot.id).catch(() => {})
+    return () => {
+      dropPop()
+      popSound.close()
+    }
+  }, [hasPop, spot.id, popSound])
+  const openPop = (auto: boolean) => {
+    const n = el.stage.current
+    if (!n || pop) return
+    const r = n.getBoundingClientRect()
+    const s = st.current
+    const at = (o: (typeof olds)[number]) => ({ face: o.face, x: o.px * r.width, y: o.py * r.height, rot: o.rot, alpha: 0.4 })
+    setPop({ auto, page: { rect: { x: r.x, y: r.y, w: r.width, h: r.height }, stamps: [...olds.map(at), { face, x: s.cx, y: s.cy, rot: s.rot }] } })
+  }
+  const popNow = useRef(openPop)
+  popNow.current = openPop
+  useEffect(() => {
+    if (!hasPop || !saved || !lifted) return
+    let off = false
+    const seen = new Promise((r) => setTimeout(r, reduce ? 600 : 1500))
+    const late = new Promise((_, no) => setTimeout(no, 7000)) // 網絡太慢就算了：過了這麼久才突然翻起會嚇人。按一下紙面照樣可以看
+    Promise.all([Promise.race([warmPop(spot.id), late]), seen])
+      .then(() => !off && !popSkip.current && popNow.current(true))
+      .catch(() => {})
+    return () => {
+      off = true
+    }
+  }, [hasPop, saved, lifted, reduce, spot.id])
+
   // ---------- 動畫狀態（放在 ref 裏，每幀直接改 DOM） ----------
   const el = {
     stage: useRef<HTMLDivElement>(null),
@@ -119,7 +161,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
     dent: useRef<HTMLDivElement>(null),
     touch: useRef<HTMLDivElement>(null),
   }
-  const st = useRef({ mode: 'idle' as Mode, p: 0, s: 0, r: 0, lifted: false, raf: 0, lx: 115, ly: 95, maxR: 160, cx: 0, cy: 0, rot: 0, W: 0, H: 0 })
+  const st = useRef({ mode: 'idle' as Mode, p: 0, s: 0, r: 0, lifted: false, tap: 0, raf: 0, lx: 115, ly: 95, maxR: 160, cx: 0, cy: 0, rot: 0, W: 0, H: 0 })
   const ctx = useRef<AudioContext | null>(null)
   const pos = useRef<{ px: number; py: number; rot: number } | null>(null)
 
@@ -202,7 +244,8 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
   // 手機的「返回」手勢 / 按鍵：關掉蓋章頁，不離開 App
   useEffect(() => {
     if (!history.state?.stampPage) history.pushState({ stampPage: true }, '')
-    const onPop = () => onClose()
+    // 由立體書返回：回到這一頁，不要連蓋章頁也關掉
+    const onPop = (e: PopStateEvent) => !e.state?.stampPage && onClose()
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [onClose])
@@ -405,7 +448,10 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
   // ---------- 輸入 ----------
   const start = (x: number | null, y: number | null, isMouse: boolean) => {
     const s = st.current
-    if (s.mode === 'set') return
+    if (s.mode === 'set') {
+      if (s.lifted) s.tap = performance.now()
+      return
+    }
     if (s.mode === 'idle') {
       place(x, y, isMouse)
       noise(0.03, 600, 0.1)
@@ -420,6 +466,12 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
       if (!s.lifted) {
         s.lifted = true
         loop()
+        if (hasPop) popSound.unlock()
+        setLifted(true)
+      } else if (hasPop && saved && performance.now() - s.tap < 500) {
+        // 蓋好之後按一下這一頁：再翻一次
+        popSound.unlock()
+        openPop(false)
       }
       return
     }
@@ -580,7 +632,11 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
           {/* 蓋好之後可以留張相（紀念冊：印章冊這一頁的背面）。iPhone 會讓你揀「拍照」或者從相簿揀 */}
           {saved && !saved.test && (
             <span className="sp-photo">
-              <button type="button" className="link" onClick={() => photoInput.current?.click()} disabled={photoBusy}>
+              <button type="button" className="link" onClick={() => {
+                  popSkip.current = true
+                  setPop(null)
+                  photoInput.current?.click()
+                }} disabled={photoBusy}>
                 {photoNote ?? '留張相'}
               </button>
               <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(e) => addPhoto(e.target.files)} />
@@ -597,6 +653,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
           </button>
         )}
       </div>
+      {pop && <PopOver spot={spot.id} page={pop.page} auto={pop.auto} sound={popSound} onClose={() => setPop(null)} />}
     </div>
   )
 

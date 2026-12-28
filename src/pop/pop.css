@@ -93,3 +93,42 @@
     animation-duration: 5s;
   }
 }
+
+/* 蓋了章的那一頁翻起來：書的封面跟下面那張紙疊得剛剛好，淡入時看不出換了 */
+.pop-over {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overscroll-behavior: none;
+}
+.pop-over:not(.is-live) {
+  pointer-events: none;
+}
+.pop-over:not(.is-live) .pop-wait {
+  display: none;
+}
+.pop-over .pop {
+  background: transparent;
+  transition: background-color 0.35s ease;
+}
+.pop-over .pop-ready,
+.pop-over .pop-failed {
+  background: var(--paper);
+}
+.pop-over .pop-canvas {
+  transition-duration: 0.35s;
+}
+.pop-back {
+  position: absolute;
+  z-index: 1;
+  left: 8px;
+  top: calc(env(safe-area-inset-top) + 8px);
+}
+.pop-over:not(.is-live) .pop-back {
+  visibility: hidden;
+}
+.pop-over.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}

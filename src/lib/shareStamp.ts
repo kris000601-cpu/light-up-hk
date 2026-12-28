@@ -31,9 +31,17 @@ function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, fo
   ctx.restore()
 }
 
-function drawFace(ctx: CanvasRenderingContext2D, f: FaceData) {
-  ctx.strokeStyle = INK
-  ctx.fillStyle = INK
+export const STAMP_W = W
+export const STAMP_H = H
+/** 寫章面的字之前，先等字體 */
+export function stampFonts(f: FaceData) {
+  const all = `${f.district} · 已抵達${f.name}No.補錄測試0123456789`
+  return Promise.all([`500 9px 'Noto Sans TC'`, `700 12px 'Noto Sans TC'`, `900 28px 'Noto Sans TC'`, `900 16px 'Noto Serif TC'`].map((x) => document.fonts?.load(x, all).catch(() => null)))
+}
+
+export function drawFace(ctx: CanvasRenderingContext2D, f: FaceData, ink = INK) {
+  ctx.strokeStyle = ink
+  ctx.fillStyle = ink
   ctx.lineJoin = 'round'
   ctx.lineWidth = 4
   if (f.dashed) ctx.setLineDash([10, 7])
@@ -80,8 +88,7 @@ function grain(): HTMLCanvasElement {
 /** 一枚章 → 分享內容：照它蓋的時候的角度，四周剛好包住 */
 export async function stampContent(stamp: Stamp): Promise<ShareContent> {
   const f = faceOfStamp(stamp)
-  const all = `${f.district} · 已抵達${f.name}No.補錄測試0123456789`
-  await Promise.all([`500 9px 'Noto Sans TC'`, `700 12px 'Noto Sans TC'`, `900 28px 'Noto Sans TC'`, `900 16px 'Noto Serif TC'`].map((x) => document.fonts?.load(x, all).catch(() => null)))
+  await stampFonts(f)
   const rot = ((stamp.rot ?? -4) * Math.PI) / 180
   const bw = W * Math.abs(Math.cos(rot)) + H * Math.abs(Math.sin(rot))
   const bh = W * Math.abs(Math.sin(rot)) + H * Math.abs(Math.cos(rot))

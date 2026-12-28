@@ -36,6 +36,8 @@ const outBack = (t: number, s = 1.25) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1
 
 // 時間表（秒）
 const T_COVER = 1.5 // 封面掀起
+const T_LEAD = 1.5 // 由畫面上那一頁開始：鏡頭由正上方轉到書前面
+const T_LEAD_OPEN = 0.55 // 鏡頭轉到一半，那一頁就開始翻起
 const T_POP = 0.62 // 第一片紙開始立
 const T_SPAN = 2.5 // 各片先後相差
 const T_EACH = 0.95
@@ -54,14 +56,40 @@ export interface PopOptions {
   onLost?: (opened: boolean) => void
   /** 一開始就是打開好的樣子（接回被收走的那一本） */
   opened?: boolean
+  /** 封面換成畫面上的那一頁紙（印章在上面），由它本來的位置翻起來。rect = 那張紙在畫面上的位置 */
+  page?: { cover: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } }
+  /** 已經由用戶的手指解了鎖的聲音（蓋完章自動翻開時，iPhone 要預先在放手那一刻解鎖） */
+  sound?: PopSound
   /** 還要不要（載入途中已經離開就不用再造） */
   alive?: () => boolean
 }
 
+type Assets = [Group, Path, Record<'cut' | 'tram' | 'bld' | 'page' | 'sky' | 'litTram' | 'litBld', Texture>]
+
+// 預先載入好的一份（在蓋章頁等着用）。模型用過就改了樣，所以一份只用一次
+const warmed = new Map<string, Promise<Assets>>()
+export function warm(spot: string, base: string): Promise<unknown> {
+  let p = warmed.get(spot)
+  if (!p) {
+    p = loadAssets(spot, base)
+    warmed.set(spot, p)
+    p.catch(() => warmed.delete(spot))
+  }
+  return p
+}
+export const dropWarm = () => warmed.clear()
+
 export async function createPop(host: HTMLElement, opt: PopOptions): Promise<PopBook> {
-  const info = POP[opt.spot]
+  const [scene, path, tex] = await (warmed.get(opt.spot) ?? loadAssets(opt.spot, opt.base))
+  if (opt.alive && !opt.alive()) throw new Error('已經離開')
+  warmed.delete(opt.spot) // 真的要用了才算用掉
+  return new PopBook(host, opt, scene, path, tex)
+}
+
+async function loadAssets(spot: string, base: string): Promise<Assets> {
+  const info = POP[spot]
   if (!info) throw new Error('沒有這個景點的立體書')
-  const dir = `${opt.base}pop/${opt.spot}/`
+  const dir = `${base}pop/${spot}/`
   const tl = new TextureLoader()
   const tex = async (n: string, color = true) => {
     const t = await tl.loadAsync(`${dir}${n}.webp?v=${info.v}`)
@@ -78,12 +106,11 @@ export async function createPop(host: HTMLElement, opt: PopOptions): Promise<Pop
     tex('cut'), tex('tram'), tex('bld'), tex('page'), tex('sky'), tex('lit-tram', false), tex('lit-bld', false),
     fontsReady(info.name + info.district + info.dest + info.signs.map((s) => s.text).join('') + '點亮香港電車站0123456789.'),
   ])
-  if (opt.alive && !opt.alive()) throw new Error('已經離開')
-  return new PopBook(host, opt, gltf.scene, path, { cut, tram, bld, page, sky, litTram, litBld })
+  return [gltf.scene, path, { cut, tram, bld, page, sky, litTram, litBld }]
 }
 
 export class PopBook {
-  readonly sound = new PopSound()
+  readonly sound: PopSound
   private renderer: WebGLRenderer
   private scene = new Scene()
   private cam = new PerspectiveCamera(30, 1, 1, 120)
@@ -108,6 +135,8 @@ export class PopBook {
 
   private w = 1
   private h = 1
+  private lead = -1 // 由那一頁開始的鏡頭：-1 = 未開始，之後是幾多秒
+  private poseS = { az: 0, el: 89 * RAD, d: 30, t: new Vector3() } // 正上方：書的封面剛好疊在畫面上那張紙
   private T = -1 // -1 = 書還合着；≥ 0 = 打開了幾多秒
   private clock = 0 // 閒着時的擺動用
   private last = 0
@@ -150,6 +179,7 @@ export class PopBook {
     private path: Path,
     t: Record<'cut' | 'tram' | 'bld' | 'page' | 'sky' | 'litTram' | 'litBld', Texture>,
   ) {
+    this.sound = opt.sound ?? new PopSound()
     const r = (this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }))
     r.setClearColor('#f3eddf')
     r.shadowMap.enabled = true
@@ -197,6 +227,7 @@ export class PopBook {
   /** 直接跳到最後的樣子：全部立好、電車停在站、燈都亮了 */
   private finish() {
     this.T = T_END + 8
+    this.lead = T_LEAD
     this.d = this.goal = this.stopAt
     this.uLit.value = 1
     this.first = false
@@ -238,7 +269,7 @@ export class PopBook {
     }
     const edge = this.canvasTex(edgeCanvas())
     edge.wrapS = RepeatWrapping
-    this.coverFront = this.canvasTex(coverCanvas(info.name, info.district))
+    this.coverFront = this.canvasTex(this.opt.page?.cover ?? coverCanvas(info.name, info.district))
     this.coverBack = this.canvasTex(flipped(this.coverFront.image as HTMLCanvasElement))
     this.cover = L({ map: this.coverFront })
     const text = (c: HTMLCanvasElement) => L({ map: this.canvasTex(c) })
@@ -384,14 +415,21 @@ export class PopBook {
 
   /** 翻開（只有合着時有用；由用戶按一下叫，才准出聲） */
   open() {
-    if (this.T >= 0) return
+    if (this.T >= 0 || this.lead >= 0) return
     this.sound.unlock()
-    this.T = 0
     if (this.opt.reduced) {
+      this.T = 0
       this.finish()
       this.sound.bell(0.8)
       return
     }
+    if (this.opt.page) this.lead = 0
+    else this.lift()
+  }
+
+  /** 封面開始掀起 */
+  private lift() {
+    this.T = 0
     this.sound.puff(520, 0.75, 0.5, 0, 2.4)
     this.sound.puff(1600, 0.4, 0.2, 0.7, 0.5)
   }
@@ -439,7 +477,7 @@ export class PopBook {
     this.raf = requestAnimationFrame(this.tick)
     if (this.hidden) return
     const raw = (now - this.last) / 1000
-    const busy = this.touching || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + 0.2 || this.running)) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
+    const busy = this.touching || (this.lead >= 0 && this.lead < T_LEAD) || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + 0.2 || this.running)) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
     // 閒着時一秒 30 格就夠，省電
     if (!busy && raw < 0.031) return
     this.last = now
@@ -459,6 +497,10 @@ export class PopBook {
   private step(dt: number) {
     this.clock += dt
     this.frame++
+    if (this.lead >= 0 && this.lead < T_LEAD) {
+      this.lead += dt
+      if (this.T < 0 && this.lead >= T_LEAD_OPEN) this.lift()
+    }
     if (this.T >= 0) {
       const before = this.T
       this.T += dt
@@ -655,6 +697,12 @@ export class PopBook {
     this.fit(this.poseA, base, 0.74, 0.2, 0.2)
     this.fit(this.poseC, [...base, ...back], 0.95, 0.12, 0.12)
     this.fit(this.poseB, [...base, ...back], 0.95, 0.12, 0.12)
+    const r = this.opt.page?.rect
+    if (r) {
+      const u = 8.36 / r.w // 畫面上一個像素 = 場景幾多單位
+      this.poseS.d = (h * u) / (2 * Math.tan((this.cam.fov / 2) * RAD))
+      this.poseS.t.set(-(r.x + r.w / 2 - w / 2) * u, 0.36, 5.1 - (r.y + r.h / 2 - h / 2) * u)
+    }
     this.applyCamera()
   }
 
@@ -663,7 +711,13 @@ export class PopBook {
     const still = this.opt.reduced
     const e1 = this.T < 0 ? 0 : still ? 1 : inOut(clamp((this.T - 0.1) / 2.7))
     const e2 = this.T < 0 ? 0 : still ? 1 : swing(clamp((this.T - T_SWING) / 4))
-    const [a, b, c] = [this.poseA, this.poseC, this.poseB]
+    const [b, c] = [this.poseC, this.poseB]
+    let a = this.poseA
+    if (this.opt.page && this.lead < T_LEAD && !(still && this.T >= 0)) {
+      const s = this.poseS
+      const e = swing(clamp(this.lead / T_LEAD))
+      a = { az: mix(s.az, a.az, e), el: mix(s.el, a.el, e), d: mix(s.d, a.d, e), t: s.t.clone().lerp(a.t, e) }
+    }
     const m = (x: number, y: number, z: number) => mix(mix(x, y, e1), z, e2)
     const el = clamp(m(a.el, b.el, c.el) + this.el, 1.5 * RAD, 89 * RAD)
     // 電車在遠處出現時湊近那個街口，它開過來再退開

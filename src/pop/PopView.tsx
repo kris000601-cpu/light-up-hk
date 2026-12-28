@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PopBook } from './engine'
+import { pageCover, type PageOnScreen } from './cover'
 import { loadEngine } from './load'
+import type { PopSound } from './sound'
 import './pop.css'
 
 const BASE = import.meta.env.BASE_URL
@@ -9,7 +11,16 @@ const BASE = import.meta.env.BASE_URL
  * 一本立體書：合着 → 按一下翻開 → 停在 3D 模型，可以用手指轉。
  * 載入中是紙上一圈圈波紋；手機開不到 3D（或者沒網絡）就顯示那張蠟筆畫，按一下再試。
  */
-export function PopView({ spot, date }: { spot: string; date?: string }) {
+interface Props {
+  spot: string
+  date?: string
+  /** 由畫面上那張紙翻起來（不用再按一下）；不要中途換 */
+  page?: PageOnScreen
+  sound?: PopSound
+  onReady?: () => void
+  onFail?: () => void
+}
+export function PopView({ spot, date, page, sound, onReady, onFail }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [turn, setTurn] = useState(0)
@@ -27,10 +38,13 @@ export function PopView({ spot, date }: { spot: string; date?: string }) {
       book?.dispose()
       book = null
       setState('failed')
+      onFail?.()
     }
-    loadEngine()
-      .then((m) =>
+    Promise.all([loadEngine(), page && pageCover(page)])
+      .then(([m, cover]) =>
         m.createPop(host.current!, {
+          page: page && cover && { cover, rect: page.rect },
+          sound,
           spot,
           base: BASE,
           date,
@@ -49,13 +63,15 @@ export function PopView({ spot, date }: { spot: string; date?: string }) {
         book = b
         if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('popdebug')) (window as unknown as { __pop: PopBook }).__pop = b
         setState('ready')
+        onReady?.()
+        if (page && !again) window.setTimeout(() => !dead && b.open(), 320) // 淡入完才翻
       })
       .catch(fail)
     return () => {
       dead = true
       book?.dispose()
     }
-  }, [spot, date, turn])
+  }, [spot, date, turn, page, sound, onReady, onFail])
 
   return (
     <div className={`pop pop-${state}`} ref={host}>

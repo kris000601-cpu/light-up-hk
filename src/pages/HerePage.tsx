@@ -114,7 +114,8 @@ export function HerePage({ active, revealed, onReveal }: { active: boolean; reve
   // 按正中的大章：先檢查位置還有效、iPhone 瀏覽器要先加主畫面，然後打開蓋章頁（真正存章在蓋章頁壓到底那一下）
   const stamp = (it: RadarSpot) => {
     if (!fix || !stillFresh(fix)) return
-    if (mustInstallToStamp()) {
+    // 假位置蓋的是測試章，不怕丟，在 Safari 也可以試
+    if (mustInstallToStamp() && !fix?.fake) {
       setWarnFor(it)
       return
     }

@@ -7,6 +7,12 @@ export function loadEngine() {
   return import('./engine')
 }
 
+/** 在蓋章頁先靜靜載入好，蓋完就可以馬上翻起來 */
+export const warmPop = (spot: string) => loadEngine().then((m) => m.warm(spot, import.meta.env.BASE_URL))
+export const dropPop = () => {
+  if (wanted) loadEngine().then((m) => m.dropWarm(), () => {})
+}
+
 /** 新版開始下載時叫：這一次打開用過立體書才需要，其他人不用白下載 */
 export function preloadPop() {
   if (wanted) loadEngine().catch(() => {})

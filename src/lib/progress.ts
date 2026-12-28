@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { DISTRICT_BASE, SPOT_PLACE, type DistrictBase, type Region } from './catalog'
 import { reloadStamps, useStamps, type Stamp } from './stamps'
-import { useTestMode } from './testMode'
+import { useCountTests } from './testMode'
 import { reloadLit, useLit, type Lit } from './lit'
 
 /** 0 一塊都沒亮 · 1 亮了不到一半 · 2 亮了一半或以上 · 3 全部亮了（M3 起按「地方」算，以前按景點） */
@@ -49,10 +49,10 @@ export function buildDistricts(stamps: Stamp[], lit: Set<string>): District[] {
   })
 }
 
-/** 算進度用的印章：測試章只在測試模式開着時才算 */
+/** 算進度用的印章：測試章只在測試模式（或試用網址）才算 */
 export function useCountedStamps(): Stamp[] {
   const { stamps } = useStamps()
-  const test = useTestMode()
+  const test = useCountTests()
   return useMemo(() => (test ? stamps : stamps.filter((s) => !s.test)), [stamps, test])
 }
 
@@ -71,7 +71,7 @@ export function litPlacesOf(stamps: Stamp[], lit: Lit[]): Set<string> {
 export function useLitPlaces(): Set<string> {
   const stamps = useCountedStamps()
   const { lit } = useLit()
-  const test = useTestMode()
+  const test = useCountTests()
   return useMemo(() => litPlacesOf(stamps, test ? lit : lit.filter((x) => !x.test)), [stamps, lit, test])
 }
 

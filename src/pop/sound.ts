@@ -116,6 +116,7 @@ export class PopSound {
 
   close() {
     this.ctx?.close().catch(() => {})
+    this.ctx = null // 之後再 unlock 就重新開一個
     this.ctx = null
   }
 }

@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 727 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 729 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -72,7 +72,7 @@
 | `design/popup/pack.mjs` | 1 KB | 18 | 拼貼圖用的 MaxRects：items [{id,w,h}] → {id: [x,y]} |
 | `design/popup/publish.mjs` | 935 B | 14 | 把做好的貼圖、模型壓好放進 public/pop/<景點>/ 用法：node design/popup/publish.mjs s005 |
 | `design/popup/raw.mjs` | 877 B | 14 | Gemini 原圖存進倉庫 / 由倉庫還原到工作區（tools/.cache 不進 git） 用法：node design/popup/raw.mjs save s005 ｜ node design/popup/raw.mjs load s005 |
-| `design/popup/README.md` | 6 KB | 62 | 立體書（3D 景點） |
+| `design/popup/README.md` | 7 KB | 63 | 立體書（3D 景點） |
 | `design/popup/s005/build.py` | 25 KB | 329 | 堅尼地城海旁立體書：用 Blender 搭模型 → pop.glb（只有形狀，貼圖另外載入）+ path.json（電車走的路） blender --background --factory-startup --python design/popup/s005/build.py 場景坐標：x 左→右 0–8，y 書脊 0 → 前緣 10，z 向上；網頁裏是 (x-4, z, y) |
 | `design/popup/s005/faces.mjs` | 9 KB | 105 | 電車、唐樓、地面、天空的貼圖。由 Gemini 的圖裏量出每一面的外框 → 裁好 → 拼成 tram / bld 兩張；順便出「亮燈」圖 用法：node design/popup/s005/faces.mjs → tools/.cache/3d/out/{tram,bld,page,sky,lit-*}.png、faces.json |
 | `design/popup/s005/guides.mjs` | 6 KB | 98 | 堅尼地城海旁立體書：每張圖的版樣（位置、大小準確），發給 Gemini 照着位置重畫成濃蠟筆 用法：node design/popup/s005/guides.mjs → tools/.cache/3d/g-*.png |
@@ -283,9 +283,9 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 60 KB | 70 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 63 KB | 440 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 56 KB | 631 | 本文件（自動生成） |
+| `docs/DECISIONS.md` | 60 KB | 71 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 65 KB | 446 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 59 KB | 647 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -507,7 +507,7 @@
 | `src/components/AlbumEdit.tsx` | 20 KB | 472 | 紀念冊那一頁的相片像 IG 限時動態那樣擺（2026-12-13 Chris）： · 長按一張相（約 0.3 秒）→ 相片提起來，跟着手指拖；放手就放在那裏 · 兩隻手指 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按。只要有一隻按在相片上就算：   兩隻同時落下、先後落下、另一隻在紙外都可以（相片大過紙時，兩指張開去縮，常常是這樣） |
 | `src/components/Backfill.tsx` | 14 KB | 282 | 「我的」頁：補錄以前去過的地方（M4）。揀相 → 讀位置 → 列出找到的景點讓用戶揀 → 按了才寫進手機。 規則和寫入在 lib/backfill.ts，讀相片在 lib/exif.ts；這裏只管畫面。 |
 | `src/components/Backup.tsx` | 13 KB | 296 | 備份的介面：「我的」頁的備份卡（匯出 / 從備份還原），和首頁「有幾個章還沒備份」的提示。 |
-| `src/components/BookPaper.tsx` | 9 KB | 231 | 印章冊用到的紙和章：一頁紙（章按蓋的位置重現）、單獨一枚小章、沒去過的空章位、一頁的完整內容。 |
+| `src/components/BookPaper.tsx` | 11 KB | 255 | 印章冊用到的紙和章：一頁紙（章按蓋的位置重現）、單獨一枚小章、沒去過的空章位、一頁的完整內容。 |
 | `src/components/BrowserWarn.tsx` | 1 KB | 32 | iPhone 瀏覽器 / App 內置瀏覽器裏不能蓋章，要先加到主畫面。 原因：iPhone Safari 裏長按紙面會被系統搶走（Chris 2026-11-20 試過蓋不成）； 而且瀏覽器和主畫面 App 分開存印章，在瀏覽器裏蓋了也帶不過去。 安卓 Chrome 的瀏覽器和主畫面 App 共用儲存，照常可以蓋。 |
 | `src/components/DistrictSheet.tsx` | 4 KB | 93 | 區詳情：這個區的景點。蓋過章的左邊是最近那一枚（照蓋的角度），按一下跳到印章冊那一頁；沒去過的是虛線章位，右邊「帶我去」導航 |
 | `src/components/Dots.tsx` | 441 B | 13 | 一排小格：每格一個景點，蓋過的塗上該區的進度色 |
@@ -520,7 +520,7 @@
 | `src/components/ShareSheet.tsx` | 9 KB | 245 | 分享面板（M4）：一排畫好的卡片，左右掃着揀邊框，停在哪一張就分享哪一張。 分享甚麼由外面給（make）：地圖頁 = 我的香港地圖；印章冊 = 那一頁的章；看大圖時 = 那一張相。 |
 | `src/components/Sheet.tsx` | 1 KB | 38 | 從底部彈出的面板：點背景或按 Esc 關閉 |
 | `src/components/StampArt.tsx` | 8 KB | 198 | 八角入境章的章面，以及蓋章動畫用到的各層（移植自 design/prototype/gen-emboss.mjs，以原型為準）。 |
-| `src/components/StampPage.tsx` | 24 KB | 605 | 蓋章頁：手指就是印章。按住紙上任何位置 0.7 秒，章紋從手指處以「鋼印凸紋」浮現，越壓越深； 後半程紅墨隨壓力滲進凸紋；最後約 0.1 秒減速「著陸」；壓到底即「咔嗒」（聲音 + 安卓震動）， 只補最後一點紅，章本身一像素都不動。手指抬起後紙才回彈。未滿 0.7 秒放手就平滑退回。 濕墨約 1.6 秒內不變，之後按紙纖維噪聲不均勻變乾，約 20 秒乾透。 |
+| `src/components/StampPage.tsx` | 27 KB | 662 | 蓋章頁：手指就是印章。按住紙上任何位置 0.7 秒，章紋從手指處以「鋼印凸紋」浮現，越壓越深； 後半程紅墨隨壓力滲進凸紋；最後約 0.1 秒減速「著陸」；壓到底即「咔嗒」（聲音 + 安卓震動）， 只補最後一點紅，章本身一像素都不動。手指抬起後紙才回彈。未滿 0.7 秒放手就平滑退回。 濕墨約 1.6 秒內不變，之後按紙纖維噪聲不均勻變乾，約 20 秒乾透。 |
 | `src/components/TabBar.tsx` | 2 KB | 67 | 底部四格導航「蓋章 · 地圖 · 印章冊 · 我的」；首頁剛打開時先藏起來 |
 | `src/data/hkmap.json` | 178 KB | 1 | 由 npm run map 生成：18 區 SVG 路徑（由地方拼成、已裁海面、投影）、每區的地方、每個景點在哪個地方、投影參數；App 直接 import |
 | `src/data/places.json` | 293 KB | 1 | 由 npm run map 生成：152 個地方的 SVG 路徑（同一投影）；App 用到時才動態載入（src/lib/places.ts） |
@@ -555,10 +555,10 @@
 | `src/lib/shareCard.ts` | 5 KB | 114 | 分享的內容和動作（M4）：把「我的香港地圖」或一張相變成邊框可以用的圖（章在 shareStamp.ts），再叫系統的分享選單。 邊框怎樣畫在 shareFrames.ts / shareArt.ts，揀邊框的面板在 components/ShareSheet.tsx。全部在手機上畫，不上傳。 |
 | `src/lib/shareFrames.ts` | 23 KB | 681 | 分享卡片的邊框（2026-12-14 Chris 要：像明信片、信封、即影即有… 讓用戶自己揀）。 全部 1080 × 1920（IG 限時動態 / WhatsApp 狀態剛好鋪滿），在手機上用 canvas 畫，不上傳。 只用三墨（紙色、墨藍、印泥紅）+ 正文墨色；不用別人的商標（不寫 Polaroid、不畫港鐵標誌）。 內容（地圖 / 相片）先畫成一張圖（ShareContent.img），邊 |
 | `src/lib/shareOptions.ts` | 2 KB | 47 | 分享面板裏可以揀的邊框：有插畫的景點先放兩張插畫（淡蠟筆、濃蠟筆），然後是六款通用邊框。地圖只有通用的。 |
-| `src/lib/shareStamp.ts` | 4 KB | 104 | 把一枚章畫成圖（透明底），分享卡片用。章面的內容和尺寸跟 components/StampArt.tsx 的 FaceBody 一樣； 分開畫一次是因為 SVG 變成圖片之後用不到網頁字體，所以字要用 canvas 寫。改章面時兩邊要一起改。 |
+| `src/lib/shareStamp.ts` | 4 KB | 111 | 把一枚章畫成圖（透明底），分享卡片用。章面的內容和尺寸跟 components/StampArt.tsx 的 FaceBody 一樣； 分開畫一次是因為 SVG 變成圖片之後用不到網頁字體，所以字要用 canvas 寫。改章面時兩邊要一起改。 |
 | `src/lib/stamps.ts` | 7 KB | 175 | 印章存在手機裏（IndexedDB），不上網。 |
 | `src/lib/testData.ts` | 2 KB | 44 | 測試數據（測試模式蓋的章、用假位置點亮的地方）：一鍵清走。 章、地方、相片在同一個交易裏刪，要麼全刪，要麼都不刪。開關測試模式本身在 testMode.ts。 |
-| `src/lib/testMode.ts` | 2 KB | 64 | 隱藏的測試模式：在「我的」頁連按版本號 5 下開關。只給開發和試用時用，一般用戶不會碰到。 測試模式裏可以「假裝在某景點」：在首頁按正中那一點時不讀 GPS，直接用假位置；用假位置蓋的章一律是測試章。 |
+| `src/lib/testMode.ts` | 2 KB | 71 | 隱藏的測試模式：在「我的」頁連按版本號 5 下開關。只給開發和試用時用，一般用戶不會碰到。 測試模式裏可以「假裝在某景點」：在首頁按正中那一點時不讀 GPS，直接用假位置；用假位置蓋的章一律是測試章。 |
 | `src/lib/updates.ts` | 5 KB | 132 | 離線副本（Service Worker）的更新。 |
 | `src/lib/useMapZoom.ts` | 16 KB | 421 | 地圖看到的範圍（地圖座標），即 SVG 的 viewBox |
 | `src/lib/useWidth.ts` | 646 B | 18 | 量一個元素的寬度（隨螢幕變）：印章冊的紙、紀念冊那一頁都用它來整張縮放。 |
@@ -570,21 +570,23 @@
 | `src/pages/here/session.ts` | 9 KB | 216 | 首頁的「讀位置」流程：按一下 → 讀位置（先出結果，再悄悄變準）→ 結果 5 分鐘有效。 只管位置和狀態，不管畫面（畫面在 HerePage.tsx，雷達排版在 lib/radar.ts）。 規則：只在按的那一下讀，切到後台立刻停；位置過期要重按；假位置（測試 / ?at=）蓋的一律是測試章。 |
 | `src/pages/here/text.ts` | 2 KB | 30 | 首頁上的文字：讀不到位置的原因、時間、距離。改字只改這裏。 |
 | `src/pages/here/useEmerge.ts` | 3 KB | 57 | 首頁雷達的浮現動畫（像雷達找到東西）：一圈波紋從正中慢慢掃出去，掃到哪個章，那個章就在原地從紙底下慢慢透出來 （由淡到濃、由模糊到清楚，位置一點都不動），不飛、不彈、不往上移。近的先出現。 只管動畫；章放在哪裏由 lib/radar.ts 決定。 |
-| `src/pages/HerePage.tsx` | 13 KB | 263 | 首頁「蓋章」（2026-11-20 Chris 定稿，取代舊的「我在哪」卡片） |
+| `src/pages/HerePage.tsx` | 13 KB | 264 | 首頁「蓋章」（2026-11-20 Chris 定稿，取代舊的「我在哪」卡片） |
 | `src/pages/MapPage.tsx` | 8 KB | 195 | 「地圖」分頁：18 區地圖、港島 / 九龍 / 新界分組、區詳情；加到主畫面和備份提示也在這頁 |
 | `src/pages/MePage.tsx` | 8 KB | 203 |  |
 | `src/pages/StampPreview.tsx` | 4 KB | 71 | 內部頁（網址 ?stamps=preview，App 裏沒有入口）： 1. 每個景點的專屬圖案（Gemini 畫的圖描成線條，tools/trace-picto.mjs），放在真的章面上看效果——還沒用在正式的章上 2. 8 個按類型的通用圖案（現在正式的章用的） |
-| `src/pop/engine.ts` | 35 KB | 892 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
-| `src/pop/load.ts` | 481 B | 14 | 立體書引擎（three.js，約 0.6 MB）只在要看立體書時才下載。 這是一個 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用 |
+| `src/pop/cover.ts` | 2 KB | 54 | 立體書的封面 = 剛才畫面上那一頁紙：同一種紙、章在同一個位置和角度，所以看起來是那一頁自己翻起來 |
+| `src/pop/engine.ts` | 38 KB | 946 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
+| `src/pop/load.ts` | 755 B | 20 | 立體書引擎（three.js，約 0.6 MB）只在要看立體書時才下載。 這是一個 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用 |
 | `src/pop/paint.ts` | 7 KB | 227 | 立體書裏要寫字的地方（封面、紙條、招牌、路線牌）和幾種小紋理：用 canvas 即場畫，字體跟 App 一樣 |
-| `src/pop/pop.css` | 2 KB | 96 | 立體書：整個畫面就是一張桌面（紙色），書放在上面 |
-| `src/pop/PopView.tsx` | 3 KB | 80 | 一本立體書：合着 → 按一下翻開 → 停在 3D 模型，可以用手指轉。 載入中是紙上一圈圈波紋；手機開不到 3D（或者沒網絡）就顯示那張蠟筆畫，按一下再試。 |
-| `src/pop/sound.ts` | 4 KB | 122 | 立體書的聲音：全部即場合成，沒有音檔。iPhone 要由用戶按一下才准出聲，所以 unlock() 在按書那一刻叫 |
+| `src/pop/pop.css` | 2 KB | 135 | 立體書：整個畫面就是一張桌面（紙色），書放在上面 |
+| `src/pop/PopOver.tsx` | 3 KB | 74 | 蓋了章的那一頁翻起來：疊在 App 上面的一整屏立體書。 蓋完章自動出現（auto：載入好才現身，載不到就當沒事發生），或者按印章冊那一頁打開。 |
+| `src/pop/PopView.tsx` | 3 KB | 96 | 一本立體書：合着 → 按一下翻開 → 停在 3D 模型，可以用手指轉。 載入中是紙上一圈圈波紋；手機開不到 3D（或者沒網絡）就顯示那張蠟筆畫，按一下再試。 |
+| `src/pop/sound.ts` | 4 KB | 123 | 立體書的聲音：全部即場合成，沒有音檔。iPhone 要由用戶按一下才准出聲，所以 unlock() 在按書那一刻叫 |
 | `src/pop/spots.ts` | 758 B | 24 | 立體書：每個景點自己的字和小設定（模型、貼圖在 public/pop/<編號>/，做法見 design/popup/README.md） |
 | `src/styles/backfill.css` | 1 KB | 64 | 「我的」頁：補錄以前去過的地方（M4）。外框、按鈕沿用備份卡（backup.css）的樣子 |
 | `src/styles/backup.css` | 901 B | 54 | 備份卡 |
 | `src/styles/base.css` | 3 KB | 144 | 顏色（三墨規則）、字體、紙紋、護照抬頭——全 App 共用 |
-| `src/styles/book.css` | 6 KB | 356 | 印章冊、區詳情裏的小章 |
+| `src/styles/book.css` | 7 KB | 390 | 印章冊、區詳情裏的小章 |
 | `src/styles/common.css` | 2 KB | 140 | 底部分頁、加到主畫面提示、按鈕——幾個頁面共用 |
 | `src/styles/friends.css` | 4 KB | 207 | 朋友（M5）的面板 |
 | `src/styles/home.css` | 8 KB | 397 | 首頁「蓋章」：雷達、長條章、小卡片 |
