@@ -21,7 +21,7 @@ import { MOCK } from '../lib/db'
 import { POP } from '../pop/spots'
 import { PopOver } from '../pop/PopOver'
 import { PopSound } from '../pop/sound'
-import { dropPop, warmPop } from '../pop/load'
+import { dropPop, fetchPop, warmPop } from '../pop/load'
 import type { PageOnScreen } from '../pop/cover'
 
 interface Props {
@@ -121,7 +121,7 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
   const popSkip = useRef(false) // 他已經去做別的事（留張相），就不要自己翻
   useEffect(() => {
     if (!hasPop) return
-    warmPop(spot.id).catch(() => {})
+    fetchPop(spot.id).catch(() => {}) // 只下載；重活等蓋完才做，不可以跟按壓撞在一起
     return () => {
       dropPop()
       popSound.close()
@@ -142,7 +142,8 @@ export function StampPage({ spot, fix, distance, onClose, onSaved }: Props) {
     let off = false
     const seen = new Promise((r) => setTimeout(r, reduce ? 600 : 1500))
     const late = new Promise((_, no) => setTimeout(no, 7000)) // 網絡太慢就算了：過了這麼久才突然翻起會嚇人。按一下紙面照樣可以看
-    Promise.all([Promise.race([warmPop(spot.id), late]), seen])
+    const ready = new Promise((r) => setTimeout(r, reduce ? 0 : 450)).then(() => !off && warmPop(spot.id)) // 先等紙回彈完
+    Promise.all([Promise.race([ready, late]), seen])
       .then(() => !off && !popSkip.current && popNow.current(true))
       .catch(() => {})
     return () => {

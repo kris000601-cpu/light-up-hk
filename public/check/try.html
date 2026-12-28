@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- 試用入口：先換上最新版，再開試用網址。check/try.html?at=s005 → ../?at=s005
+     手機以前開過這個網站，就會先出舊版（離線副本），新版要下次打開才有；/check/ 不經離線副本，所以由這裏先更新。 -->
+<html lang="zh-Hant-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>點亮香港</title>
+    <style>
+      body { margin: 0; background: #f3eddf; }
+      b { position: fixed; left: calc(50% - 7px); top: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; background: #2d3e5c; }
+      i { position: fixed; left: calc(50% - 110px); top: calc(50% - 110px); width: 218px; height: 218px; border: 1px solid #2d3e5c; border-radius: 50%; opacity: 0; animation: w 2.1s cubic-bezier(0.25, 0.6, 0.3, 1) infinite; }
+      @keyframes w { 0% { transform: scale(0.06); opacity: 0.5; } 100% { transform: scale(1); opacity: 0; } }
+    </style>
+  </head>
+  <body>
+    <i></i><b role="status" aria-label="載入中"></b>
+    <script>
+      ;(async () => {
+        let gone = false
+        const go = () => {
+          if (gone) return
+          gone = true
+          location.replace('../' + (location.search || '?at=s005'))
+        }
+        setTimeout(go, 15000) // 網絡太慢也不要卡在這裏
+        try {
+          const reg = await navigator.serviceWorker.getRegistration('../')
+          if (reg) {
+            await reg.update()
+            const w = reg.installing || reg.waiting
+            if (w && w.state !== 'activated')
+              await new Promise((r) => w.addEventListener('statechange', () => (w.state === 'activated' || w.state === 'redundant') && r()))
+          }
+        } catch {
+          /* 更新不到就照開 */
+        }
+        go()
+      })()
+    </script>
+  </body>
+</html>
