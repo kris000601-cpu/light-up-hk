@@ -1,4 +1,4 @@
-// 重演「手機裏存着舊版，再打開試用網址」：獨立的隱藏 Chrome 扮 iPhone Safari，真的觸摸。約 40 秒
+// 重演「手機裏存着上一版，再打開正式版 / 3D 版」：獨立的隱藏 Chrome 扮 iPhone Safari，真的觸摸。約 40 秒
 // 用法：node tools/check-trial.mjs <chrome.exe> <舊版 dist> <新版 dist> <放臨時文件的資料夾>
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,12 +11,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
 
 const kids = []
-async function run(name, { old, entry, fast }, n) {
+async function run(name, { old, entry, book, offline }, n) {
   let root = old ? OLD : NEW
+  let down = false
   const srv = http.createServer((q, s) => {
+    if (down) return q.socket.destroy()
     let p = decodeURIComponent(new URL(q.url, 'http://x').pathname)
     if (!p.startsWith(B)) return s.writeHead(404).end()
-    p = p.slice(B.length) || 'index.html'
+    p = p.slice(B.length)
+    if (!p || p.endsWith('/')) p += 'index.html'
     const f = path.join(root, p)
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return s.writeHead(404).end()
     s.writeHead(200, { 'content-type': TYPE[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }).end(fs.readFileSync(f))
@@ -62,19 +65,51 @@ async function run(name, { old, entry, fast }, n) {
     await send('Page.navigate', { url: U + entry })
     STEP(n, '開 ' + entry)
     const DOT = `q('button[aria-label^="讀取位置"]')`
-    if (fast) await until(`!!${DOT}`)
-    else { await until(`location.search.includes('at=')&&!location.pathname.includes('check')&&!!${DOT}`, 20000); await wait(1500) }
+    await until(`!location.pathname.includes('try')&&!!${DOT}`, 20000)
+    await wait(1500)
+    if (offline) { // 上網看過一次，斷網再開
+      await until(`(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'&&!!navigator.serviceWorker.controller`)
+      await ev(`await fetch(location.pathname+'pop/s005/still.webp?v=1')`)
+      await flow()
+      await wait(2500)
+      down = true
+      await send('Page.navigate', { url: U + entry })
+      await until(`!!${DOT}`)
+      await wait(1000)
+    }
+    return `${name}：${await flow()}${logs.length ? ' ⚠ ' + logs.join(' / ').slice(0, 300) : ''}`
+
+    async function flow() {
     STEP(n, '按點 ' + (await ev(`return location.href+' '+!!(${DOT})`)) + ' ' + logs.join('/').slice(0, 300))
     await press(DOT)
     await wait(3500) // 等長條章浮現完
     await press(`[...document.querySelectorAll('.home-slot button')].find((b)=>(b.getAttribute('aria-label')||'').startsWith('你已到達'))`)
     await wait(900)
-    if (await ev(`return !!q('.warn-body')`)) return `${name}：被「先加到主畫面」擋住`
-    // 按到蓋好才放手：隱藏 Chrome 第一次畫章紋很慢（每格約 0.3 秒），真手機 0.7 秒就好
-    await press(`q('.sp-hit')`, `!!q('.sp-stage.ph-done')`)
-    const t0 = Date.now()
-    const ok = await until(`!!q('.pop-over.is-live .pop-canvas')`)
-    return `${name}：${ok ? `蓋好，放手 ${((Date.now() - t0) / 1000).toFixed(1)} 秒後那一頁翻起來` : '沒有翻起來 ' + (await ev(`return [location.href,q('.stamp-page')?.className??'沒有蓋章頁',q('.sp-stage')?.className,q('.pop-over')?.className,q('.pop')?.className,q('.sp-foot')?.innerText,history.length].join(' | ')`)) + ' ' + logs.join(' / ').slice(0, 400)}`
+      if (await ev(`return !!q('.warn-body')`)) return '被「先加到主畫面」擋住'
+      if (book) await until(`!!q('.pop-over .pop-ready')`)
+      // 按到蓋好才放手：隱藏 Chrome 第一次畫章紋很慢（每格約 0.3 秒），真手機 0.7 秒就好
+      await press(`q('.sp-hit')`, `!!q('.sp-stage.ph-done')`)
+      const t0 = Date.now()
+      const up = await until(`!!q('.pop-over.is-live .pop-canvas')`, book ? 9000 : 3500)
+      const t1 = Date.now() - t0
+      await wait(1500)
+      const seen = up ? `放手 ${(t1 / 1000).toFixed(1)} 秒內彈開` : `停在蓋章頁，沒有立體書（${await ev(`return q('.sp-stage')?.className+'，立體書元件 '+document.querySelectorAll('.pop-over').length`)}）`
+      // 印章冊那一頁
+      await send('Page.navigate', { url: 'about:blank' })
+      if (down) return seen
+      await send('Page.navigate', { url: U + entry })
+      await until(`!location.pathname.includes('try')&&!!${DOT}`, 20000)
+      await wait(1000)
+      await ev(`[...document.querySelectorAll('button')].find((b)=>b.innerText.trim()==='印章冊').click()`)
+      await until(`!!q('.pv .paper')`, 5000)
+      await wait(800)
+      const page = await ev(`return q('.pop-sheet img')?.naturalWidth?'那一頁是立體書':q('.pv .paper')?'那一頁是章':'沒有那一頁 '+document.body.innerText.slice(0,80)`)
+      const dbs = await ev(`return (await indexedDB.databases()).map((d)=>d.name).filter((x)=>x.startsWith('light')).join('、')`)
+      await send('Page.navigate', { url: U + entry })
+      await until(`!!${DOT}`)
+      await wait(800)
+      return `${seen}；印章冊${page}；資料庫 ${dbs}`
+    }
   } finally {
     p.kill()
     srv.close()
@@ -85,9 +120,9 @@ async function run(name, { old, entry, fast }, n) {
 const STEP = process.env.STEP ? (n, m) => console.log(((performance.now() / 1000) | 0) + 's', n, m) : () => {}
 const kill = setTimeout(() => { console.log('超時'); kids.forEach((k) => k.kill()); process.exit(1) }, 60000)
 const all = [
-  ['存着舊版，直接開 ?at=s005，馬上按', { old: true, entry: '?at=s005', fast: true }],
-  ['存着舊版，經試用入口', { old: true, entry: 'check/try.html?at=s005' }],
-  ['第一次打開，經試用入口', { old: false, entry: 'check/try.html?at=s005' }],
+  ['正式版（存着上一版，經 try.html 換新）', { old: true, entry: 'check/try.html?at=s005' }],
+  ['3D 版（存着上一版正式版）', { old: true, entry: 'check/3d/', book: true }],
+  ['3D 版（第一次開，之後斷網再蓋一次）', { entry: 'check/3d/', book: true, offline: true }],
 ]
 await Promise.all(all.map(async ([name, o], i) => console.log(await run(name, o, i + 1).catch((e) => `${name}：出錯 ${e.message}`))))
 clearTimeout(kill)

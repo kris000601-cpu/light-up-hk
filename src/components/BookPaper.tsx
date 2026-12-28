@@ -1,5 +1,8 @@
 // 印章冊用到的紙和章：一頁紙（章按蓋的位置重現）、單獨一枚小章、沒去過的空章位、一頁的完整內容。
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { BOOKS } from '../lib/edition'
+import { PopPage } from '../pop/PopPage'
+import { POP } from '../pop/spots'
 import { PAPER_H, PAPER_W, faceOfStamp, fullDate, placeStamps, shortDistrict } from '../lib/book'
 import type { Stamp } from '../lib/stamps'
 import { DryStamp } from './StampArt'
@@ -12,10 +15,6 @@ import { appLink } from '../lib/shareCard'
 import { shareOptions } from '../lib/shareOptions'
 import { stampContent } from '../lib/shareStamp'
 import { ShareSheet } from './ShareSheet'
-import { POP } from '../pop/spots'
-import { PopOver } from '../pop/PopOver'
-import { PopSound } from '../pop/sound'
-import type { PageOnScreen } from '../pop/cover'
 
 interface PaperProps {
   stamps: Stamp[]
@@ -107,27 +106,10 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
     const i = focus ? newest.findIndex((s) => s.uid === focus) : -1
     setFocus(i + 1 < n ? newest[i + 1].uid : null)
   }
-  // 有立體書的景點：按一下這一頁，它就翻起來（逐個看章改用下面的日子）
-  const hasPop = n > 0 && !!POP[stamps[0].spotId]
-  const sheet = useRef<HTMLDivElement>(null)
-  const [popSound] = useState(() => new PopSound())
-  const [pop, setPop] = useState<PageOnScreen | null>(null)
-  useEffect(() => () => popSound.close(), [popSound])
-  const rise = () => {
-    const r = sheet.current?.getBoundingClientRect()
-    if (!r || pop) return
-    popSound.unlock()
-    const k = r.width / PAPER_W
-    setPop({
-      rect: { x: r.x, y: r.y, w: r.width, h: r.height },
-      stamps: placeStamps(stamps).map((o) => ({ face: o.face, x: o.px * r.width, y: o.py * PAPER_H * k, rot: o.rot, k, alpha: focus && o.stamp.uid !== focus ? 0.12 : 1 })),
-    })
-  }
-  const tap = hasPop ? rise : cycle
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      tap()
+      cycle()
     }
   }
   const focused = focus ? newest.findIndex((s) => s.uid === focus) : -1
@@ -153,9 +135,18 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
       setSure(false)
     }
   }
+  const spotId = stamps[0]?.spotId
+  const shown = stamps.find((s) => s.uid === focus) ?? stamps[n - 1]
+  const hasBook = BOOKS && !!spotId && !!POP[spotId]
+  const markFace = useMemo(() => (hasBook ? faceOfStamp(shown) : null), [hasBook, shown])
   const paper =
-    n > 1 || hasPop ? (
-      <div ref={sheet} className="pv-paper-tap" role="button" tabIndex={0} aria-label={hasPop ? '打開立體書' : '逐個看清每個章'} onClick={tap} onKeyDown={onKey}>
+    hasBook && markFace ? (
+      // 3D 版：這一頁就是打開好的書
+      <BookPaper stamps={[]} ruled>
+        <PopPage spot={spotId} face={markFace} />
+      </BookPaper>
+    ) : n > 1 ? (
+      <div className="pv-paper-tap" role="button" tabIndex={0} aria-label="逐個看清每個章" onClick={cycle} onKeyDown={onKey}>
         <BookPaper stamps={stamps} ruled focus={focused >= 0 ? focus : null} />
       </div>
     ) : (
@@ -188,18 +179,15 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
       {n === 0 ? (
         paper
       ) : (
-        <div className={hasPop ? 'pv-pop' : undefined} style={hasPop ? ({ '--under': `url(${import.meta.env.BASE_URL}share-art/${stamps[0].spotId}-crayon.webp)` } as CSSProperties) : undefined}>
-          <PageTurn
-            turned={back}
-            onTurned={setBack}
-            front={paper}
-            backside={<BookPaper stamps={stamps} lite className="turn-backside" />}
-            back={(awake) => <AlbumPage photos={photos} onAdd={picker.open} busy={picker.busy} asleep={!awake} />}
-          />
-        </div>
+        <PageTurn
+          turned={back}
+          onTurned={setBack}
+          front={paper}
+          backside={<BookPaper stamps={hasBook ? [] : stamps} lite className="turn-backside" />}
+          back={(awake) => <AlbumPage photos={photos} onAdd={picker.open} busy={picker.busy} asleep={!awake} />}
+        />
       )}
-      {pop && <PopOver spot={stamps[0].spotId} page={pop} sound={popSound} onClose={() => setPop(null)} />}
-      {n > 1 && !back && !hasPop && (
+      {n > 1 && !back && !hasBook && (
         <p className="pv-hint" aria-live="polite">
           {focused < 0 ? '章疊在一起看不清？按一下紙面，逐個看' : `正在看第 ${n - focused} 次的章 · 再按看下一個`}
         </p>

@@ -10,6 +10,7 @@
 // v4（M4，2026-12-13）加上紀念冊的相片（photos：base64 JPEG）；沒有相片的備份也是 v4。
 // 2026-12-28（M5）起可以多一個 friends（朋友功能的身份：密鑰 + 名字），用過朋友功能的才有。不升版本號：
 // 舊版 App 不認得它就略過，章照樣還原得到——比整份拒絕好。
+import { OWN } from './edition'
 import { useSyncExternalStore } from 'react'
 import { LIT, MOCK, STAMPS, transact } from './db'
 import { cleanIdentity, friendIdentity, type FriendIdentity } from './friends'
@@ -303,7 +304,7 @@ export async function importBackup(
 
 // ---------- 上次備份的時間（只記在這部手機） ----------
 
-const KEY = 'lhk.lastBackup'
+const KEY = 'lhk.lastBackup' + OWN
 const listeners = new Set<() => void>()
 const read = () => {
   try {
@@ -337,7 +338,7 @@ export function useLastBackup(): number | null {
 
 // ---------- 首頁的備份提示：按「稍後」七天內不再出現 ----------
 
-const HINT_KEY = 'backup-hint-hidden-until'
+const HINT_KEY = 'backup-hint-hidden-until' + OWN
 export function backupHintHidden(): boolean {
   try {
     return Number(localStorage.getItem(HINT_KEY) ?? 0) > Date.now()

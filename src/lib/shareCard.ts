@@ -73,7 +73,7 @@ const loadImage = (src: string) =>
   })
 
 /** App 的網址（分享時附上，朋友按了就打開） */
-export const appLink = () => new URL(import.meta.env.BASE_URL, location.origin).href
+export const appLink = () => new URL(import.meta.env.BASE_URL.replace(/check\/3d\/$/, ''), location.origin).href
 
 /**
  * 分享（手機）或存起來（電腦）。要在按鈕的 onClick 裏直接叫（iPhone 只准按了馬上分享）。

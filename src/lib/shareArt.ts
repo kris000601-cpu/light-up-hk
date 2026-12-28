@@ -2,6 +2,7 @@
 // 插畫由 Gemini 畫（白底、9:16、中間留白），tools/make-share-art.mjs 轉成透明底的 public/share-art/sNNN.webp，
 // 並量好中間空位（src/data/share-art.json）。這裏：紙 → 相片 → 插畫疊在上面（伸進相片邊的元素在相片前面）→ 景點名、日子。
 // 插畫只在分享時才下載，下載過的由 Service Worker 留着（vite.config.ts 的 share-art）；網址帶 ?v=，重畫過就會重新下載。
+import { ART_BASE } from './edition'
 import manifest from '../data/share-art.json'
 import { FH, FW, hkDate, paint, type ShareContent } from './shareFrames'
 
@@ -36,7 +37,7 @@ export function loadArt(spotId: string): Promise<HTMLImageElement> {
         cache.delete(spotId) // 下載失敗（例如離線）：下次再試
         reject(new Error('art'))
       }
-      img.src = `${import.meta.env.BASE_URL}share-art/${spotId}.webp?v=${ART[spotId]?.v ?? 0}`
+      img.src = `${ART_BASE}${spotId}.webp?v=${ART[spotId]?.v ?? 0}`
     })
     cache.set(spotId, p)
   }

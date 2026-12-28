@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PopBook } from './engine'
-import { pageCover, type PageOnScreen } from './cover'
+import { ART_BASE } from '../lib/edition'
 import { loadEngine } from './load'
 import type { PopSound } from './sound'
 import './pop.css'
@@ -14,13 +14,16 @@ const BASE = import.meta.env.BASE_URL
 interface Props {
   spot: string
   date?: string
-  /** 由畫面上那張紙翻起來（不用再按一下）；不要中途換 */
-  page?: PageOnScreen
   sound?: PopSound
-  onReady?: () => void
-  onFail?: () => void
+  /** 造好、不動、不現身，等外面叫 open() */
+  standby?: boolean
+  /** 一開始就是打開好的 */
+  opened?: boolean
+  rest?: () => Promise<unknown>
+  onReady?: (b: PopBook) => void
+  onSettle?: () => void
 }
-export function PopView({ spot, date, page, sound, onReady, onFail }: Props) {
+export function PopView({ spot, date, sound, standby, opened, rest, onReady, onSettle }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [turn, setTurn] = useState(0)
@@ -38,18 +41,19 @@ export function PopView({ spot, date, page, sound, onReady, onFail }: Props) {
       book?.dispose()
       book = null
       setState('failed')
-      onFail?.()
     }
-    Promise.all([loadEngine(), page && pageCover(page)])
-      .then(([m, cover]) =>
+    loadEngine()
+      .then((m) =>
         m.createPop(host.current!, {
-          page: page && cover && { cover, rect: page.rect },
           sound,
+          standby,
+          rest,
+          onSettle,
           spot,
           base: BASE,
           date,
           reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          opened: again,
+          opened: again || opened,
           onLost: (opened) => {
             if (again || dead) return fail()
             resume.current = opened
@@ -63,15 +67,14 @@ export function PopView({ spot, date, page, sound, onReady, onFail }: Props) {
         book = b
         if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('popdebug')) (window as unknown as { __pop: PopBook }).__pop = b
         setState('ready')
-        onReady?.()
-        if (page && !again) window.setTimeout(() => !dead && b.open(), 320) // 淡入完才翻
+        onReady?.(b)
       })
       .catch(fail)
     return () => {
       dead = true
       book?.dispose()
     }
-  }, [spot, date, turn, page, sound, onReady, onFail])
+  }, [spot, date, turn, sound, standby, opened, rest, onReady, onSettle])
 
   return (
     <div className={`pop pop-${state}`} ref={host}>
@@ -87,7 +90,7 @@ export function PopView({ spot, date, page, sound, onReady, onFail }: Props) {
         <button className="pop-still" aria-label="再試一次" onClick={() => setTurn((n) => n + 1)}>
           {/* 連畫也載入不到（沒網絡）：剩下正中一點，跟首頁一樣，按了再試 */}
           <b />
-          <img src={`${BASE}share-art/${spot}-crayon.webp`} alt="" draggable={false} onError={(e) => (e.currentTarget.hidden = true)} />
+          <img src={`${ART_BASE}${spot}-crayon.webp`} alt="" draggable={false} onError={(e) => (e.currentTarget.hidden = true)} />
         </button>
       )}
     </div>

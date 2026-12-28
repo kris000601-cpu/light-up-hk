@@ -2,10 +2,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
+import { rmSync } from 'node:fs'
 
 // GitHub Pages 的網址是 https://<用戶名>.github.io/<倉庫名>/
 // 部署時由 GitHub Actions 傳入 BASE_PATH=/<倉庫名>/；本機開發用 /
-const base = process.env.BASE_PATH ?? '/'
+const root = process.env.BASE_PATH ?? '/'
 
 // 版本標記：提交編號 + 打包時間（香港時間），顯示在「我的」頁底部，方便確認手機跑的是哪一版
 let sha = process.env.GITHUB_SHA ?? ''
@@ -19,17 +20,33 @@ const when = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', mont
   .replace(/(\d+)\/(\d+), /, '$2.$1 ')
 const BUILD = `${sha.trim().slice(0, 7)} · ${when}`
 
-export default defineConfig({
+// --mode 3d = 立體書試用版（另一個 App：自己的圖標、名字、離線副本、資料庫，見 src/lib/edition.ts）。
+// 放在 check/ 下面：手機裏存着的正式版從來不接管 /check/，所以一定開得到，不會被舊版擋住
+export default defineConfig(({ mode }) => {
+ const books = mode === '3d'
+ const base = books && process.env.BASE_PATH ? `${root}check/3d/` : root
+ const icon = books ? 'icon-3d/' : ''
+ return {
   base,
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  build: { outDir: books ? 'dist/check/3d' : 'dist', emptyOutDir: true },
+  define: { __BUILD__: JSON.stringify(BUILD), __BOOKS__: String(books) },
   plugins: [
     react(),
+    {
+      name: 'edition',
+      transformIndexHtml: (html: string) =>
+        !books ? html :
+        html.replace(/點亮香港(?=<\/title>|" \/>)/g, '點亮 3D').replace(/apple-touch-icon-180x180\.png/, 'icon-3d/apple-touch-icon-180x180.png').replace(/<link rel="icon"[^>]*>/, ''),
+      // 內部核對頁不用再帶一份；插畫（67 MB）用正式版那一份（edition.ts 的 ART_BASE）
+      // 正式版沒有立體書：那些貼圖和圖標只放在 3D 版
+      closeBundle: () => (books ? ['check/3d/check', 'check/3d/share-art'] : ['pop', 'icon-3d']).forEach((d) => rmSync(`dist/${d}`, { recursive: true, force: true })),
+    },
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
+      includeAssets: books ? [] : ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: '點亮香港',
-        short_name: '點亮香港',
+        name: books ? '點亮香港 3D' : '點亮香港',
+        short_name: books ? '點亮 3D' : '點亮香港',
         description: '在香港十八區現場蓋章，把地圖一塊塊點亮。',
         lang: 'zh-Hant-HK',
         theme_color: '#F3EDDF',
@@ -39,18 +56,18 @@ export default defineConfig({
         start_url: base,
         scope: base,
         icons: [
-          { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
-          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ...(books ? [] : [{ src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' }]),
+          { src: `${icon}pwa-192x192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${icon}pwa-512x512.png`, sizes: '512x512', type: 'image/png' },
+          { src: books ? `${icon}pwa-512x512.png` : 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
         // public/check/ 是內部的景點核對頁，不屬於 App：不預先緩存，也不要被 App 的離線頁面接管
         // pictos-traced（每個景點的描線圖案）還沒正式用，只有內部預覽頁 ?stamps=preview 用到：不放進每個用戶的離線緩存
         // 立體書（engine = three.js，貼圖和模型在 public/pop/）也不預先下載：看過一次才留着
-        globIgnores: ['check/**', '**/pictos-traced-*.js', 'pop/**', '**/engine-*.js'],
-        navigateFallbackDenylist: [/\/check\//],
+        globIgnores: ['check/**', '**/pictos-traced-*.js', 'pop/**', '**/engine-*.js', ...(books ? ['*.png'] : ['icon-3d/**'])],
+        navigateFallbackDenylist: books ? [] : [/\/check\//],
         // Google Fonts 的字體檔：第一次載入後存起來，之後離線也能用
         runtimeCaching: [
           {
@@ -83,4 +100,5 @@ export default defineConfig({
       },
     }),
   ],
+ }
 })

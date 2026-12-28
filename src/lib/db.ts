@@ -8,7 +8,8 @@
 // · v5（2026-12-14）：places 表，紀念冊裏人手擺過的位置（keyPath = 相片 uid，按 spotId 索引；一條只有幾個數字）。
 //   以前位置存在相片那條記錄裏，每擺一次就要連相片（Blob）一起重寫：iPhone 重寫從數據庫讀出來的 Blob 有時會失敗
 //   （WebKit bug 235687），失敗了整頁相片就退回上次存好的位置——即「拖完彈回去」。舊記錄裏的 place 照讀（沒有新記錄時用）
-const DB_NAME = 'light-up-hk'
+import { BOOKS } from './edition'
+const DB_NAME = BOOKS ? 'light-up-hk-3d' : 'light-up-hk'
 const DB_VERSION = 5
 export const STAMPS = 'stamps'
 export const LIT = 'lit'

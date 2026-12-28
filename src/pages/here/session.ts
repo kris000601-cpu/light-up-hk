@@ -1,6 +1,7 @@
 // 首頁的「讀位置」流程：按一下 → 讀位置（先出結果，再悄悄變準）→ 結果 5 分鐘有效。
 // 只管位置和狀態，不管畫面（畫面在 HerePage.tsx，雷達排版在 lib/radar.ts）。
 // 規則：只在按的那一下讀，切到後台立刻停；位置過期要重按；假位置（測試 / ?at=）蓋的一律是測試章。
+import { TRIAL_SPOT } from '../../lib/edition'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { SPOT_BY_ID } from '../../lib/catalog'
 import { FIX_TTL, SETTLE, startLocate, type Fix, type LocateError, type LocateHandlers } from '../../lib/locate'
@@ -19,7 +20,7 @@ export const MOCK = params.get('mock') === '1'
 
 /** 試用：?at=s026（假裝在某景點）或 ?at=22.3076,114.2598（假裝在某處）。假位置蓋的章一律是測試章。 */
 function demoAt(): { lat: number; lng: number } | null {
-  const v = params.get('at')
+  const v = params.get('at') ?? TRIAL_SPOT
   if (!v) return null
   if (SPOT_BY_ID[v]) return SPOT_BY_ID[v]
   const [lat, lng] = v.split(',').map(Number)

@@ -4,20 +4,38 @@
     {
       "name": "preview",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "preview"],
+      "runtimeArgs": [
+        "run",
+        "preview"
+      ],
       "port": 4173
     },
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "friends",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "friends"],
+      "runtimeArgs": [
+        "run",
+        "friends"
+      ],
       "port": 5174
+    },
+    {
+      "name": "3d",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:3d"
+      ],
+      "port": 5176
     }
   ]
 }

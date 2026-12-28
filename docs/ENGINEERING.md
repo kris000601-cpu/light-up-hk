@@ -32,6 +32,7 @@
 | 項目 | 狀態 |
 |---|---|
 | 正式網址 | https://kris000601-cpu.github.io/light-up-hk/ |
+| 3D 試用版（另一個 App） | https://kris000601-cpu.github.io/light-up-hk/check/3d/ |
 | 倉庫 | https://github.com/kris000601-cpu/light-up-hk （推送 `main` 即自動部署） |
 | 景點核對頁（內部） | https://kris000601-cpu.github.io/light-up-hk/check/index.html |
 | 地方核對頁（內部） | https://kris000601-cpu.github.io/light-up-hk/check/places.html |
@@ -202,13 +203,18 @@ lib/（數據、規則、計算，不碰畫面）
 
 ### `src/pop/`（立體書，2026-12-27）
 自成一格，不碰章和用戶數據；怎樣造模型和貼圖見 `design/popup/README.md`。
-- **怎樣融入 App（2026-12-28）**：`POP` 裏有的景點，蓋完章那一頁自己翻起來；印章冊那一頁按一下也會。
-  - `PopOver.tsx` = 疊在最上面的一整屏（自己管「返回」、停住觸摸事件不傳回印章冊、`holdUpdates`）。`auto` = 載入好才現身，載不到就當沒事發生。
-  - `cover.ts` 把畫面上那張紙（紙紋 + 每個章的位置、角度）畫成書的封面；引擎的 `page.rect` 令鏡頭由正上方開始，封面剛好疊在畫面那張紙上，淡入時沒有重影。3D 燈光偏暖，紙色在 `cover.ts` 先補回，照出來 = #F3EDDF。
-  - 蓋章頁一打開只 `fetchPop`（把檔案下載到緩存，**不拆開**：拆模型是重活，不跟按壓搶時間）；蓋好、手指抬起、紙回彈完才 `warmPop` 拆好（模型用過會改樣，所以一份只用一次）；蓋好、手指抬起後 1.5 秒（濕墨看夠）才翻；7 秒還未載好就不自動翻，按一下紙面照樣可以看。按了「留張相」就不自動翻。
+- **兩個 App（2026-12-28，Chris 要兩個圖標並排比較）**：同一套代碼打包兩次，開關是 `src/lib/edition.ts` 的 `BOOKS`（打包時定死，`__BOOKS__`）。
+  - 正式版 `/light-up-hk/`：沒有立體書（貼圖和圖標也不放進去）。舊網址 `?pop=s005` 轉去 3D 版。
+  - 3D 版 `/light-up-hk/check/3d/`（`vite --mode 3d`，本機 `npm run dev:3d` → 5176）：自己的名字「點亮 3D」、圖標（`public/icon-3d/`）、Service Worker 範圍、資料庫（`light-up-hk-3d`）和 `OWN` 後綴的記錄，**不碰正式版的章**。放在 `check/` 下面，是因為手機裏存着的正式版從不接管 `/check/`，一定開得到。試用版一開就當在堅尼地城海旁（`TRIAL_SPOT`），蓋的都是測試章；`?at=off` 用真的定位。插畫用正式版那一份，分享出去的網址也是正式版。
+  - 將來定了用哪一邊：把 `BOOKS` 改成永遠 true（或刪掉立體書），`vite.config.ts` 的 `books` 分支、`TRIAL_SPOT` 一齊拿走。
+- **3D 版的蓋章 = 打開立體書**：
+  - 蓋章頁一打開，`PopOver` 就在下面看不見地造好書（`standby`；每一步重活之前用 `rest` 看手指是不是正在按壓，是就等）。壓到底那一刻 `setPage` 把封面換成那張紙、對準畫面位置；存好章 + 手指抬起就 `open()`，約 0.1 秒內彈開。放手 7 秒還未造好就不彈，照舊停在蓋章頁。
+  - 三個拖慢彈開的坑，都修了：郵戳臨時才造（顯示卡現場編譯，停約 1 秒）→ 先造好藏着，造書時全部東西先畫一次；章的「變乾」幾層紋理很重 → 有書就不畫，書沒彈出來 3 秒後才照舊變乾；同頁舊章疊着重畫 → 有書的景點每次都是乾淨的紙。
+  - 開始動那一格的時間可以是負數（`requestAnimationFrame` 的時間比 `performance.now()` 早），不擋住書就永遠合着。
+  - 電車停下（`onSettle`）郵戳才落在書角，最下面淡淡出現「中西 1 / 5」。返回 = 直接回首頁。
+  - 印章冊那一頁 = `PopPage.tsx`：打開好的書的圖（`still.webp`）+ 書角的郵戳（最新那次，按下面的日子換）。按一下由原位長成整個畫面，電車再開一圈。圖由 `tools/make-pop-still.mjs` 從真的書「拍」出來，改了模型要重拍，數字抄進 `spots.ts` 的 `still`。
   - 聲音：iPhone 只准在手指動作裏解鎖，所以 `PopSound` 由外面傳入，蓋章放手那一刻 `unlock()`。
-  - 印章冊那一頁：紙輕輕抬一下，露出底下的插畫（`book.css` 的 `.pv-pop`）；有立體書的頁，逐個看章改用下面的日子。
-- **給人試新版一律用 `check/try.html`**（例如 `check/try.html?at=s005`，網址後面的參數照搬）：手機開過這個網站就會先出舊版（離線副本），碰了畫面那次就一直是舊版。`/check/` 不經離線副本，由它先換好新版再跳過去。2026-12-28 Chris 在 Safari 直接開 `?at=s005` 就撞上舊版，被「先加到主畫面」擋住。檢查：`tools/check-trial.mjs`（扮 iPhone Safari 重演；隱藏 Chrome 第一次畫章紋很慢，要按久一點才蓋得成，跟真手機無關）。
+- **給人試新版一律用 `check/try.html`**（例如 `check/try.html?at=s005`，網址後面的參數照搬）：手機開過這個網站就會先出舊版（離線副本），碰了畫面那次就一直是舊版。`/check/` 不經離線副本，由它先換好新版再跳過去。2026-12-28 Chris 在 Safari 直接開 `?at=s005` 就撞上舊版，被「先加到主畫面」擋住。檢查：`tools/check-trial.mjs`（扮 iPhone Safari，存着上一版，重演正式版和 3D 版，連斷網；隱藏 Chrome 第一次畫章紋很慢，要按久一點才蓋得成，跟真手機無關）。
 - `PopView.tsx` 是接進頁面的元件（給景點編號就行）；`load.ts` 管引擎的 `import()`，`updates.ts` 的 `preload()` 會叫它（這次打開用過立體書才預先載入）。
 - `engine.ts` 連 three.js 約 0.66 MB（gzip 167 KB），是獨立的 chunk，**不進預先緩存**；貼圖和模型在 `public/pop/<編號>/`（約 2.8 MB），看過才留在 `pop` 緩存。改了貼圖或模型，`spots.ts` 的 `v` 一定要 +1，不然手機一直用舊的（CacheFirst）。
 - 閒着時一秒畫 30 格、放後台就停；平均一格慢過 38 毫秒才降清晰度（33 毫秒是 iPhone 省電模式本身的上限，不算慢）。
@@ -331,7 +337,7 @@ lib/（數據、規則、計算，不碰畫面）
 ## 9. 構建、部署、版本
 
 - `.github/workflows/deploy.yml`：推送 `main` 或手動觸發 → Node 26 → `npm ci` → `npm run build`（`BASE_PATH=/<倉庫名>/`）→ 上傳 `dist` → GitHub Pages。
-- `vite.config.ts`：`base` 由 `BASE_PATH` 決定（本機 `/`）；`__BUILD__` 版本標記；PWA manifest、圖示、Workbox（`/check/` 不攔截、字體運行時緩存）。
+- `vite.config.ts`：`base` 由 `BASE_PATH` 決定（本機 `/`）；`npm run build` 打包兩次（正式版 + `--mode 3d` 放進 `dist/check/3d/`）；`__BUILD__` 版本標記；PWA manifest、圖示、Workbox（`/check/` 不攔截、字體運行時緩存）。
 - **推送 = 上線**：手機 App 打開時在後台下載新版、新版接管，但**不會在用戶用着時刷新**（2026-12-14 前會：下載完幾秒就整頁重新載入，不管在哪一頁都跳回首頁的一點，Chris 說是最大的 bug）。打開後還沒碰過畫面就馬上換上（畫面一樣看不出來）；碰過就等下次打開，或在「我的」頁按「有新版本，按這裏換上」。所以叫 Chris 試新版：打開後先別碰、等十秒左右，再去「我的」頁看版本號；不對就把 App 從後台劃走再打開。
 - 只改 `docs/`、`design/`、`*.md` 的推送**不部署**（`deploy.yml` 的 `paths-ignore`）：以前每晚的文檔提交也會打包出一個「新版本」，每部手機都要下載一次。
 - 只有 `main` 一個分支，直接提交；沒有 PR 流程。提交訊息英文，結尾帶 `Co-Authored-By` 行（見提交歷史）。

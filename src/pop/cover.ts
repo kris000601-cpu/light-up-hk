@@ -1,4 +1,5 @@
 // 立體書的封面 = 剛才畫面上那一頁紙：同一種紙、章在同一個位置和角度，所以看起來是那一頁自己翻起來
+import { MARK_H, MARK_W } from './size'
 import { STAMP_H, STAMP_W, drawFace, stampFonts } from '../lib/shareStamp'
 import type { FaceData } from '../lib/face'
 
@@ -49,5 +50,31 @@ export async function pageCover({ rect, stamps }: PageOnScreen) {
     drawFace(g, s.face, s.ink)
     g.restore()
   }
+  return c
+}
+
+/** 落在書角的小紙片：齒孔郵票紙，上面是這次蓋的章（日子、編號看得清） */
+export async function markCanvas(face: FaceData) {
+  await stampFonts(face)
+  const c = document.createElement('canvas')
+  c.width = MARK_W
+  c.height = MARK_H
+  const g = c.getContext('2d')!
+  const r = 13, gap = 40
+  g.fillStyle = '#fbfaf4'
+  g.fillRect(r, r, c.width - 2 * r, c.height - 2 * r)
+  g.globalCompositeOperation = 'destination-out'
+  const hole = (x: number, y: number) => {
+    g.beginPath()
+    g.arc(x, y, r, 0, 7)
+    g.fill()
+  }
+  for (let x = gap / 2 + 0; x < c.width; x += gap) for (const y of [r, c.height - r]) hole(x, y)
+  for (let y = gap / 2 + 0; y < c.height; y += gap) for (const x of [r, c.width - r]) hole(x, y)
+  g.globalCompositeOperation = 'source-over'
+  g.translate(c.width / 2, c.height / 2)
+  g.scale(2.95, 2.95)
+  g.translate(-STAMP_W / 2, -STAMP_H / 2)
+  drawFace(g, face)
   return c
 }

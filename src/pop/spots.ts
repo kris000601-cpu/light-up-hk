@@ -4,6 +4,8 @@ export interface PopSpot {
   v: number
   name: string
   district: string
+  /** 打開好的樣子（still.webp，由 tools/make-pop-still.mjs 拍）：圖的寬 / 高、書在圖裏佔哪裏、郵戳四個角 */
+  still: { ratio: number; box: [number, number, number, number]; mark: [number, number][] }
   /** 電車路線牌、街上三塊招牌的字 */
   dest: string
   signs: { text: string; bg: string; ink: string }[]
@@ -13,6 +15,7 @@ export const POP: Record<string, PopSpot> = {
     v: 1,
     name: '堅尼地城海旁',
     district: '中西區',
+    still: { ratio: 0.7448, box: [0.0763, 0.0354, 0.8475, 0.885], mark: [[0.602, 0.7826], [0.7672, 0.8143], [0.7223, 0.8818], [0.5486, 0.8462]] },
     dest: '堅尼地城',
     signs: [
       { text: '餅店', bg: '#c8402f', ink: '#ffe9a8' },

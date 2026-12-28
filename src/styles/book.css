@@ -136,40 +136,6 @@
 .pv-paper-tap:focus-visible {
   box-shadow: 0 0 0 2px var(--navy);
 }
-/* 有立體書的一頁：翻到這裏，紙自己輕輕抬一下，露出底下的顏色（不用寫字，也知道可以翻） */
-.pv-pop {
-  position: relative;
-  perspective: 1600px;
-  perspective-origin: 50% 100%;
-}
-.pv-pop::before {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  background: var(--under) center 88% / cover;
-  visibility: hidden;
-  animation: pv-under 1.6s 0.45s linear;
-}
-.pv-pop > .turn {
-  transform-origin: 50% 0;
-  animation: pv-lift 1.6s 0.45s;
-}
-@keyframes pv-lift {
-  0% { transform: none; animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
-  45% { transform: rotateX(22deg); animation-timing-function: cubic-bezier(0.5, 0, 0.7, 1); }
-  86% { transform: rotateX(0); }
-  93% { transform: rotateX(1.2deg); }
-  100% { transform: none; }
-}
-@keyframes pv-under {
-  0%, 100% { visibility: visible; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pv-pop::before,
-  .pv-pop > .turn {
-    animation: none;
-  }
-}
 .pv-hint {
   margin: -4px 0 0;
   text-align: center;

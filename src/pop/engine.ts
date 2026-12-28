@@ -8,6 +8,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { POP } from './spots'
 import { PopSound } from './sound'
+import { MARK_H, MARK_W } from './size'
 import { coverCanvas, destCanvas, edgeCanvas, flipped, fontsReady, glowCanvas, hubCanvas, labelCanvas, signCanvas, stopCanvas } from './paint'
 
 type Path = { spur: [number, number, number, number][]; spurLen: number; join: number; r: number; cx: number; cy1: number; cy2: number }
@@ -36,8 +37,9 @@ const outBack = (t: number, s = 1.25) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1
 
 // 時間表（秒）
 const T_COVER = 1.5 // 封面掀起
-const T_LEAD = 1.5 // 由畫面上那一頁開始：鏡頭由正上方轉到書前面
-const T_LEAD_OPEN = 0.55 // 鏡頭轉到一半，那一頁就開始翻起
+const T_LEAD = 1.5 // 由蓋章那一頁彈開：鏡頭同時由正上方轉到書前面
+const T_SNAP = 0.95 // 彈開比平時翻開快
+const T_MARK = 0.24 // 郵戳落下
 const T_POP = 0.62 // 第一片紙開始立
 const T_SPAN = 2.5 // 各片先後相差
 const T_EACH = 0.95
@@ -56,35 +58,48 @@ export interface PopOptions {
   onLost?: (opened: boolean) => void
   /** 一開始就是打開好的樣子（接回被收走的那一本） */
   opened?: boolean
-  /** 封面換成畫面上的那一頁紙（印章在上面），由它本來的位置翻起來。rect = 那張紙在畫面上的位置 */
-  page?: { cover: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } }
+  /** 先造好、不動，等 open() 才開始（蓋章頁：按壓之前就準備好） */
+  standby?: boolean
+  /** 每做一步重活之前等一等（例如手指正在按壓，就等他放手） */
+  rest?: () => Promise<unknown>
+  /** 電車第一次停下 */
+  onSettle?: () => void
   /** 已經由用戶的手指解了鎖的聲音（蓋完章自動翻開時，iPhone 要預先在放手那一刻解鎖） */
   sound?: PopSound
   /** 還要不要（載入途中已經離開就不用再造） */
   alive?: () => boolean
 }
 
+/** 蓋好的那一頁：封面 = 那張紙，由它本來的位置彈開；mark = 落在書角的郵戳 */
+export interface PopPage {
+  cover?: HTMLCanvasElement
+  rect?: { x: number; y: number; w: number; h: number }
+  mark?: HTMLCanvasElement
+}
+
 type Assets = [Group, Path, Record<'cut' | 'tram' | 'bld' | 'page' | 'sky' | 'litTram' | 'litBld', Texture>]
 
-// 預先載入好的一份（在蓋章頁等着用）。模型用過就改了樣，所以一份只用一次
-const warmed = new Map<string, Promise<Assets>>()
-export function warm(spot: string, base: string): Promise<unknown> {
-  let p = warmed.get(spot)
-  if (!p) {
-    p = loadAssets(spot, base)
-    warmed.set(spot, p)
-    p.catch(() => warmed.delete(spot))
-  }
-  return p
-}
-export const dropWarm = () => warmed.clear()
-
 export async function createPop(host: HTMLElement, opt: PopOptions): Promise<PopBook> {
-  const [scene, path, tex] = await (warmed.get(opt.spot) ?? loadAssets(opt.spot, opt.base))
-  if (opt.alive && !opt.alive()) throw new Error('已經離開')
-  warmed.delete(opt.spot) // 真的要用了才算用掉
-  return new PopBook(host, opt, scene, path, tex)
+  const left = () => {
+    if (opt.alive && !opt.alive()) throw new Error('已經離開')
+  }
+  const [scene, path, tex] = await loadAssets(opt.spot, opt.base)
+  left()
+  await opt.rest?.()
+  left()
+  const book = new PopBook(host, opt, scene, path, tex)
+  try {
+    await book.prepare(left)
+  } catch (e) {
+    book.dispose()
+    throw e
+  }
+  return book
 }
+
+const FILES = ['pop.glb', 'path.json', ...['cut', 'tram', 'bld', 'page', 'sky', 'lit-tram', 'lit-bld'].map((n) => `${n}.webp`)]
+/** 只把文件下載到手機的緩存（不解開、不佔記憶體），之後打開就快 */
+export const fetchAssets = (spot: string, base: string) => Promise.all(FILES.map((f) => fetch(`${base}pop/${spot}/${f}?v=${POP[spot].v}`).then((r) => r.blob())))
 
 async function loadAssets(spot: string, base: string): Promise<Assets> {
   const info = POP[spot]
@@ -135,6 +150,11 @@ export class PopBook {
 
   private w = 1
   private h = 1
+  private page: PopPage | null = null
+  private mark!: Mesh
+  private markTex!: Texture
+  private marked = false
+  private markT = -1 // 郵戳：-1 = 未落，之後是幾多秒
   private lead = -1 // 由那一頁開始的鏡頭：-1 = 未開始，之後是幾多秒
   private poseS = { az: 0, el: 89 * RAD, d: 30, t: new Vector3() } // 正上方：書的封面剛好疊在畫面上那張紙
   private T = -1 // -1 = 書還合着；≥ 0 = 打開了幾多秒
@@ -214,6 +234,7 @@ export class PopBook {
     this.scene.add(this.hemi, fill, this.sun, this.sun.target)
 
     this.build(root, t)
+    this.buildMark()
     this.goal = this.d
     const half = Math.PI * path.r
     this.stopAt = path.spurLen - path.join + half / 2 + (path.cy2 - path.cy1) + 0.62
@@ -221,7 +242,6 @@ export class PopBook {
     this.resize()
     this.pose(this.T)
     if (opt.opened) this.finish()
-    this.compile()
   }
 
   /** 直接跳到最後的樣子：全部立好、電車停在站、燈都亮了 */
@@ -231,6 +251,12 @@ export class PopBook {
     this.d = this.goal = this.stopAt
     this.uLit.value = 1
     this.first = false
+  }
+
+  /** 電車第一次停下：郵戳落在書角 */
+  private settle() {
+    this.markT = 0
+    this.opt.onSettle?.()
   }
 
   // ---------- 搭場景 ----------
@@ -269,7 +295,7 @@ export class PopBook {
     }
     const edge = this.canvasTex(edgeCanvas())
     edge.wrapS = RepeatWrapping
-    this.coverFront = this.canvasTex(this.opt.page?.cover ?? coverCanvas(info.name, info.district))
+    this.coverFront = this.canvasTex(coverCanvas(info.name, info.district))
     this.coverBack = this.canvasTex(flipped(this.coverFront.image as HTMLCanvasElement))
     this.cover = L({ map: this.coverFront })
     const text = (c: HTMLCanvasElement) => L({ map: this.canvasTex(c) })
@@ -389,20 +415,88 @@ export class PopBook {
     this.scene.add(this.contact, this.ground)
   }
 
-  private compile() {
-    // 先把所有東西編譯、上傳好，翻開時就不會卡
+  async prepare(left: () => void) {
+    const rest = async () => {
+      await this.opt.rest?.()
+      left()
+    }
     for (const p of this.pops) p.node.visible = true
     this.tram.visible = true
-    this.renderer.compile(this.scene, this.cam)
+    if (this.opt.rest) await this.renderer.compileAsync(this.scene, this.cam)
+    else this.renderer.compile(this.scene, this.cam)
+    const maps = new Set<Texture>([this.coverBack])
     this.scene.traverse((o) => {
       const m = (o as Mesh).material as MeshLambertMaterial | undefined
-      if (m?.map) this.renderer.initTexture(m.map)
+      if (m?.map) maps.add(m.map)
     })
-    this.renderer.initTexture(this.coverBack)
+    for (const m of maps) {
+      await rest()
+      this.renderer.initTexture(m)
+    }
+    await rest()
+    this.draw(true) // 全部東西（連郵戳和影子）先畫一次，之後翻開不會停
+    this.mark.visible = false
+    await rest()
     this.pose(this.T)
     this.draw(true)
+    if (!this.opt.standby) this.wake()
+  }
+  private wake() {
+    if (this.raf || this.dead) return
     this.last = performance.now()
     this.raf = requestAnimationFrame(this.tick)
+  }
+
+  /** 郵戳先造好、藏着（到時才造的話，顯示卡要現場編譯，會停近一秒） */
+  private buildMark() {
+    const c = document.createElement('canvas')
+    c.width = MARK_W
+    c.height = MARK_H
+    this.markTex = this.canvasTex(c)
+    this.markTex.flipY = true // 其他貼圖跟模型的方向，這一片是普通的平面
+    const g = new PlaneGeometry(2.05, (2.05 * MARK_H) / MARK_W)
+    const m = new MeshLambertMaterial({ map: this.markTex, transparent: true, alphaTest: 0.4 })
+    this.trash.push(g, m)
+    this.mark = new Mesh(g, m)
+    this.mark.castShadow = true
+    this.mark.rotation.set(-Math.PI / 2, 0, -0.16)
+    this.mark.position.set(2.72, 0.3, 9.35)
+    this.scene.add(this.mark)
+  }
+
+  /** 蓋好了：封面換成那張紙，鏡頭對準它在畫面上的位置；郵戳等電車停下才落 */
+  setPage(p: PopPage) {
+    this.page = p
+    if (p.cover) {
+      this.coverFront.image = p.cover
+      this.coverBack.image = flipped(p.cover)
+      for (const t of [this.coverFront, this.coverBack]) {
+        t.needsUpdate = true
+        this.renderer.initTexture(t)
+      }
+    }
+    if (p.mark) {
+      this.markTex.image = p.mark
+      this.markTex.needsUpdate = true
+      this.renderer.initTexture(this.markTex)
+      this.marked = true
+      if (!this.first) this.markT = T_MARK
+    }
+    this.resize()
+    this.pose(this.T)
+    this.draw(true)
+  }
+
+  /** 書在畫面上佔哪裏（像素）：印章冊由那張圖無縫接到這本 */
+  bounds() {
+    const p = new Vector3()
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+    for (const x of [-4.18, 4.18])
+      for (const [y, z] of [[-0.44, 0], [-0.44, 10.2], [10.2 * Math.sin(BACK_ANGLE), 10.2 * Math.cos(BACK_ANGLE)]]) {
+        p.set(x, y, z).project(this.cam)
+        x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y)
+      }
+    return { x: ((x0 + 1) / 2) * this.w, y: ((1 - y1) / 2) * this.h, w: ((x1 - x0) / 2) * this.w, h: ((y1 - y0) / 2) * this.h }
   }
 
   // ---------- 狀態 ----------
@@ -416,15 +510,17 @@ export class PopBook {
   /** 翻開（只有合着時有用；由用戶按一下叫，才准出聲） */
   open() {
     if (this.T >= 0 || this.lead >= 0) return
+    this.wake()
     this.sound.unlock()
     if (this.opt.reduced) {
       this.T = 0
       this.finish()
+      this.settle()
       this.sound.bell(0.8)
       return
     }
-    if (this.opt.page) this.lead = 0
-    else this.lift()
+    if (this.page?.rect) this.lead = 0
+    this.lift()
   }
 
   /** 封面開始掀起 */
@@ -477,11 +573,11 @@ export class PopBook {
     this.raf = requestAnimationFrame(this.tick)
     if (this.hidden) return
     const raw = (now - this.last) / 1000
-    const busy = this.touching || (this.lead >= 0 && this.lead < T_LEAD) || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + 0.2 || this.running)) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
+    const busy = this.touching || (this.lead >= 0 && this.lead < T_LEAD) || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + 0.2 || this.running || (this.markT >= 0 && this.markT < T_MARK))) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
     // 閒着時一秒 30 格就夠，省電
     if (!busy && raw < 0.031) return
     this.last = now
-    const dt = Math.min(raw, 0.05) // 切走再回來：接着做，不會一下跳到尾
+    const dt = clamp(raw, 0, 0.05) // 切走再回來：接着做，不會一下跳到尾。剛開始那一格的時間可以比 last 早（負數），不擋住就永遠合着
     this.step(dt)
     this.draw(busy || this.frame % 2 === 0)
     // 跟不上就降低清晰度，寧願順
@@ -494,18 +590,22 @@ export class PopBook {
     }
   }
 
+  /** 每片紙幾時開始立：由蓋章那一頁彈開時，跟封面一齊起，快一點 */
+  private starts(at: number) {
+    return this.page?.rect ? 0.14 + at * 1.9 : T_POP + at * T_SPAN
+  }
+
   private step(dt: number) {
     this.clock += dt
     this.frame++
     if (this.lead >= 0 && this.lead < T_LEAD) {
       this.lead += dt
-      if (this.T < 0 && this.lead >= T_LEAD_OPEN) this.lift()
     }
     if (this.T >= 0) {
       const before = this.T
       this.T += dt
       for (const p of this.pops) {
-        const t0 = T_POP + p.at * T_SPAN
+        const t0 = this.starts(p.at)
         if (before < t0 && this.T >= t0 && this.T < t0 + 1) this.sound.puff(p.kind === 'sky' ? 2600 : 900 + (p.i % 5) * 230, 0.15, 0.2, 0, 1.7)
       }
       if (this.first && before < T_TRAM && this.T >= T_TRAM) {
@@ -515,6 +615,13 @@ export class PopBook {
         this.nextBell = this.path.spurLen + 1.2
       }
       this.drive(dt)
+    }
+    if (this.markT >= 0 && this.markT < T_MARK) {
+      this.markT += dt
+      if (this.markT >= T_MARK && this.marked) {
+        this.sound.puff(320, 0.12, 0.5, 0, 1.2)
+        this.sound.clack(0.7)
+      }
     }
     this.moveCamera(dt)
     this.pose(this.T)
@@ -542,6 +649,7 @@ export class PopBook {
       if (this.first && this.goal > this.path.spurLen) {
         this.first = false
         this.uLit.value = 1
+        this.settle()
       }
     }
     this.sound.rolling(clamp(this.v / VMAX) * this.near())
@@ -557,7 +665,7 @@ export class PopBook {
   private pose(T: number) {
     // 封面
     const c = clamp(T / T_COVER)
-    const ang = T < 0 ? 0 : BACK_ANGLE * inOut(c) + Math.sin(clamp((T - T_COVER) / 0.7) * Math.PI * 2) * 0.018 * (1 - clamp((T - T_COVER) / 0.7))
+    const ang = T < 0 ? 0 : this.page?.rect ? BACK_ANGLE * outBack(clamp(T / T_SNAP), 0.55) : BACK_ANGLE * inOut(c) + Math.sin(clamp((T - T_COVER) / 0.7) * Math.PI * 2) * 0.018 * (1 - clamp((T - T_COVER) / 0.7))
     this.back.rotation.x = -ang
     const up = ang > 0.12
     this.skyRoot.visible = up
@@ -573,13 +681,13 @@ export class PopBook {
 
     const w = this.clock
     for (const p of this.pops) {
-      const t = clamp((T - T_POP - p.at * T_SPAN) / T_EACH)
+      const t = clamp((T - this.starts(p.at)) / T_EACH)
       const n = p.node
       const live = t >= 1 ? 1 : 0
       if (p.kind === 'sky') {
         n.visible = t > 0
         if (n.name === 'sun') {
-          const e = outCubic(clamp((T - T_POP - p.at * T_SPAN) / 2.2))
+          const e = outCubic(clamp((T - this.starts(p.at)) / 2.2))
           n.visible = e > 0
           n.position.set(p.x, mix(1.7, p.y, e), p.z)
           n.rotation.z = (1 - e) * 1.6 - w * 0.05
@@ -599,7 +707,7 @@ export class PopBook {
         continue
       }
       const a = Math.PI / 2 * (t <= 0 ? 0 : outBack(t)) // 0 = 平躺，90° = 立好
-      n.visible = up
+      n.visible = this.page?.rect ? t > 0 : up // 封面彈得快，未立的紙片背面是白的，未輪到就不露面
       const lift = (1 - t) * (0.03 + p.i * 0.011)
       if (p.kind === 'shear') {
         // 摺紙盒：底不動，直邊一齊由平躺斜着立起（四邊形），跟真的立體書一樣
@@ -613,7 +721,7 @@ export class PopBook {
       n.position.set(p.x, p.y + lift, p.z)
       // 立好之後輕輕動
       if (live) {
-        const e = clamp(T - T_POP - p.at * T_SPAN - T_EACH)
+        const e = clamp(T - this.starts(p.at) - T_EACH)
         const sw = p.extra.sway ?? 0
         const f = p.extra.float ?? 0
         if (sw) {
@@ -637,6 +745,14 @@ export class PopBook {
     this.tram.rotation.set(Math.sin(this.d * 2.1) * 0.006 * v, Math.atan2(ax - bx, az - bz), Math.sin(this.d * 1.7) * 0.012 * v, 'YXZ')
     this.tram.scale.setScalar(s)
     for (const q of this.wheels) q.rotation.x = this.d / 0.175
+
+    // 郵戳
+    if (this.marked) {
+      const t = clamp(this.markT / T_MARK)
+      this.mark.visible = this.markT >= 0
+      this.mark.position.set(2.72, mix(2.6, 0.3, t * t), 9.35)
+      this.mark.scale.setScalar(mix(1.35, 1, t))
+    }
 
     // 燈
     const lit = this.uLit.value
@@ -697,7 +813,7 @@ export class PopBook {
     this.fit(this.poseA, base, 0.74, 0.2, 0.2)
     this.fit(this.poseC, [...base, ...back], 0.95, 0.12, 0.12)
     this.fit(this.poseB, [...base, ...back], 0.95, 0.12, 0.12)
-    const r = this.opt.page?.rect
+    const r = this.page?.rect
     if (r) {
       const u = 8.36 / r.w // 畫面上一個像素 = 場景幾多單位
       this.poseS.d = (h * u) / (2 * Math.tan((this.cam.fov / 2) * RAD))
@@ -713,7 +829,7 @@ export class PopBook {
     const e2 = this.T < 0 ? 0 : still ? 1 : swing(clamp((this.T - T_SWING) / 4))
     const [b, c] = [this.poseC, this.poseB]
     let a = this.poseA
-    if (this.opt.page && this.lead < T_LEAD && !(still && this.T >= 0)) {
+    if (this.page?.rect && this.lead < T_LEAD && !(still && this.T >= 0)) {
       const s = this.poseS
       const e = swing(clamp(this.lead / T_LEAD))
       a = { az: mix(s.az, a.az, e), el: mix(s.el, a.el, e), d: mix(s.d, a.d, e), t: s.t.clone().lerp(a.t, e) }

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "node tools/check-spots.mjs && node tools/check-deps.mjs && tsc --noEmit && npm test && vite build",
+    "dev:3d": "vite --mode 3d --port 5176",
+    "build": "node tools/check-spots.mjs && node tools/check-deps.mjs && tsc --noEmit && npm test && vite build && vite build --mode 3d",
     "test": "node --test --test-timeout=60000 \"tests/*.test.mjs\"",
     "preview": "vite preview --host",
     "icons": "pwa-assets-generator",
