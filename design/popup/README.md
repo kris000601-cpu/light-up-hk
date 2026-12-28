@@ -22,7 +22,7 @@ Claude 建議「立體書」（濃蠟筆畫成紙片一層層立起來，只有�
 | 6 | `s005/faces.mjs` | 電車四面 + 車頂、唐樓正 / 側 / 頂、書頁、天空；另外算出「亮燈圖」（紅 = 會亮的窗，綠 = 第幾個亮） |
 | 7 | `s005/build.py` | Blender 搭模型 → `pop.glb`（只有形狀，材質按名字在網頁裏配）+ `path.json`（電車走的路） |
 | 8 | `publish.mjs s005` | 壓好放進 `public/pop/s005/`（共約 2.8 MB） |
-| 9 | `src/pop/` | `engine.ts` 場景、時間表、鏡頭、手勢；`paint.ts` 即場寫字（封面、地名條、招牌、路線牌、站牌）；`sound.ts` 即場合成聲音；`PopView.tsx` 外殼；`spots.ts` 每個景點的字 |
+| 9 | `src/pop/` | `engine.ts` 場景、時間表、鏡頭、手勢；`paint.ts` 即場寫字（封面、地名條、招牌、路線牌、站牌）；`sound.ts` 即場合成聲音；`PopView.tsx` 蓋章頁用、`PopPage.tsx` 印章冊用（直接在頁上玩）；`spots.ts` 每個景點的字 |
 
 - Blender：`D:\Chrome\Blender\blender.exe --background --factory-startup --python design/popup/s005/build.py`，約 8 秒。
 - 成品樣子：`s005/preview.jpg`。

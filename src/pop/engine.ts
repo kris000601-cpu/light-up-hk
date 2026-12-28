@@ -53,6 +53,22 @@ const T_END = T_POP + T_SPAN + T_EACH
 const BACK_ANGLE = 95 * RAD
 const VMAX = 2.75
 
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** 畫布是一個大畫面（W × H，比例 a）裏的一扇窗，窗的左上角在大畫面的 x、y */
+interface View {
+  W: number
+  H: number
+  x: number
+  y: number
+  a: number
+}
+
 export interface PopOptions {
   spot: string
   base: string
@@ -68,6 +84,12 @@ export interface PopOptions {
   rest?: () => Promise<unknown>
   /** 電車第一次停下 */
   onSettle?: () => void
+  /** 嵌在印章冊那一頁裏：打開好的書要剛好放在畫布的這個位置（跟 still.webp 疊得一樣）；null = 佔滿整個畫面 */
+  box?: () => Rect | null
+  /** 背景透明，疊在頁上面 */
+  clear?: boolean
+  /** 嵌在頁裏時，按了一下書（不是電車） */
+  onTap?: () => void
   /** 已經由用戶的手指解了鎖的聲音（蓋完章自動翻開時，iPhone 要預先在放手那一刻解鎖） */
   sound?: PopSound
   /** 還要不要（載入途中已經離開就不用再造） */
@@ -101,9 +123,6 @@ export async function createPop(host: HTMLElement, opt: PopOptions): Promise<Pop
   return book
 }
 
-const FILES = ['pop.glb', 'path.json', ...['cut', 'tram', 'bld', 'page', 'sky', 'lit-tram', 'lit-bld'].map((n) => `${n}.webp`)]
-/** 只把文件下載到手機的緩存（不解開、不佔記憶體），之後打開就快 */
-export const fetchAssets = (spot: string, base: string) => Promise.all(FILES.map((f) => fetch(`${base}pop/${spot}/${f}?v=${POP[spot].v}`).then((r) => r.blob())))
 
 async function loadAssets(spot: string, base: string): Promise<Assets> {
   const info = POP[spot]
@@ -172,6 +191,11 @@ export class PopBook {
   private slow = 0
   private dead = false
   private hidden = false
+  private asleep = false
+  private inline: Rect | null = null // 嵌在頁裏（書平時佔的那一塊）：只接按在書上的手指
+  private view: View = { W: 1, H: 1, x: 0, y: 0, a: 1 }
+  private gliding: { from: View; to: View; t: number; done?: () => void } | null = null // 在頁裏和整個畫面之間移
+  private bookBox: Mesh[] = [] // 手指有沒有按在書上，用兩個隱形大盒量
 
   // 電車：走了多遠（支線 + 環線）、車速、要走到哪
   private d = 1.02
@@ -208,8 +232,8 @@ export class PopBook {
     t: Record<'cut' | 'tram' | 'bld' | 'page' | 'sky' | 'litTram' | 'litBld', Texture>,
   ) {
     this.sound = opt.sound ?? new PopSound()
-    const r = (this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }))
-    r.setClearColor('#f3eddf')
+    const r = (this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }))
+    r.setClearColor('#f3eddf', opt.clear ? 0 : 1)
     r.shadowMap.enabled = true
     r.shadowMap.type = PCFShadowMap
     r.shadowMap.autoUpdate = false
@@ -380,6 +404,17 @@ export class PopBook {
     this.hitBox = new Mesh(hitGeo, hitMat)
     this.hitBox.position.y = 1.3
     this.tram.add(this.hitBox)
+    const around = (w: number, h: number, d: number, y: number, z: number, lean = 0) => {
+      const g = new BoxGeometry(w, h, d)
+      this.trash.push(g)
+      const m = new Mesh(g, hitMat)
+      m.position.set(0, y, z)
+      m.rotation.x = lean
+      this.scene.add(m)
+      this.bookBox.push(m)
+    }
+    around(9, 4.1, 10.9, 1.5, 5.1) // 底頁和街上的樓
+    around(9, 10.6, 0.9, 5.1, -0.45, Math.PI / 2 - BACK_ANGLE) // 天空
 
     // 光暈：街燈、車頭燈
     const glowT = this.canvasTex(glowCanvas('255,170,62'))
@@ -515,7 +550,12 @@ export class PopBook {
   }
 
   /** 書在畫面上佔哪裏（像素）：印章冊由那張圖無縫接到這本 */
-  bounds() {
+  bounds(): Rect {
+    const s = this.span()
+    return { x: s.x * this.w, y: s.y * this.h, w: s.w * this.w, h: s.h * this.h }
+  }
+  /** 同上，佔畫面的比例（0–1） */
+  private span(): Rect {
     const p = new Vector3()
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
     for (const x of [-4.18, 4.18])
@@ -523,7 +563,7 @@ export class PopBook {
         p.set(x, y, z).project(this.cam)
         x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y)
       }
-    return { x: ((x0 + 1) / 2) * this.w, y: ((1 - y1) / 2) * this.h, w: ((x1 - x0) / 2) * this.w, h: ((y1 - y0) / 2) * this.h }
+    return { x: (x0 + 1) / 2, y: (1 - y1) / 2, w: (x1 - x0) / 2, h: (y1 - y0) / 2 }
   }
 
   // ---------- 狀態 ----------
@@ -565,10 +605,12 @@ export class PopBook {
     this.held = false
   }
 
-  /** 按電車：停着 = 再開一圈，行駛中 = 只響鈴 */
-  ring() {
-    this.sound.unlock()
-    this.sound.bell(1)
+  /** 按電車：停着 = 再開一圈，行駛中 = 只響鈴。quiet = 不是用戶按的（翻到這一頁時自己開一圈），不出聲 */
+  ring(quiet = false) {
+    if (!quiet) {
+      this.sound.unlock()
+      this.sound.bell(1)
+    }
     if (this.T < T_END + this.late || this.running) return
     this.runStart = this.d
     this.goal = this.d + this.loopLen
@@ -611,9 +653,9 @@ export class PopBook {
   private tick = (now: number) => {
     if (this.dead) return
     this.raf = requestAnimationFrame(this.tick)
-    if (this.hidden) return
+    if (this.hidden || this.asleep) return
     const raw = (now - this.last) / 1000
-    const busy = this.touching || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + this.late + 0.2 || this.running || (this.markT >= 0 && this.markT < T_MARK))) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
+    const busy = this.touching || !!this.gliding || this.resetting > 0 || (this.T >= 0 && (this.T < T_END + this.late + 0.2 || this.running || (this.markT >= 0 && this.markT < T_MARK))) || Math.abs(this.vaz) + Math.abs(this.vel) > 0.002
     // 閒着時一秒 30 格就夠，省電
     if (!busy && raw < 0.031) return
     this.last = now
@@ -668,6 +710,7 @@ export class PopBook {
       }
     }
     this.moveCamera(dt)
+    this.slide(dt)
     this.pose(this.T)
   }
 
@@ -870,31 +913,51 @@ export class PopBook {
   }
 
   resize = () => {
-    const w = this.host.clientWidth || 1
-    const h = this.host.clientHeight || 1
+    const box = this.opt.box?.() ?? null
+    this.inline = box
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5))
+    this.renderer.setSize(this.host.clientWidth || 1, this.host.clientHeight || 1)
+    this.slow = 0
+    this.layout(this.host.clientWidth || 1, this.host.clientHeight || 1, box)
+  }
+
+  private layout(w: number, h: number, box: Rect | null) {
     this.w = w
     this.h = h
-    this.cam.clearViewOffset()
-    this.cam.aspect = w / h
-    // 直向：橫向視角固定約 24°，看起來像拿在手上的模型，不會太廣角
-    this.cam.fov = clamp((2 * Math.atan(Math.tan(12 * RAD) / this.cam.aspect)) / RAD, 24, 50)
-    this.cam.updateProjectionMatrix()
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5))
-    this.renderer.setSize(w, h)
-    this.slow = 0
-    const base = [-4.18, 4.18].flatMap((x) => [0, 10.2].map((z) => new Vector3(x, -0.44, z)))
-    const back = [-4.18, 4.18].map((x) => new Vector3(x, 10.2 * Math.sin(BACK_ANGLE), 10.2 * Math.cos(BACK_ANGLE)))
-    this.fit(this.poseA, base, 0.74, 0.2, 0.2)
-    this.fit(this.poseP, [...base, ...back], 0.93, 0.1, 0.12)
-    this.fit(this.poseC, [...base, ...back], 0.95, 0.12, 0.12)
-    this.fit(this.poseB, [...base, ...back], 0.95, 0.12, 0.12)
+    const a = box ? 390 / 844 : w / h // 嵌在頁裏：照 still.webp 拍的那個畫面（390 × 844），只是只露出一扇窗
+    this.lens(a)
     const r = this.page?.rect
     if (r) {
       const u = 8.36 / r.w // 畫面上一個像素 = 場景幾多單位
       this.poseS.d = (h * u) / (2 * Math.tan((this.cam.fov / 2) * RAD))
       this.poseS.t.set(-(r.x + r.w / 2 - w / 2) * u, 0.05, 5.1 - (r.y + r.h / 2 - h / 2) * u)
     }
+    this.view = { W: w, H: h, x: 0, y: 0, a }
+    if (box) {
+      const p = this.poseB
+      this.place(p.az, p.el, p.d, p.t)
+      this.cam.updateMatrixWorld()
+      const s = this.span()
+      const W = box.w / s.w
+      const H = W / a
+      this.view = { W, H, x: s.x * W - box.x, y: (s.y + s.h) * H - box.y - box.h, a }
+    }
     this.applyCamera()
+  }
+
+  /** 鏡頭：按畫面的比例定廣角，再算好每個基本位置 */
+  private lens(a: number) {
+    this.cam.clearViewOffset()
+    this.cam.aspect = a
+    // 直向：橫向視角固定約 24°，看起來像拿在手上的模型，不會太廣角
+    this.cam.fov = clamp((2 * Math.atan(Math.tan(12 * RAD) / this.cam.aspect)) / RAD, 24, 50)
+    this.cam.updateProjectionMatrix()
+    const base = [-4.18, 4.18].flatMap((x) => [0, 10.2].map((z) => new Vector3(x, -0.44, z)))
+    const back = [-4.18, 4.18].map((x) => new Vector3(x, 10.2 * Math.sin(BACK_ANGLE), 10.2 * Math.cos(BACK_ANGLE)))
+    this.fit(this.poseA, base, 0.74, 0.2, 0.2)
+    this.fit(this.poseP, [...base, ...back], 0.93, 0.1, 0.12)
+    this.fit(this.poseC, [...base, ...back], 0.95, 0.12, 0.12)
+    this.fit(this.poseB, [...base, ...back], 0.95, 0.12, 0.12)
   }
 
   applyCamera() {
@@ -918,10 +981,11 @@ export class PopBook {
     const near = this.T < 0 || still ? 0 : swing(clamp((T - 2.2) / 2.1)) * (1 - swing(clamp((T - 5.1) / 2.9)))
     this.place(m(a.az, b.az, c.az) + this.az, el, m(a.d, b.d, c.d) * mix(1, 0.56, near), a.t.clone().lerp(b.t, e1).lerp(c.t, e2).lerp(STREET, near))
     // 放大、移動：像放大一張相那樣，手指按着的地方不會走開
-    if (this.k !== 1 || this.px || this.py) {
+    const { W, H, x, y } = this.view
+    if (this.k !== 1 || this.px || this.py || W !== this.w || H !== this.h) {
       const w = this.w / this.k
       const h = this.h / this.k
-      this.cam.setViewOffset(this.w, this.h, (this.w - w) / 2 - this.px / this.k, (this.h - h) / 2 - this.py / this.k, w, h)
+      this.cam.setViewOffset(W, H, x + (this.w - w) / 2 - this.px / this.k, y + (this.h - h) / 2 - this.py / this.k, w, h)
     } else this.cam.clearViewOffset()
     this.cam.updateMatrixWorld()
   }
@@ -961,6 +1025,64 @@ export class PopBook {
     this.resetting = 1
   }
 
+  // ---------- 頁裏 ⇄ 整個畫面：同一本書，角度留着，由鏡頭移過去（不是縮放畫面，所以邊上不會切掉、不會糊） ----------
+  /** 現在看到的（連放大、移開），換成沒有放大的一扇窗，再還原放大 */
+  private take(): View {
+    const { W, H, x, y, a } = this.view
+    const k = this.k
+    const v = { W: W * k, H: H * k, x: x * k + ((k - 1) * this.w) / 2 - this.px, y: y * k + ((k - 1) * this.h) / 2 - this.py, a }
+    this.k = 1
+    this.px = this.py = 0
+    return v
+  }
+  private glide(from: View, to: View, done?: () => void) {
+    this.gliding = { from, to, t: this.opt.reduced ? 1 : 0, done }
+    this.slide(0)
+    this.draw(true)
+  }
+  private slide(dt: number) {
+    const g = this.gliding
+    if (!g) return
+    g.t = Math.min(1, g.t + dt / 0.5)
+    const e = 1 - (1 - smooth(g.t)) ** 1.6
+    const { from: p, to: q } = g
+    if (Math.abs(p.a - q.a) > 1e-4) this.lens(mix(p.a, q.a, e))
+    this.view = { W: mix(p.W, q.W, e), H: mix(p.H, q.H, e), x: mix(p.x, q.x, e), y: mix(p.y, q.y, e), a: mix(p.a, q.a, e) }
+    this.applyCamera()
+    if (g.t < 1) return
+    this.gliding = null
+    g.done?.()
+  }
+  /** 已經搬到整個畫面：由頁裏（左上角在畫面的 r）移過來 */
+  rise(r: { x: number; y: number }) {
+    const from = this.take()
+    from.x -= r.x
+    from.y -= r.y
+    this.asleep = false
+    this.resize()
+    this.glide(from, this.view)
+  }
+  /** 縮回頁裏的 box（那一頁的畫布在畫面的 r）；done = 移到了，可以搬回去 */
+  sink(r: Rect, box: Rect, done: () => void) {
+    const from = this.take()
+    const { w, h } = this
+    this.layout(r.w, r.h, box)
+    const to = { ...this.view, x: this.view.x - r.x, y: this.view.y - r.y }
+    this.layout(w, h, null)
+    this.glide(from, to, done)
+  }
+
+  /** 看不見（捲走了、翻到相片那面）就停，省電 */
+  sleep(on: boolean) {
+    if (this.asleep === on) return
+    this.asleep = on
+    this.last = performance.now()
+    this.sound.pause(on)
+  }
+
+  /** 書還未造好就已經按着的手指：造好就接着跟手 */
+  adopt: (pts: { id: number; x: number; y: number; moved: boolean }[]) => void = () => {}
+
   /** 第一次翻開的動畫還未演完（電車未停） */
   private get showing() {
     return this.first && this.T >= 0
@@ -975,17 +1097,29 @@ export class PopBook {
     let down: { x: number; y: number; t: number; moved: boolean } | null = null
     let lastTap = 0
     let vt = 0
+    let tap = 0
+    let touched = -1e9 // 手指最後一次碰的時間
+    const mine = new Set<number>() // 這本書接了的手指：不再交給印章冊（左右掃 = 翻頁）
+    this.off.push(() => clearTimeout(tap))
     const soft = (v: number, max: number) => (max * v) / (max + Math.abs(v)) // 越拖越重，最多去到 max
     let give = { x: 0, y: 0, s: 1, az: 0, el: 0 } // 動畫途中：手指拖了多少、由哪個角度開始
 
-    const start = (id: number, x: number, y: number) => {
+    // at = 手指真正落下、離開的時間（事件自己的），不是輪到我們處理的時間：手機忙一忙，按兩下也不會認錯
+    const start = (id: number, x: number, y: number, at = performance.now()) => {
       pts.set(id, { x, y })
-      if (pts.size === 1) down = { x, y, t: performance.now(), moved: false }
+      if (pts.size === 1) down = { x, y, t: at, moved: false }
       else if (down) down.moved = true // 兩隻手指：不算按
       this.touching = true
       this.resetting = 0
       this.vaz = this.vel = 0
       if (pts.size === 1) give = { x: 0, y: 0, s: 1, az: clamp(this.az, -0.1, 0.1), el: clamp(this.el, -0.05, 0.05) }
+    }
+    this.adopt = (list) => {
+      for (const t of list) {
+        start(t.id, t.x, t.y)
+        mine.add(t.id)
+        if (down && t.moved) down.moved = true
+      }
     }
     const move = (id: number, x: number, y: number) => {
       const p = pts.get(id)
@@ -1029,7 +1163,7 @@ export class PopBook {
       }
       this.zoomAt(d0 > 4 ? d1 / d0 : 1, m0, m1)
     }
-    const end = (id: number, cancelled = false) => {
+    const end = (id: number, cancelled = false, at = performance.now()) => {
       if (!pts.delete(id)) return
       if (pts.size) {
         this.vaz = this.vel = 0
@@ -1039,7 +1173,7 @@ export class PopBook {
       if (this.showing && down?.moved) return this.reset() // 彈回
       const now = performance.now()
       if (now - vt > 60) this.vaz = this.vel = 0 // 停了才放手：不甩
-      if (!down || down.moved || cancelled || now - down.t > 450) return
+      if (!down || down.moved || cancelled || at - down.t > 450) return
       const p = down
       down = null
       this.vaz = this.vel = 0
@@ -1048,10 +1182,18 @@ export class PopBook {
         lastTap = 0
         return this.ring()
       }
-      if (now - lastTap < 320) {
+      if (at - lastTap < 320) {
         lastTap = 0
+        clearTimeout(tap)
         this.reset()
-      } else lastTap = now
+        return
+      }
+      lastTap = at
+      if (!this.inline || !this.opt.onTap) return
+      // 頁裏按一下書 = 放大到整個畫面。轉過、放大過就等一等，可能是連按兩下（還原）
+      this.sound.unlock()
+      const same = this.k === 1 && !this.px && !this.py && Math.abs(this.az) + Math.abs(this.el) < 0.03
+      tap = window.setTimeout(() => this.opt.onTap?.(), same ? 0 : 330)
     }
 
     const el = this.host
@@ -1062,24 +1204,42 @@ export class PopBook {
     // 手機：開始只看書上的手指，之後的移動、放手掛在 window（手指滑出去也收到）。
     // 一定要 capture：PopOver 會停住觸摸事件（不讓印章冊跟着翻頁），不搶先收就只有「按下」，轉不動、放不大
     on(el, 'touchstart', (e: TouchEvent) => {
+      touched = e.timeStamp
       if ((e.target as HTMLElement).closest?.('button, a')) return
+      if (this.inline) {
+        // 按在書旁邊的紙上：不接，照舊翻頁、捲動
+        if (!pts.size && ![...e.changedTouches].some((t) => this.hitBook(t.clientX, t.clientY))) return
+        e.stopPropagation()
+      }
       if (e.cancelable) e.preventDefault()
-      for (const t of e.changedTouches) start(t.identifier, t.clientX, t.clientY)
+      // targetTouches：先有一隻按在紙上、另一隻才按到書，兩隻都算（放大）
+      for (const t of e.targetTouches) if (!pts.has(t.identifier)) { start(t.identifier, t.clientX, t.clientY, e.timeStamp); mine.add(t.identifier) }
     }, { passive: false })
+    const keep = (e: TouchEvent) => {
+      let own = false
+      for (const t of e.changedTouches) own = mine.delete(t.identifier) || own
+      if (own && this.inline) e.stopPropagation()
+    }
+    on(el, 'touchend', keep)
+    on(el, 'touchcancel', keep)
     on(window, 'touchmove', (e: TouchEvent) => { for (const t of e.changedTouches) move(t.identifier, t.clientX, t.clientY) }, { passive: true, capture: true })
-    on(window, 'touchend', (e: TouchEvent) => { for (const t of e.changedTouches) end(t.identifier) }, { capture: true })
+    on(window, 'touchend', (e: TouchEvent) => { touched = e.timeStamp; for (const t of e.changedTouches) end(t.identifier, false, e.timeStamp) }, { capture: true })
     on(window, 'touchcancel', (e: TouchEvent) => { for (const t of e.changedTouches) end(t.identifier, true) }, { capture: true })
     // 電腦：滑鼠拖、滾輪放大
     on(el, 'mousedown', (e: MouseEvent) => {
+      // 手機忙的時候，瀏覽器會在觸摸之後補一套滑鼠事件（攔了也照補）：不擋就會把按一下當成連按兩下
+      if (e.timeStamp - touched < 800) return
       if (e.button || (e.target as HTMLElement).closest?.('button, a')) return
+      if (this.inline && !this.hitBook(e.clientX, e.clientY)) return
       start(-1, e.clientX, e.clientY)
     })
     on(window, 'mousemove', (e: MouseEvent) => {
       if (pts.has(-1)) return move(-1, e.clientX, e.clientY)
-      if (e.target === this.renderer.domElement) el.style.cursor = this.T < 0 || this.hitTram(e.clientX, e.clientY) ? 'pointer' : 'grab'
+      if (e.target === this.renderer.domElement) el.style.cursor = this.T < 0 || this.hitTram(e.clientX, e.clientY) ? 'pointer' : this.inline && !this.hitBook(e.clientX, e.clientY) ? '' : 'grab'
     })
     on(window, 'mouseup', () => end(-1))
     on(el, 'wheel', (e: WheelEvent) => {
+      if (this.inline && !e.ctrlKey) return // 頁裏：滾輪照舊捲頁，觸控板兩指捏才放大
       e.preventDefault()
       if (this.showing) return
       this.resetting = 0
@@ -1132,12 +1292,21 @@ export class PopBook {
   }
 
   private hitTram(x: number, y: number) {
-    if (this.T < T_TRAM + this.late || !this.tram.visible) return false
+    return this.T >= T_TRAM + this.late && this.tram.visible && this.hit(x, y, [this.hitBox])
+  }
+  private hitBook(x: number, y: number) {
+    // 書平時佔的那一塊一直算書：轉開了、露出紙的地方再拖，照樣是轉，不會突然翻頁
+    const r = this.host.getBoundingClientRect()
+    const b = this.inline
+    if (b && x - r.left > b.x && x - r.left < b.x + b.w && y - r.top > b.y && y - r.top < b.y + b.h) return true
+    return this.hit(x, y, this.bookBox)
+  }
+  private hit(x: number, y: number, boxes: Mesh[]) {
     const r = this.host.getBoundingClientRect()
     const ray = new Raycaster()
     ray.setFromCamera(new Vector2(((x - r.left) / this.w) * 2 - 1, 1 - ((y - r.top) / this.h) * 2), this.cam)
-    this.hitBox.updateWorldMatrix(true, false)
-    return ray.intersectObject(this.hitBox, false).length > 0
+    for (const b of boxes) b.updateWorldMatrix(true, false)
+    return ray.intersectObjects(boxes, false).length > 0
   }
 
   /** 測試用：跳到打開後第 t 秒（聲音不補播） */
@@ -1160,6 +1329,7 @@ export class PopBook {
     this.sound.close()
     for (const t of this.trash) t.dispose()
     this.renderer.dispose()
+    this.renderer.forceContextLoss() // 馬上還給系統：印章冊翻到這一頁就造一本，不還的話翻多幾次，iPhone 會關掉正在看的那一本
     this.renderer.domElement.remove()
   }
 }

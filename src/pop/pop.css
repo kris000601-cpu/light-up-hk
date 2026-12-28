@@ -200,6 +200,63 @@
   -webkit-user-drag: none;
   user-select: none;
 }
+/* 真的書疊在圖上面；完全現身之後圖才收起（圖要留着：iPhone 上已經按着它的手指才收得到） */
+.pop-sheet.is-live > * {
+  opacity: 0;
+  transition: opacity 0s linear 0.26s;
+}
+.pop-slot,
+.pop-live,
+.pop-stage {
+  position: absolute;
+  inset: 0;
+}
+.pop-slot {
+  pointer-events: none;
+}
+.pop-live {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pop-live.on {
+  pointer-events: auto;
+}
+.pop-live .pop-canvas {
+  transition: opacity 0.24s linear;
+}
+.pop-live.on .pop-canvas {
+  opacity: 1;
+}
+/* 由那一頁放大到整個畫面：底色淡淡鋪上，書由原位長大；返回時倒過來 */
+.pop-over.is-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  animation: pop-in 0.3s ease both;
+}
+.pop-over.is-shrinking {
+  pointer-events: none;
+}
+.pop-over.is-shrinking::before {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.4s ease;
+}
+.pop-over.is-shrinking .pop-back {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.pop-over.is-page .pop-live {
+  touch-action: none;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+  }
+}
 .pop-sheet-mark {
   position: absolute;
   left: 0;

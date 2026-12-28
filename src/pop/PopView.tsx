@@ -17,13 +17,11 @@ interface Props {
   sound?: PopSound
   /** 造好、不動、不現身，等外面叫 open() */
   standby?: boolean
-  /** 一開始就是打開好的 */
-  opened?: boolean
   rest?: () => Promise<unknown>
   onReady?: (b: PopBook) => void
   onSettle?: () => void
 }
-export function PopView({ spot, date, sound, standby, opened, rest, onReady, onSettle }: Props) {
+export function PopView({ spot, date, sound, standby, rest, onReady, onSettle }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [turn, setTurn] = useState(0)
@@ -53,7 +51,7 @@ export function PopView({ spot, date, sound, standby, opened, rest, onReady, onS
           base: BASE,
           date,
           reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          opened: again || opened,
+          opened: again,
           onLost: (opened) => {
             if (again || dead) return fail()
             resume.current = opened
@@ -74,7 +72,7 @@ export function PopView({ spot, date, sound, standby, opened, rest, onReady, onS
       dead = true
       book?.dispose()
     }
-  }, [spot, date, turn, sound, standby, opened, rest, onReady, onSettle])
+  }, [spot, date, turn, sound, standby, rest, onReady, onSettle])
 
   return (
     <div className={`pop pop-${state}`} ref={host}>

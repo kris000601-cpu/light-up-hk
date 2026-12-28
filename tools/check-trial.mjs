@@ -94,7 +94,7 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
     let first = ''
     if (offline && !LIVE) { // 上網看過一次，斷網再開
       await until(`(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'&&!!navigator.serviceWorker.controller`)
-      await ev(`await fetch(location.pathname+'pop/s005/still.webp?v=1')`)
+      await ev(`await fetch(location.pathname+'pop/s005/still.webp?v=2')`)
       first = (await flow()) + '；斷網後 '
       await wait(2500)
       down = true
@@ -202,10 +202,21 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
       if (SHOT) await shot('book')
       let play2 = ''
       if (up && play === 'album') {
-        await press(`q('.pop-sheet')`)
-        await until(`!!q('.pop-over .pop-ready')`)
+        // 直接在那一頁上轉；按一下 = 放大到整個畫面
+        await until(`!!q('.pop-live.on')&&!!window.__pop`)
+        await wait(600)
+        const r = await ev(`const r=q('.pop-sheet').getBoundingClientRect();return [r.x+r.width*0.62,r.y+r.height*0.3]`)
+        const t = (type, x) => send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: r[1] }] })
+        await t('touchStart', r[0])
+        for (let i = 1; i <= 10; i++) { await t('touchMove', r[0] - 7 * i); await wait(16) }
+        await t('touchEnd')
+        await wait(900)
+        const v = await ev(`return {az:window.__pop.az,full:!!q('.pop-over'),title:q('.pv-title')?.textContent}`)
+        const on = Math.abs(v.az) > 0.2 && !v.full && v.title === '堅尼地城海旁'
+        await t('touchStart', r[0]); await wait(40); await t('touchEnd')
+        const grown = await until(`!!q('.pop-over.is-page .pop-canvas')`, 4000)
         await wait(1200)
-        play2 = '，打開後 ' + (await hands())
+        play2 = `，頁裏直接轉${on ? '✓' : '✗'} 按一下放大到整個畫面${grown ? '✓' : '✗'}，` + (await hands())
       }
       const page = await ev(`return q('.pop-sheet img')?.naturalWidth?'那一頁是立體書':q('.pv .paper')?'那一頁是章':'沒有那一頁 '+document.body.innerText.slice(0,80)`)
       const dbs = await ev(`return (await indexedDB.databases()).map((d)=>d.name).filter((x)=>x.startsWith('light')).join('、')`)

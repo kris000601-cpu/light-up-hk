@@ -143,7 +143,7 @@ export function PageBody({ name, area, district, stamps }: { name: string; area?
     hasBook && markFace ? (
       // 3D 版：這一頁就是打開好的書
       <BookPaper stamps={[]} ruled>
-        <PopPage spot={spotId} face={markFace} />
+        <PopPage spot={spotId} face={markFace} asleep={back} />
       </BookPaper>
     ) : n > 1 ? (
       <div className="pv-paper-tap" role="button" tabIndex={0} aria-label="逐個看清每個章" onClick={cycle} onKeyDown={onKey}>

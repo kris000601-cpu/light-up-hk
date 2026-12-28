@@ -37,7 +37,7 @@ https://kris000601-cpu.github.io/light-up-hk/ ｜ 倉庫 github.com/kris000601-c
   - [x] 補錄（12-13）：在相簿揀舊相，按相片位置補虛線章。揀相慢是 iPhone 的限制；一鍵導入網頁做不到，已定不做。
   - [x] 照片紀念冊（12-14）：翻紙角到背面，相片像 IG 那樣隨意擺。
   - [ ] 分享（面板 12-16 上線）：**等 Chris 在 iPhone 試**。景點插畫邊框 87 個景點全部畫好（12-28；做法 `design/share-art/README.md`）。用他的 Gemini 之前先問。
-  - [ ] 立體書（堅尼地城海旁 s005）：Chris 12-28 覺得蓋章跟它一比「太土」，要**兩個 App 並排比較**：正式版沒有立體書；**3D 版** https://kris000601-cpu.github.io/light-up-hk/check/3d/ （圖標「點亮 3D」，放手停一停、那張紙掀開翻成天空、紅印縮成書角郵戳、印章冊那一頁就是書；開關 `src/lib/edition.ts`）。**等他把 3D 版加到主畫面比較**；之後才定用哪邊、先試天壇大佛的簡單版（用現成插畫，未開始）。做法 `design/popup/README.md`。
+  - [ ] 立體書（堅尼地城海旁 s005）：Chris 12-28 覺得蓋章跟它一比「太土」，要**兩個 App 並排比較**：正式版沒有立體書；**3D 版** https://kris000601-cpu.github.io/light-up-hk/check/3d/ （圖標「點亮 3D」，放手停一停、那張紙掀開翻成天空、紅印縮成書角郵戳、印章冊那一頁就是書，直接在頁上玩；開關 `src/lib/edition.ts`）。**等他把 3D 版加到主畫面比較**；之後才定用哪邊、先試天壇大佛的簡單版（用現成插畫，未開始）。做法 `design/popup/README.md`。
 - [ ] **M5** 朋友（12-28 寫好、測好，**未開通**，用戶看不到）：只送名字和亮了哪些區，不送位置和時間；不用帳號。樣子 `?mock=1&tab=map&friends=1`。**等 Chris 看樣子，然後開 Supabase 帳號**（步驟 `supabase/README.md`）。
 - 未決：章面的景點專屬圖案（描線版 `?stamps=preview` 等他看；2026-12-28 重描過，s074、s078 等 10 張重畫好了；s043 待他點頭）；社群相片（要雲端 + 審核，屬 M5）；改名（App Store 已有 ExploreHK）；景點加不加。
 

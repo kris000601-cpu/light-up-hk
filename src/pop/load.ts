@@ -13,10 +13,3 @@ export function loadEngine() {
 export function preloadPop() {
   if (BOOKS && wanted) loadEngine().catch(() => {})
 }
-
-/** 印章冊翻到有立體書的那一頁：先把要用的文件下載好，按下去就快 */
-export function preloadBook(spot: string) {
-  loadEngine()
-    .then((m) => m.fetchAssets(spot, import.meta.env.BASE_URL))
-    .catch(() => {})
-}

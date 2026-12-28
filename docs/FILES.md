@@ -283,9 +283,9 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 62 KB | 74 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 69 KB | 457 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 61 KB | 658 | 本文件（自動生成） |
+| `docs/DECISIONS.md` | 63 KB | 75 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 70 KB | 464 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 62 KB | 659 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -580,13 +580,13 @@
 | `src/pages/MePage.tsx` | 8 KB | 203 |  |
 | `src/pages/StampPreview.tsx` | 4 KB | 71 | 內部頁（網址 ?stamps=preview，App 裏沒有入口）： 1. 每個景點的專屬圖案（Gemini 畫的圖描成線條，tools/trace-picto.mjs），放在真的章面上看效果——還沒用在正式的章上 2. 8 個按類型的通用圖案（現在正式的章用的） |
 | `src/pop/cover.ts` | 3 KB | 81 | 立體書的封面 = 剛才畫面上那一頁紙：同一種紙、章在同一個位置和角度，所以看起來是那一頁自己翻起來 |
-| `src/pop/engine.ts` | 47 KB | 1166 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
-| `src/pop/load.ts` | 775 B | 23 | 立體書引擎（three.js，約 0.6 MB）只在要看立體書時才下載。 這是一個 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用 |
+| `src/pop/engine.ts` | 54 KB | 1336 | 立體書引擎（three.js）：合着的書 → 翻開、紙片立起 → 電車由遠處開來、兜一圈停下、窗一格格亮 → 用手指轉着看 只有要看立體書時才載入（dynamic import），平時不佔地方。模型、貼圖怎樣造見 design/popup/README.md |
+| `src/pop/load.ts` | 530 B | 16 | 立體書引擎（three.js，約 0.6 MB）只在要看立體書時才下載。 這是一個 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用 |
 | `src/pop/paint.ts` | 7 KB | 227 | 立體書裏要寫字的地方（封面、紙條、招牌、路線牌）和幾種小紋理：用 canvas 即場畫，字體跟 App 一樣 |
-| `src/pop/pop.css` | 4 KB | 215 | 立體書：整個畫面就是一張桌面（紙色），書放在上面 |
-| `src/pop/PopOver.tsx` | 6 KB | 154 | 疊在 App 上面的一整屏立體書（只有 3D 版用，見 lib/edition.ts）。兩種用法：   · 蓋章頁：一打開就在後台造好等着（看不見、不接手指）；蓋好（page）、放手（go）那一刻，那張紙掀開   · 印章冊：still = 那一頁的書在畫面上的位置，由那裏長成整個畫面，電車再開一圈 |
-| `src/pop/PopPage.tsx` | 3 KB | 74 | 印章冊裏的立體書（只有 3D 版）：一張打開好的書的圖 + 書角的郵戳（這次的日子和編號）。按一下就由原位長成整個畫面 |
-| `src/pop/PopView.tsx` | 3 KB | 99 | 一本立體書：合着 → 按一下翻開 → 停在 3D 模型，可以用手指轉。 載入中是紙上一圈圈波紋；手機開不到 3D（或者沒網絡）就顯示那張蠟筆畫，按一下再試。 |
+| `src/pop/pop.css` | 5 KB | 272 | 立體書：整個畫面就是一張桌面（紙色），書放在上面 |
+| `src/pop/PopOver.tsx` | 3 KB | 101 | 蓋章頁疊着的立體書（只有 3D 版用，見 lib/edition.ts）：一打開蓋章頁就在後台造好等着（看不見、不接手指）； 蓋好（page）、放手（go）那一刻，那張紙掀開。印章冊裏的見 PopPage.tsx |
+| `src/pop/PopPage.tsx` | 10 KB | 278 | 印章冊裏的立體書（只有 3D 版）：這一頁就是打開好的書，直接在頁上玩（2026-12-28 Chris：「我需要在這個界面也可以直接玩」）。   · 手指按在書上 = 拖着轉、兩指放大、按電車再開一圈、連按兩下還原；按在書旁邊的紙上 = 照舊翻頁、捲動   · 按一下書 = 放大到整個畫面，返回就縮回原位。只有一本書，在兩處之間搬（畫布搬家），轉到的角度留着 |
+| `src/pop/PopView.tsx` | 3 KB | 97 | 一本立體書：合着 → 按一下翻開 → 停在 3D 模型，可以用手指轉。 載入中是紙上一圈圈波紋；手機開不到 3D（或者沒網絡）就顯示那張蠟筆畫，按一下再試。 |
 | `src/pop/sheet.ts` | 5 KB | 144 | 會彎的那張紙：正面 = 剛蓋好章的那一頁，背面 = 整片天空。由下邊捲起、翻過去，定住之後換成書的硬背板 |
 | `src/pop/size.ts` | 156 B | 4 | 郵戳紙片的圖有多大（engine 先造好空的，cover 之後畫上去，兩邊要一樣大） |
 | `src/pop/sound.ts` | 4 KB | 123 | 立體書的聲音：全部即場合成，沒有音檔。iPhone 要由用戶按一下才准出聲，所以 unlock() 在按書那一刻叫 |
@@ -636,7 +636,7 @@
 | `tools/check-deps.mjs` | 3 KB | 76 | 檢查代碼的分層有沒有被打亂（npm run check、npm run build 都會先跑它）。 目的：每個功能可以獨立修改，不會「牽一髮動全身」。規則：   1. src/lib（數據、規則、計算）不可以 import 畫面（src/components、src/pages）   2. src/components（共用的畫面零件）不可以 import 頁面（src/pages） |
 | `tools/check-friends.mjs` | 2 KB | 45 | 朋友功能（M5）開通後、或者改了 supabase/setup.sql 之後，對着真的 Supabase 走一遍。   node tools/check-friends.mjs <Project URL> <publishable key> 開兩個臨時的人 → 互加 → 看得到對方 → 移除 → 兩個都刪掉（不留東西）；順便確認直接讀表讀不到。 |
 | `tools/check-spots.mjs` | 5 KB | 79 | 上線前的數據檢查（不用上網）：spots.csv 和 App 用的 spots.json、核對頁的 data.js 必須對得上。 改了 CSV 卻忘了跑 npm run spots、區名打錯字、座標打錯……都會在這裏擋下來，部署直接失敗。 用法：npm run check（npm run build 也會先跑它） |
-| `tools/check-trial.mjs` | 14 KB | 236 | 重演「手機裏存着上一版，再打開正式版 / 3D 版」：獨立的隱藏 Chrome 扮 iPhone Safari，真的觸摸。約 40 秒 用法：node tools/check-trial.mjs <chrome.exe> <舊版 dist> <新版 dist> <放臨時文件的資料夾> |
+| `tools/check-trial.mjs` | 15 KB | 247 | 重演「手機裏存着上一版，再打開正式版 / 3D 版」：獨立的隱藏 Chrome 扮 iPhone Safari，真的觸摸。約 40 秒 用法：node tools/check-trial.mjs <chrome.exe> <舊版 dist> <新版 dist> <放臨時文件的資料夾> |
 | `tools/coast-lib.mjs` | 3 KB | 60 | 香港的陸地輪廓（OpenStreetMap 海岸線連成的多邊形），用來把區界 / 選區界的海面裁掉。 build-map.mjs（18 區）和 build-places.mjs（地方）共用，保證兩張圖的海岸線一模一樣。 海岸線緩存在 tools/.cache/osm-coastline.json（不入庫，沒有會自動下載）。 |
 | `tools/decode_echarts_map.py` | 1 KB | 26 | 解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用 |
 | `tools/find-spots.mjs` | 5 KB | 97 | 景點核對（第一步：找候選） 對 spots.csv 的每個景點，在現有座標附近約 5 公里內，用 OpenStreetMap 的地名搜索（Nominatim）找同名地點， 列出候選（名字、類型、位置、離現有座標多遠），寫到 tools/.cache/spot-candidates.json。 只用來幫 Claude 人手挑選正確的地點，不直接改數據。 |
