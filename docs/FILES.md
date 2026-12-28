@@ -285,7 +285,7 @@
 |---|---|---|---|
 | `docs/DECISIONS.md` | 61 KB | 72 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
 | `docs/ENGINEERING.md` | 67 KB | 453 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 60 KB | 651 | 本文件（自動生成） |
+| `docs/FILES.md` | 61 KB | 658 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -635,7 +635,7 @@
 | `tools/check-deps.mjs` | 3 KB | 76 | 檢查代碼的分層有沒有被打亂（npm run check、npm run build 都會先跑它）。 目的：每個功能可以獨立修改，不會「牽一髮動全身」。規則：   1. src/lib（數據、規則、計算）不可以 import 畫面（src/components、src/pages）   2. src/components（共用的畫面零件）不可以 import 頁面（src/pages） |
 | `tools/check-friends.mjs` | 2 KB | 45 | 朋友功能（M5）開通後、或者改了 supabase/setup.sql 之後，對着真的 Supabase 走一遍。   node tools/check-friends.mjs <Project URL> <publishable key> 開兩個臨時的人 → 互加 → 看得到對方 → 移除 → 兩個都刪掉（不留東西）；順便確認直接讀表讀不到。 |
 | `tools/check-spots.mjs` | 5 KB | 79 | 上線前的數據檢查（不用上網）：spots.csv 和 App 用的 spots.json、核對頁的 data.js 必須對得上。 改了 CSV 卻忘了跑 npm run spots、區名打錯字、座標打錯……都會在這裏擋下來，部署直接失敗。 用法：npm run check（npm run build 也會先跑它） |
-| `tools/check-trial.mjs` | 8 KB | 130 | 重演「手機裏存着上一版，再打開正式版 / 3D 版」：獨立的隱藏 Chrome 扮 iPhone Safari，真的觸摸。約 40 秒 用法：node tools/check-trial.mjs <chrome.exe> <舊版 dist> <新版 dist> <放臨時文件的資料夾> |
+| `tools/check-trial.mjs` | 9 KB | 140 | 重演「手機裏存着上一版，再打開正式版 / 3D 版」：獨立的隱藏 Chrome 扮 iPhone Safari，真的觸摸。約 40 秒 用法：node tools/check-trial.mjs <chrome.exe> <舊版 dist> <新版 dist> <放臨時文件的資料夾> |
 | `tools/coast-lib.mjs` | 3 KB | 60 | 香港的陸地輪廓（OpenStreetMap 海岸線連成的多邊形），用來把區界 / 選區界的海面裁掉。 build-map.mjs（18 區）和 build-places.mjs（地方）共用，保證兩張圖的海岸線一模一樣。 海岸線緩存在 tools/.cache/osm-coastline.json（不入庫，沒有會自動下載）。 |
 | `tools/decode_echarts_map.py` | 1 KB | 26 | 解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用 |
 | `tools/find-spots.mjs` | 5 KB | 97 | 景點核對（第一步：找候選） 對 spots.csv 的每個景點，在現有座標附近約 5 公里內，用 OpenStreetMap 的地名搜索（Nominatim）找同名地點， 列出候選（名字、類型、位置、離現有座標多遠），寫到 tools/.cache/spot-candidates.json。 只用來幫 Claude 人手挑選正確的地點，不直接改數據。 |

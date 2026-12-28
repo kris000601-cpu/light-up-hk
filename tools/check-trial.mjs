@@ -6,6 +6,8 @@ import http from 'node:http'
 import path from 'node:path'
 const [ch, OLD, NEW, tmp] = process.argv.slice(2)
 const B = '/light-up-hk/'
+// LIVE=https://…/light-up-hk/ = 直接測已上線的網址（不測斷網；兩個 dist 隨便填）；SHOT=資料夾 = 留幾張畫面
+const { LIVE, SHOT } = process.env
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
@@ -25,7 +27,7 @@ async function run(name, { old, entry, book, offline }, n) {
     s.writeHead(200, { 'content-type': TYPE[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }).end(fs.readFileSync(f))
   })
   await new Promise((r) => srv.listen(0, '127.0.0.1', r))
-  const U = `http://localhost:${srv.address().port}${B}`
+  const U = LIVE || `http://localhost:${srv.address().port}${B}`
   const port = 9400 + n
   const dir = path.join(tmp, `trial-${process.pid}-${n}`)
   const p = spawn(ch, ['--headless=new', `--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: 'ignore' })
@@ -57,7 +59,7 @@ async function run(name, { old, entry, book, offline }, n) {
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
     if (old) {
-      await send('Page.navigate', { url: `${U}?pop=s005` })
+      await send('Page.navigate', { url: U })
       await until(`(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'&&!!navigator.serviceWorker.controller`)
       STEP(n, '舊版存好 ' + (await ev(`return location.href+' '+navigator.serviceWorker?.controller?.state+' '+document.documentElement.outerHTML.length`)))
       root = NEW
@@ -67,7 +69,7 @@ async function run(name, { old, entry, book, offline }, n) {
     const DOT = `q('button[aria-label^="讀取位置"]')`
     await until(`!location.pathname.includes('try')&&!!${DOT}`, 20000)
     await wait(1500)
-    if (offline) { // 上網看過一次，斷網再開
+    if (offline && !LIVE) { // 上網看過一次，斷網再開
       await until(`(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'&&!!navigator.serviceWorker.controller`)
       await ev(`await fetch(location.pathname+'pop/s005/still.webp?v=1')`)
       await flow()
@@ -79,6 +81,10 @@ async function run(name, { old, entry, book, offline }, n) {
     }
     return `${name}：${await flow()}${logs.length ? ' ⚠ ' + logs.join(' / ').slice(0, 300) : ''}`
 
+    async function shot(k) {
+      const d = (await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).result?.data
+      if (d) fs.writeFileSync(path.join(SHOT, `trial-${n}-${k}.jpg`), Buffer.from(d, 'base64'))
+    }
     async function flow() {
     STEP(n, '按點 ' + (await ev(`return location.href+' '+!!(${DOT})`)) + ' ' + logs.join('/').slice(0, 300))
     await press(DOT)
@@ -92,7 +98,9 @@ async function run(name, { old, entry, book, offline }, n) {
       const t0 = Date.now()
       const up = await until(`!!q('.pop-over.is-live .pop-canvas')`, book ? 9000 : 3500)
       const t1 = Date.now() - t0
+      if (up && SHOT) await shot('pop')
       await wait(1500)
+      if (up && SHOT) { await shot('up'); await wait(11000); await shot('end') }
       const seen = up ? `放手 ${(t1 / 1000).toFixed(1)} 秒內彈開` : `停在蓋章頁，沒有立體書（${await ev(`return q('.sp-stage')?.className+'，立體書元件 '+document.querySelectorAll('.pop-over').length`)}）`
       // 印章冊那一頁
       await send('Page.navigate', { url: 'about:blank' })
@@ -103,6 +111,7 @@ async function run(name, { old, entry, book, offline }, n) {
       await ev(`[...document.querySelectorAll('button')].find((b)=>b.innerText.trim()==='印章冊').click()`)
       await until(`!!q('.pv .paper')`, 5000)
       await wait(800)
+      if (SHOT) await shot('book')
       const page = await ev(`return q('.pop-sheet img')?.naturalWidth?'那一頁是立體書':q('.pv .paper')?'那一頁是章':'沒有那一頁 '+document.body.innerText.slice(0,80)`)
       const dbs = await ev(`return (await indexedDB.databases()).map((d)=>d.name).filter((x)=>x.startsWith('light')).join('、')`)
       await send('Page.navigate', { url: U + entry })
@@ -124,6 +133,7 @@ const all = [
   ['3D 版（存着上一版正式版）', { old: true, entry: 'check/3d/', book: true }],
   ['3D 版（第一次開，之後斷網再蓋一次）', { entry: 'check/3d/', book: true, offline: true }],
 ]
-await Promise.all(all.map(async ([name, o], i) => console.log(await run(name, o, i + 1).catch((e) => `${name}：出錯 ${e.message}`))))
+// ONLY=2 = 只跑第二個（量「放手到彈開」要多久時用：三個一起跑會互相拖慢）
+await Promise.all(all.map(async ([name, o], i) => (process.env.ONLY && +process.env.ONLY !== i + 1) || console.log(await run(name, o, i + 1).catch((e) => `${name}：出錯 ${e.message}`))))
 clearTimeout(kill)
 process.exit(0)
