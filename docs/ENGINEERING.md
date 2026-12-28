@@ -64,6 +64,7 @@
 | `npm run check` | 只跑數據檢查 |
 | `npm test` | 自動測試（約 5 秒）：存章、數據庫升級、備份還原、「到了沒有」、朋友功能。`npm run build` 也會跑，不過就不能部署 |
 | `npm run friends` | 朋友功能的本機試用（http://localhost:5174/ ，假 Supabase；`b.localhost:5174` 是另一部手機；`?ua=ios` 假裝 iPhone Safari） |
+| `npm run city` | 3D 版首頁沙盤的數據（地形、樓、樹）→ `public/city/`；原始數據怎樣下載見 `tools/build-dem.mjs` 開頭。**改了要把 `src/city/data.ts` 的 `CITY_V` 加一** |
 | `npm run icons` | 由 `public/favicon.svg` 生成 PWA 圖示 |
 | `node tools/gen-files-doc.mjs` | 重新生成 `docs/FILES.md` |
 
@@ -82,6 +83,7 @@
 | `?stamps=preview` | 章面圖案預覽頁（每景點描線試做 + 8 個通用圖案） |
 | `?mock=1&tab=map&friends=1` | 朋友面板（假朋友；`friends=start` 還沒開始、`friends=invite` 收到邀請）。`?f=邀請碼` 是真的邀請連結，未開通時沒有作用 |
 | `?pop=s005` | 立體書試看（`&popdebug=1` 會把引擎放在 `window.__pop`，測試用） |
+| `?look=night` / `day`（3D 版） | 首頁定死夜晚 / 白天（不存） |
 | `&anim=1`（配 `?mock=1`） | 截圖模式照樣播動畫（在手機上用假數據試動畫） |
 
 **隱藏測試模式**：「我的」頁連按版本號 5 下（2 秒內）開關。可以「假裝在某景點」、設假定位誤差、蓋「測試章」、一鍵清走測試章。測試章帶 `test: true`，不佔 No.，只在測試模式開着時算進度。
@@ -231,6 +233,19 @@ lib/（數據、規則、計算，不碰畫面）
 - 閒着時一秒畫 30 格、放後台就停；平均一格慢過 38 毫秒才降清晰度（33 毫秒是 iPhone 省電模式本身的上限，不算慢）。
 - iPhone 會收走後台頁面的 WebGL：先等系統還（three.js 自己重新上載），2.5 秒不還就由 `PopView` 重造一本打開好的。
 
+### `src/city/`（3D 版的首頁：真的香港沙盤，2026-12-28）
+- **只在 3D 版**：`App.tsx` 裏 `!BOOKS || flat ? <HerePage> : <CityHome>`；正式版打包時連代碼和數據都不帶（`city/load.ts` 直接寫 `__BOOKS__`、`vite.config.ts` 的 `closeBundle` 刪 `city/`）。3D 開不到（舊手機、第一次就沒網絡）就退回原來的 `HerePage`，照樣蓋得到章。
+- 分工：`data.ts` 下載和解開；`engine.ts` 的 `City` = 鏡頭、手勢、日夜、亮哪些地方、每一格；`shaders.ts` 全部顏色和光；`landmarks.ts` 手工砌的地標、橋、船（用 `kit.ts` 的小積木）；`scale.ts` 座標。頁面在 `src/pages/CityHome.tsx` + `city.css`。
+- **座標跟地圖同一套**：`hkmap.json` 一格 = 62.7 米；沙盤 x 向東、z 向南、y 向上，原點在地圖正中。高度誇張 2.3 倍（山）/ 3 倍（樓）。
+- **真實數據**：地形 = 地政總署 5 米數碼地形；約 2.76 萬幢樓的位置、大小、高度 = 地政總署「Building」；ICC、中銀、摩天輪、大佛等約 20 個地標按官方位置和高度手工砌（砌了的，數據裏那個方盒要在 `build-city.mjs` 的 `MARKS` 拿走）。樓的顏色、樹的位置是按地形和疏密生成的，不是真的。
+- 畫一格的次序：影子圖 → 水面倒影（半解像度，再上下抹開）→ 主畫面（HalfFloat、MSAA 4）→ 移軸模糊 + 光暈 → 調色。一般 50–200 萬個三角形；沒人碰時一秒 30 格，看不見就停並把畫面用的記憶體還給手機（`sleep()`）；一直慢過 27 毫秒才降清晰度（最低 1.25 倍），再慢就少畫小房子和樹、倒影隔一格才更新（`lean`）。
+- **哪裏有顏色** = `useLitPlaces()`。蓋完章回到首頁：鏡頭轉到看得最清楚、不被山擋住的那一面（`bestSide`），顏色由蓋章的地方往外漫開、樓和樹長出來（`bloom`）。蓋章頁開着時不變，回來才在眼前長。
+- 章、紅點是疊在畫面上的普通按鈕，每一格由 `CityHome` 的 `place()` 直接改 `transform`；放不下就往上疊，再放不下就不顯示。手勢聽的是整個框（由章上面開始拖也可以），拖過之後那一下 `click` 會被攔掉。兩指「一齊推 = 改俯角」要跟剛按下時比，不能一步步累加（兩隻手指的移動是一前一後報上來的）。
+- **日夜**：`src/lib/daylight.ts` 用太陽真的高度算（日落後約一刻鐘才算天黑）；只在打開 App、或離開五分鐘以上回來時決定，用着時不變。「我的」頁可以定死（`lhk.look`）。`vite.config.ts` 的 `SKY` 是同一條規則的簡單版，頁面還未載入就先把底色換成天空色。
+- **離線**：數據約 2.6 MB，第一次打開後 `keepCity()` 連引擎一齊存好；讀的時候先看手機裏那份，不靠 Service Worker（剛換新版時舊的 Service Worker 還不認識這些檔案）。
+- iPhone 收走 WebGL：還回來就重畫，回到前台兩秒還沒還就重造，重造兩次都不行就退回舊首頁。
+- 試用版先亮着約 30 個地方（`TRIAL_LIT`）；堅尼地城每次打開都是白的，蓋了章才長出來。
+
 ### `tools/`（Node 腳本，打包前在本機跑，輸出入庫）
 `build-spots.mjs`、`check-spots.mjs`（也核對每個景點都有地方、`places.csv` 的名字和區跟地圖數據一致）、`check-deps.mjs`（代碼分層，見上）、`spots-lib.mjs`（CSV 解析、距離、Overpass）、`find-spots.mjs`（OSM 地名搜索找候選座標）、`build-map.mjs`、`coast-lib.mjs`（海岸線連成陸地多邊形，18 區和地方共用）、`places-lib.mjs`（地方的核對 + 幾何，地圖和核對頁共用）、`build-places.mjs`、`picto-board.mjs`（圖案對比板）、`gen-files-doc.mjs`（生成 `docs/FILES.md`）、`decode_echarts_map.py`（舊，解碼最初的低精度區界，已不用）。
 
@@ -273,6 +288,7 @@ lib/（數據、規則、計算，不碰畫面）
 
 ### 5.5 數據來源與授權
 - OpenStreetMap（海岸線、景點形狀）：ODbL，App 和核對頁要標「© OpenStreetMap 貢獻者」（`hkmap.json` 的 `source` 欄已寫）。
+- 地政總署 5 米數碼地形、Building（3D 版首頁的沙盤；DATA.GOV.HK / 空間數據共享平台）：免費，要註明來源——3D 版「我的」頁最下面有一行。
 - DATA.GOV.HK（民政署區界、選管會選區界）：政府開放數據條款；選管會聲明選區圖只適用於 2019 選舉，以其公布為準。
 
 ### 5.6 朋友（M5，2026-12-28 寫好，**未開通**）
@@ -318,7 +334,7 @@ lib/（數據、規則、計算，不碰畫面）
 - 2026-12-28 起可以多一項 `friends`（朋友功能的密鑰和名字，用過才有）。**沒有升版本號**：舊版 App 不認得就略過，章照樣還原得到。
 
 ### 6.3 localStorage 鍵
-`lhk.lastBackup`（上次備份時間，只記在這部手機）、`backup-hint-hidden-until`、`install-hint-hidden-until`、`test-mode`、`test-fake-location`、`lhk.stampGuided`（蓋成功過一次後不再顯示按壓指引）、`lhk.friends`（朋友功能：密鑰、名字、朋友的地圖）、`lhk.friendsSeen`（上次看到朋友亮了哪些區）、`lhk.mapSeen`（地圖上次顯示時亮了的地方；之後新亮的那一塊打開地圖時墨暈開一次，`src/lib/mapSeen.ts`）、`browser-stamp-ok`（舊版用過，已不用）。
+`lhk.lastBackup`（上次備份時間，只記在這部手機）、`backup-hint-hidden-until`、`install-hint-hidden-until`、`test-mode`、`test-fake-location`、`lhk.stampGuided`（蓋成功過一次後不再顯示按壓指引）、`lhk.friends`（朋友功能：密鑰、名字、朋友的地圖）、`lhk.friendsSeen`（上次看到朋友亮了哪些區）、`lhk.look`（3D 版首頁定死白天 / 夜晚；沒有 = 跟時間）、`lhk.mapSeen`（地圖上次顯示時亮了的地方；之後新亮的那一塊打開地圖時墨暈開一次，`src/lib/mapSeen.ts`）、`browser-stamp-ok`（舊版用過，已不用）。
 
 ---
 

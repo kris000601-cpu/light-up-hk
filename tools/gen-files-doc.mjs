@@ -72,6 +72,7 @@ const GROUPS = {
   'design/prototype/': '蓋章原型（A-Emboss）源碼備份：數字以此為準',
   'design/gemini/out/': 'Gemini 畫的景點專屬圖案（2048×2048 JPEG）+ 逐張狀態表 README.md',
   'design/popup/s005/raw/': '堅尼地城海旁立體書的 Gemini 原圖（WebP）',
+  'public/city/': '3D 版首頁沙盤的數據：地形、樓、樹（npm run city 生成；改了要把 src/city/data.ts 的 CITY_V 加一）',
   'public/pop/s005/': '堅尼地城海旁立體書上線用的模型和貼圖（由 design/popup/publish.mjs 生成）',
   'Claude outputs/': 'M0 時期的設計文件副本（早期產物，已不用）',
   'public/': null, // 不合併，只為了排序

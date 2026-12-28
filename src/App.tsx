@@ -6,6 +6,7 @@ import { MapPage } from './pages/MapPage'
 import { MePage } from './pages/MePage'
 import { BookPage } from './pages/BookPage'
 import { HOME_MOCK_REVEALED, HerePage } from './pages/HerePage'
+import { CityHome } from './pages/CityHome'
 import { StampPreview } from './pages/StampPreview'
 import { FramePreview } from './pages/FramePreview'
 import { BOOKS } from './lib/edition'
@@ -17,6 +18,7 @@ import { mockLit } from './lib/lit'
 import { clearNav, useNavRequest } from './lib/nav'
 import { loadPlaces } from './lib/places'
 import { takeReopen } from './lib/updates'
+import { useLook } from './lib/daylight'
 import { FRIENDS_ON, keepFriendsOpen, takeInviteLink, useFriendSync } from './lib/friends'
 
 const params = new URLSearchParams(window.location.search)
@@ -45,7 +47,7 @@ const INVITED = takeInviteLink()
 export default function App() {
   const [tab, setTab] = useState<Tab>(TAB0)
   // 首頁：一打開只有正中一點，按了讀位置之後（成功或失敗）抬頭和底部導航才浮現；浮現過就不再藏
-  const [revealed, setRevealed] = useState(TAB0 !== 'here' || HOME_MOCK_REVEALED)
+  const [revealed, setRevealed] = useState(TAB0 !== 'here' || HOME_MOCK_REVEALED || BOOKS)
   const reveal = useCallback(() => setRevealed(true), [])
   // 跨分頁跳轉（區詳情 → 印章冊那一頁、首頁備份提示 → 我的）：切分頁，翻頁 / 捲動由那一頁自己處理
   // 地方的形狀比較大，打開後閒下來才載入（地圖要用、首頁按點時判斷在哪個地方也要用）
@@ -61,6 +63,19 @@ export default function App() {
   }, [])
   useFriendSync()
   const nav = useNavRequest()
+  // 3D 版的首頁是沙盤；手機開不到 3D 就用原來那個首頁
+  const [flat, setFlat] = useState(!BOOKS)
+  const toFlat = useCallback(() => setFlat(true), [])
+  const { night } = useLook()
+  useEffect(() => {
+    if (!BOOKS) return
+    const r = document.documentElement, dark = night && !flat, sky = tab !== 'here' || flat ? '#F3EDDF' : dark ? '#042A4F' : '#C7DDE4'
+    r.dataset.edition = '3d'
+    r.classList.toggle('night', dark)
+    r.classList.toggle('sky', tab === 'here' && !flat)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sky)
+    r.style.background = sky
+  }, [night, flat, tab])
   useEffect(() => {
     if (!nav) return
     setTab(nav.tab)
@@ -80,8 +95,8 @@ export default function App() {
     <div className="app">
       <main className="page">
         {/* 首頁一直掛着（切到別的分頁時只是藏起來），回來時剛才的結果還在 */}
-        <div className="home-slot" hidden={tab !== 'here'}>
-          <HerePage active={tab === 'here'} revealed={revealed} onReveal={reveal} />
+        <div className={flat ? 'home-slot' : 'home-slot city-slot'} hidden={tab !== 'here'}>
+          {!BOOKS || flat ? <HerePage active={tab === 'here'} revealed={revealed} onReveal={reveal} /> : <CityHome active={tab === 'here'} onReveal={reveal} onFail={toFlat} />}
         </div>
         {tab === 'map' && <MapPage onFriends={openFriends} />}
         {tab === 'me' && <MePage />}

@@ -1,0 +1,383 @@
+/* 3D 版的首頁（沙盤）和 3D 版的底部導航。全部寫在 html[data-edition='3d'] 或 .city 下面，正式版不受影響 */
+
+/* ---------- 底部導航：浮着的一片 ---------- */
+[data-edition='3d'] .app {
+  position: relative;
+}
+[data-edition='3d'] .tabbar {
+  position: relative;
+  z-index: 5;
+  height: 60px;
+  margin: 0 16px max(14px, calc(env(safe-area-inset-bottom) - 6px));
+  padding: 0 6px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow:
+    0 0 0 0.5px rgba(30, 60, 80, 0.1),
+    0 8px 28px rgba(24, 60, 82, 0.2);
+}
+[data-edition='3d'].night .app:has(.city-slot:not([hidden])) .tabbar {
+  background: rgba(16, 30, 58, 0.72);
+  box-shadow:
+    0 0 0 0.5px rgba(190, 210, 255, 0.18),
+    0 8px 28px rgba(0, 4, 18, 0.5);
+}
+[data-edition='3d'].night .app:has(.city-slot:not([hidden])) .tab {
+  color: #97a5c4;
+}
+[data-edition='3d'].night .app:has(.city-slot:not([hidden])) .tab.active {
+  color: #f6efdf;
+}
+
+/* ---------- 沙盤 ---------- */
+.city-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.city {
+  --chip: rgba(251, 248, 240, 0.95);
+  --chip-ink: var(--navy);
+  --leg: #2d3e5c;
+  --glow: rgba(22, 48, 66, 0.28);
+  --halo: rgba(255, 255, 255, 0.95);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(#c7dde4, #c3dbe3 55%, #a9cfd8);
+}
+.city.night {
+  --chip: rgba(20, 34, 62, 0.9);
+  --chip-ink: #dfe7f8;
+  --leg: #cdd8f0;
+  --glow: rgba(0, 4, 16, 0.55);
+  --halo: rgba(255, 238, 214, 0.92);
+  background: linear-gradient(#042a4f, #06203f);
+}
+.city-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.city-view * {
+  touch-action: none;
+}
+.city-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.city.up .city-canvas {
+  opacity: 1;
+}
+
+/* 紅點：你按它，也就是你在這裏 */
+.cdot,
+.cleg,
+.cpin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.cdot {
+  z-index: 30;
+}
+.cme {
+  position: absolute;
+  left: -36px;
+  top: -36px;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.cme span {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow:
+    0 0 0 3.5px var(--halo),
+    0 3px 10px 3px var(--glow);
+  transition: transform 0.16s ease;
+}
+.cme:active span {
+  transform: scale(0.76);
+}
+.crip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.crip i {
+  position: absolute;
+  left: -92px;
+  top: -92px;
+  width: 184px;
+  height: 184px;
+  border-radius: 50%;
+  border: 2.5px solid var(--halo);
+  background: radial-gradient(circle, transparent 46%, var(--halo) 150%);
+  opacity: 0;
+  animation: cring 3.6s cubic-bezier(0.25, 0.6, 0.3, 1) infinite;
+}
+@keyframes cring {
+  0% {
+    transform: scale(0.06);
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+.crip i:nth-child(2) {
+  animation-delay: 1.2s;
+}
+.crip i:nth-child(3) {
+  animation-delay: 2.4s;
+}
+.city.st-locating .crip i {
+  animation-duration: 1.5s;
+}
+.city.st-locating .crip i:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.city.st-locating .crip i:nth-child(3) {
+  animation-delay: 1s;
+}
+.city.st-done .crip,
+.cdot.edge .crip {
+  display: none;
+}
+.mock .crip i {
+  opacity: 0.55;
+  transform: scale(0.35);
+}
+.mock .crip i:nth-child(2) {
+  opacity: 0.35;
+  transform: scale(0.65);
+}
+.mock .crip i:nth-child(3) {
+  opacity: 0.18;
+  transform: scale(0.95);
+}
+
+/* 立在沙盤上的章：一條細腳插在景點真的位置 */
+.cstem {
+  position: absolute;
+  left: -0.5px;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  background: var(--chip-ink);
+  opacity: 0.75;
+  transform-origin: 50% 100%;
+}
+.cpin,
+.cleg {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.cleg {
+  z-index: 1;
+}
+.cleg i {
+  position: absolute;
+  left: -0.5px;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  background: var(--leg);
+  transform: scaleY(var(--h, 26));
+  transform-origin: 50% 100%;
+}
+.cleg::after {
+  content: '';
+  position: absolute;
+  left: -2.5px;
+  top: -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--leg);
+}
+.cleg.on:not([data-hid]) {
+  opacity: 0.85;
+}
+.cpin.on:not([data-hid]) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.city:not(.up) .cpin,
+.city:not(.up) .cleg,
+.city.growing .cleg.on,
+.city.growing .cpin.on,
+.city.growing .cat,
+.city.growing .city-foot {
+  opacity: 0;
+  pointer-events: none;
+}
+.cpin .rs {
+  left: var(--dx, 0);
+  bottom: var(--h, 26px);
+  transform: translateY(10px);
+  filter: drop-shadow(0 3px 7px var(--glow));
+  transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.cpin.on .rs {
+  transform: none;
+}
+.city.one .cleg,
+.city.one .cpin {
+  transition: opacity 0.45s ease calc(var(--i) * 65ms);
+}
+.city.one .cpin .rs {
+  transition: transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.15) calc(var(--i) * 65ms);
+}
+.cpin .rs .ink,
+.cat .ink {
+  animation: none;
+}
+.city .tseal-todo {
+  color: var(--chip-ink);
+  background: var(--chip);
+}
+.city .rs.sel .tseal,
+.cpin.sel .tseal {
+  box-shadow: 0 0 0 3px var(--halo);
+}
+
+/* 你已到達：一張小卡片，立在紅點上 */
+.cat {
+  position: absolute;
+  bottom: 34px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(253, 251, 246, 0.96);
+  box-shadow:
+    0 0 0 0.5px rgba(30, 60, 80, 0.12),
+    0 10px 30px var(--glow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(12px) scale(0.94);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.35s ease,
+    transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.cat.on {
+  opacity: 1;
+  transform: none;
+}
+.cat .tseal {
+  animation: canGlow 2.2s ease-in-out infinite;
+}
+.cat:active .tseal {
+  box-shadow: 0 0 0 5px rgba(185, 71, 58, 0.28);
+}
+.cat .cstem {
+  left: 50%;
+  bottom: -26px;
+  width: 1.5px;
+  height: 26px;
+  margin-left: -0.75px;
+  background: var(--halo);
+  opacity: 1;
+}
+
+/* 最下面：位置的準確度，或者按了的那個景點 */
+.city .city-foot {
+  position: absolute;
+  z-index: 40;
+  left: 16px;
+  right: 16px;
+  bottom: calc(60px + max(14px, env(safe-area-inset-bottom) - 6px) + 10px);
+  transition: opacity 0.3s ease;
+  animation: fade-in 0.3s ease;
+}
+.city .rs-card.city-foot {
+  border: 0;
+  border-radius: 18px;
+  background: rgba(253, 251, 246, 0.97);
+  box-shadow:
+    0 0 0 0.5px rgba(30, 60, 80, 0.12),
+    0 10px 30px var(--glow);
+}
+.city-note {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.city-note p {
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 16px;
+  background: var(--chip);
+  color: var(--chip-ink);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  box-shadow: 0 4px 16px var(--glow);
+  pointer-events: auto;
+}
+.city-note .link {
+  color: inherit;
+}
+
+/* ---------- 「我的」：首頁的日夜 ---------- */
+.look-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  margin-top: 12px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(45, 62, 92, 0.09);
+}
+.look-pick button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-size: 14px;
+  color: var(--sub);
+  cursor: pointer;
+}
+.look-pick button.on {
+  background: var(--card);
+  color: var(--navy);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(30, 43, 60, 0.18);
+}
+.credit {
+  line-height: 1.7;
+}

@@ -11,6 +11,8 @@ import { clearTestData } from '../lib/testData'
 import { setFakeLocation, setTestMode, useFakeLocation, useTestMode } from '../lib/testMode'
 import { useLit } from '../lib/lit'
 import { applyUpdate, useUpdateReady } from '../lib/updates'
+import { BOOKS } from '../lib/edition'
+import { setLook, useLook, type Look } from '../lib/daylight'
 
 const VERSION = '0.5'
 
@@ -37,6 +39,8 @@ export function MePage() {
   return (
     <>
       <h1 className="app-title">我的</h1>
+
+      {BOOKS && <LookCard />}
 
       <section className="card-block" aria-labelledby="save-title">
         <h2 id="save-title" className="block-title">
@@ -91,6 +95,7 @@ export function MePage() {
         點亮香港 · 版本 {VERSION}（{__BUILD__}）
         {test && ' · 測試模式'}
       </p>
+      {BOOKS && <p className="version credit">地形、建築物：地政總署 · DATA.GOV.HK　海岸線、景點：© OpenStreetMap 貢獻者</p>}
       {/* 新版本已在後台下載好：不會自己刷新打斷用戶，下次打開 App 自動換上；想現在換就按這裏 */}
       {updateReady && (
         <p className="version update-ready">
@@ -100,6 +105,26 @@ export function MePage() {
         </p>
       )}
     </>
+  )
+}
+
+/** 首頁的日夜（3D 版） */
+function LookCard() {
+  const { look } = useLook()
+  const list: [Look, string][] = [['auto', '跟時間'], ['day', '白天'], ['night', '夜晚']]
+  return (
+    <section className="card-block look-card" aria-labelledby="look-title">
+      <h2 id="look-title" className="block-title">
+        首頁
+      </h2>
+      <div className="look-pick" role="radiogroup" aria-labelledby="look-title">
+        {list.map(([v, t]) => (
+          <button key={v} type="button" role="radio" aria-checked={look === v} className={look === v ? 'on' : undefined} onClick={() => setLook(v)}>
+            {t}
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }
 

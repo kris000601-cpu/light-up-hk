@@ -31,7 +31,7 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
   const U = LIVE || `http://localhost:${srv.address().port}${B}`
   const port = 9400 + n
   const dir = path.join(tmp, `trial-${process.pid}-${n}`)
-  const p = spawn(ch, ['--headless=new', `--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: 'ignore' })
+  const p = spawn(ch, ['--headless=new', `--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--no-first-run', '--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist', 'about:blank'], { stdio: 'ignore' })
   kids.push(p)
   try {
     let t
@@ -75,10 +75,14 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
       const now = await ev(`return ${js}`)
       await wait(3500)
       const stay = await ev(`return !!q('.home-slot button')`)
+      await until(`!!q('.city.up')`, 15000)
+      // 引擎和沙盤的數據都存好了（後台存，約幾秒）
+      const kept = await until(`(await (await caches.open('city')).keys()).length>=3&&(await (await caches.open('pop')).keys()).filter((r)=>r.url.includes('engine-')).length>=2`, 12000)
+      await wait(500)
       down = true
       await send('Page.navigate', { url: U + entry })
-      const off = await until(`!!q('button[aria-label^="讀取位置"]')&&${js}`, 8000)
-      return `${name}：${was === want ? '（兩版一樣，測不到）' : now === want ? '✓ 是最新版' : '✗ 還是舊版'}，用着時沒有跳走${stay ? '✓' : '✗'}，斷網${off === want ? '✓' : '✗ ' + off}`
+      const off = await until(`!!q('.city.up')&&${js}`, 15000) // 斷網也要是沙盤，不是後備的舊首頁
+      return `${name}：${was === want ? '（兩版一樣，測不到）' : now === want ? '✓ 是最新版' : '✗ 還是舊版'}，用着時沒有跳走${stay ? '✓' : '✗'}，斷網${off === want ? '✓' : `✗ ${off}（存好了：${kept}）`}`
     }
     if (old) {
       await send('Page.navigate', { url: U })
@@ -173,15 +177,20 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
       return `${soon}轉${yes(Math.abs(b.az - a.az) > 0.2)} 放大${yes(c.k > b.k * 1.5)} 還原${yes(Math.abs(d.k - 1) < 0.01 && Math.abs(d.az) < 0.01 && c.k > 1.5)} 按電車${yes(e.run)}${e.touching ? '（手指放了，書還以為按着）' : ''}`
     }
     async function flow() {
+    // 3D 版：沙盤出來、紅點滑到位才按
+    if (book) await until(`!!q('.city.up')`, 20000), await wait(1200)
     STEP(n, '按點 ' + (await ev(`return location.href+' '+!!(${DOT})`)) + ' ' + logs.join('/').slice(0, 300))
     await press(DOT)
-    await wait(3500) // 等長條章浮現完
+    await until(`!!q('.home-slot button[aria-label^="你已到達"]')`, 15000)
+    await wait(book ? 2200 : 2600) // 等長條章浮現完
     await press(`[...document.querySelectorAll('.home-slot button')].find((b)=>(b.getAttribute('aria-label')||'').startsWith('你已到達'))`)
+    STEP(n, '蓋章頁')
     await wait(900)
       if (await ev(`return !!q('.warn-body')`)) return '被「先加到主畫面」擋住'
       if (book) await until(`!!q('.pop-over .pop-ready')`)
       // 按到蓋好才放手：隱藏 Chrome 第一次畫章紋很慢（每格約 0.3 秒），真手機 0.7 秒就好
       await press(`q('.sp-hit')`, `!!q('.sp-stage.ph-done')`)
+      STEP(n, '蓋好')
       const t0 = Date.now()
       const up = await until(`!!q('.pop-over.is-live .pop-canvas')`, book ? 9000 : 3500)
       const t1 = Date.now() - t0
@@ -190,6 +199,7 @@ async function run(name, { old, entry, book, offline, play, early, fresh }, n) {
       if (up && SHOT) { await shot('up'); await wait(11000); await shot('end') }
       const seen = up ? `放手 ${(t1 / 1000).toFixed(1)} 秒內接手` : `停在蓋章頁，沒有立體書（${await ev(`return q('.sp-stage')?.className+'，立體書元件 '+document.querySelectorAll('.pop-over').length`)}）`
       const did = up && !down && play === 'stamp' ? '；把玩 ' + (await hands()) : ''
+      STEP(n, '印章冊')
       // 印章冊那一頁
       await send('Page.navigate', { url: 'about:blank' })
       if (down) return seen
