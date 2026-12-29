@@ -18,7 +18,8 @@ const GLASS = ink(0x8fb0c4, 2), STEEL = ink(0xc9d3d8), WHITE = ink(0xf3f1ea), GO
 /** 米 → 高度 */
 const m = (v: number) => (v / MU) * ZB
 
-export function landmarks(d: CityData): { fixed: BufferGeometry; boats: Boat[] } {
+/** ground：地面有多高（白模的山是一層層的，跟真地形不同） */
+export function landmarks(d: CityData, ground?: (x: number, z: number) => number): { fixed: BufferGeometry; boats: Boat[] } {
   const k = new Kit()
   const X = (mx: number) => mx - W / 2, Z = (my: number) => my - H / 2
   const idAt = (x: number, z: number) => {
@@ -28,14 +29,14 @@ export function landmarks(d: CityData): { fixed: BufferGeometry; boats: Boat[] }
     }
     return 0
   }
-  const groundAt = (x: number, z: number) => {
+  const groundAt = ground ?? ((x: number, z: number) => {
     let best = 1e9, y = 0.5
     for (let i = 0; i < d.pos.length; i += 3) {
       const q = (d.pos[i] - x) ** 2 + (d.pos[i + 2] - z) ** 2
       if (q < best) (best = q), (y = d.pos[i + 1])
     }
     return y
-  }
+  })
   /** 站在地圖上某一點砌 */
   const on = (mx: number, my: number, rot = 0, s = 1, ky = s, y?: number) => k.at(X(mx), (y ?? groundAt(X(mx), Z(my))) - 0.1, Z(my), rot, s, idAt(X(mx), Z(my)), ky)
 

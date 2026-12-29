@@ -69,15 +69,15 @@ export async function newPhone(old, same) {
   await old?.(idb)
   runner.clearCache()
   const load = (n) => runner.import(`/src/lib/${n}.ts`)
-  const [db, stamps, lit, backup, photos, backfill, testData, range, catalog, friends] = await Promise.all(
-    ['db', 'stamps', 'lit', 'backup', 'photos', 'backfill', 'testData', 'range', 'catalog', 'friends'].map(load),
+  const [db, stamps, lit, backup, photos, backfill, testData, range, catalog, friends, progress] = await Promise.all(
+    ['db', 'stamps', 'lit', 'backup', 'photos', 'backfill', 'testData', 'range', 'catalog', 'friends', 'progress'].map(load),
   )
   /** 直接看數據庫裏某個表有甚麼（不經 App 的記憶體） */
   const rows = (name) => db.transact([name], 'readonly', ([s], done) => { s.getAll().onsuccess = (e) => done(e.target.result) })
   const write = (name, list) => db.transact([name], 'readwrite', ([s], done) => { done(); for (const x of list) s.put(x) })
   /** 同一個測試裏有幾部手機時：輪到這部用（它自己的 localStorage 和數據庫） */
   const use = () => { put('localStorage', ls); put('indexedDB', idb) }
-  return { idb, db, stamps, lit, backup, photos, backfill, testData, range, catalog, friends, rows, write, use, saved: store }
+  return { idb, db, stamps, lit, backup, photos, backfill, testData, range, catalog, friends, progress, rows, write, use, saved: store }
 }
 
 /** 用舊版本的樣子建一個數據庫 */

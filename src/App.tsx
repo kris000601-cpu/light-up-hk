@@ -19,6 +19,7 @@ import { clearNav, useNavRequest } from './lib/nav'
 import { loadPlaces } from './lib/places'
 import { takeReopen } from './lib/updates'
 import { useLook } from './lib/daylight'
+import { skyOf, useCityStyle } from './lib/cityStyle'
 import { FRIENDS_ON, keepFriendsOpen, takeInviteLink, useFriendSync } from './lib/friends'
 
 const params = new URLSearchParams(window.location.search)
@@ -67,15 +68,17 @@ export default function App() {
   const [flat, setFlat] = useState(!BOOKS)
   const toFlat = useCallback(() => setFlat(true), [])
   const { night } = useLook()
+  const style = useCityStyle()
   useEffect(() => {
     if (!BOOKS) return
-    const r = document.documentElement, dark = night && !flat, sky = tab !== 'here' || flat ? '#F3EDDF' : dark ? '#042A4F' : '#C7DDE4'
+    const r = document.documentElement, dark = night && !flat, sky = tab !== 'here' || flat ? '#F3EDDF' : skyOf(style, dark)
     r.dataset.edition = '3d'
+    r.dataset.home = style
     r.classList.toggle('night', dark)
     r.classList.toggle('sky', tab === 'here' && !flat)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sky)
     r.style.background = sky
-  }, [night, flat, tab])
+  }, [night, flat, tab, style])
   useEffect(() => {
     if (!nav) return
     setTab(nav.tab)

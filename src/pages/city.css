@@ -32,6 +32,20 @@
   color: #f6efdf;
 }
 
+/* 白模的夜晚是全黑：導航也由深藍轉炭黑 */
+[data-edition='3d'][data-home='model'].night .app:has(.city-slot:not([hidden])) .tabbar {
+  background: rgba(20, 20, 23, 0.8);
+  box-shadow:
+    0 0 0 1px rgba(255, 250, 240, 0.13),
+    0 8px 26px rgba(0, 0, 0, 0.4);
+}
+[data-edition='3d'][data-home='model'].night .app:has(.city-slot:not([hidden])) .tab {
+  color: #98958f;
+}
+[data-edition='3d'][data-home='model'].night .app:has(.city-slot:not([hidden])) .tab.active {
+  color: #f6efe2;
+}
+
 /* ---------- 沙盤 ---------- */
 .city-slot {
   position: absolute;
@@ -56,6 +70,21 @@
   --glow: rgba(0, 4, 16, 0.55);
   --halo: rgba(255, 238, 214, 0.92);
   background: linear-gradient(#042a4f, #06203f);
+}
+/* 白模：底色 = 沙盤最遠處的紙色（src/lib/cityStyle.ts 的 skyOf 要一樣） */
+.city.model {
+  --chip: rgba(253, 251, 246, 0.96);
+  --glow: rgba(74, 56, 38, 0.26);
+  --halo: rgba(255, 253, 248, 0.96);
+  background: #e3dbd0;
+}
+.city.model.night {
+  --chip: rgba(22, 22, 26, 0.93);
+  --chip-ink: #ece7dc;
+  --leg: #d8d3c8;
+  --glow: rgba(0, 0, 0, 0.7);
+  --halo: rgba(243, 237, 223, 0.9);
+  background: #010102;
 }
 .city-view {
   position: absolute;
@@ -152,6 +181,23 @@
     transform: scale(1);
     opacity: 0;
   }
+}
+/* 白模裏紅色只留給去過的地方，所以「你在這裏」是墨藍（夜晚是紙白） */
+.city.model .cme span {
+  background: var(--navy);
+}
+.city.model .crip i {
+  border: 2px solid var(--navy);
+  background: none;
+}
+.city.model.night .cme span {
+  background: #f3eddf;
+  box-shadow:
+    0 0 0 4px rgba(243, 237, 223, 0.26),
+    0 3px 12px 4px var(--glow);
+}
+.city.model.night .crip i {
+  border-color: #f3eddf;
 }
 .crip i:nth-child(2) {
   animation-delay: 1.2s;
@@ -362,6 +408,9 @@
   padding: 3px;
   border-radius: 12px;
   background: rgba(45, 62, 92, 0.09);
+}
+.look-pick.two {
+  grid-template-columns: repeat(2, 1fr);
 }
 .look-pick button {
   min-height: 40px;

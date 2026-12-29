@@ -75,6 +75,28 @@ export function useLitPlaces(): Set<string> {
   return useMemo(() => litPlacesOf(stamps, test ? lit : lit.filter((x) => !x.test)), [stamps, lit, test])
 }
 
+const DAY = 864e5
+/** 去過多久之後還有多「新」（1 = 剛去、0 = 舊了）：第一天整塊紅，之後六天慢慢褪淡（3D 版的白模首頁） */
+export function freshness(age: number): number {
+  const t = Math.min(1, Math.max(0, (age - DAY) / (6 * DAY)))
+  return 1 - t * t * (3 - 2 * t)
+}
+/** 每個地方最近一次去是甚麼時候（蓋章或點亮；補錄的按相片的日子），換成有多新；舊了的不列 */
+export function freshOf(stamps: Stamp[], lit: Lit[], now: number): Map<string, number> {
+  const last = new Map<string, number>()
+  const see = (p: string | undefined, at: number) => p && last.set(p, Math.max(last.get(p) ?? 0, at))
+  for (const x of lit) see(x.place, x.at)
+  for (const x of stamps) see(SPOT_PLACE[x.spotId], x.at)
+  return new Map([...last].map(([p, at]): [string, number] => [p, freshness(now - at)]).filter(([, v]) => v > 0))
+}
+/** 只在打開 App 或記錄有變時算一次：用着的時候不會自己褪色 */
+export function useFreshPlaces(): Map<string, number> {
+  const stamps = useCountedStamps()
+  const { lit } = useLit()
+  const test = useCountTests()
+  return useMemo(() => freshOf(stamps, test ? lit : lit.filter((x) => !x.test), Date.now()), [stamps, lit, test])
+}
+
 /** 各區（含進度），印章或點亮的地方一變就重算 */
 export function useDistricts(): District[] {
   const stamps = useCountedStamps()

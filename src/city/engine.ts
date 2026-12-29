@@ -1,4 +1,5 @@
-// 首頁的沙盤：真的地形、真的樓，白天和夜晚兩套光。只管畫面和手勢，不碰章和用戶數據（數據由 CityView 傳入）。
+// 首頁的沙盤（實景）：真的地形、真的樓，白天和夜晚兩套光。白模（engine-model.ts）借用這裏的鏡頭、手勢、影子和每一格的次序，
+// 只換東西和光，所以 protected 的都是它要用的。只管畫面和手勢，不碰章和用戶數據（數據由 CityView 傳入）。
 //
 // 每一格怎樣畫：影子圖（鏡頭走遠了才重畫）→ 海面倒影（半解像度）→ 主畫面 → 移軸模糊 + 光暈 → 調色。
 // 樓和樹每次鏡頭動了就只留看得見的（cull），所以全港 2.7 萬座樓都在，手機也畫得動。
@@ -17,8 +18,9 @@ const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
 }
-const HW = 200
-const HH = 147
+/** 粗略高度表的大小 */
+export const HW = 200
+export const HH = 147
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
 /** 鏡頭：看着哪裏（x、z）、橫着看到多闊（格）、方向 */
@@ -29,6 +31,17 @@ export interface Pose {
   az: number
   /** 比平時俯多少（兩指上下推） */
   tilt: number
+}
+
+export interface OpenOptions {
+  night: boolean
+  lit: Iterable<string>
+  pose?: Partial<Pose>
+  /** 不播「升起來」的開場 */
+  still?: boolean
+  /** 地方的名字（白模夜晚的招牌） */
+  names?: Record<string, string>
+  alive?: () => boolean
 }
 
 interface Look {
@@ -101,52 +114,56 @@ export class City {
   private goal: Pose | null = null
   private flight: { from: Pose; to: Pose; t0: number; ms: number } | null = null
   private vel = { x: 0, z: 0 }
-  private r: THREE.WebGLRenderer
+  protected r: THREE.WebGLRenderer
   private cam = new THREE.PerspectiveCamera(40, 1, 1, 4000)
   private mirrorCam = new THREE.PerspectiveCamera()
   private sunCam = new THREE.OrthographicCamera()
-  private main = new THREE.Scene()
-  private depth = new THREE.Scene()
-  private mirror = new THREE.Scene()
+  protected main = new THREE.Scene()
+  protected depth = new THREE.Scene()
+  protected mirror = new THREE.Scene()
   private quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)))
   private quadScene = new THREE.Scene()
-  private U: Record<string, THREE.IUniform>
+  protected U: Record<string, THREE.IUniform>
   private batches: Batch[] = []
   private treeGeo!: THREE.InstancedBufferGeometry
   private placeTex: THREE.DataTexture
-  private placeNow = new Float32Array(256)
-  private placeGoal = new Float32Array(256)
-  private rt: Record<string, THREE.WebGLRenderTarget> = {}
+  protected placeNow = new Float32Array(256)
+  protected placeGoal = new Float32Array(256)
+  protected rt: Record<string, THREE.WebGLRenderTarget> = {}
   private shadowRT: THREE.WebGLRenderTarget
   private litRT: THREE.WebGLRenderTarget[]
-  private mats: Record<string, THREE.ShaderMaterial> = {}
-  private night: number
+  protected mats: Record<string, THREE.ShaderMaterial> = {}
+  protected night: number
   private nightGoal: number
-  private rise = 0
+  protected rise = 0
   private show = 0
-  private wave: { t0: number; place: number; reach: number } | null = null
+  protected wave: { t0: number; place: number; reach: number } | null = null
   private raf = 0
   private last = 0
   private clock = 0
   private dpr = 0
-  private size = { w: 0, h: 0 }
-  private stale = { cull: true, shadow: true, lit: true }
+  protected size = { w: 0, h: 0 }
+  protected stale = { cull: true, shadow: true, lit: true }
   private shadowAt = { x: 1e9, z: 0, wide: 0 }
   private slow = 0
   private every = 1
-  private lean = 0
+  protected lean = 0
   private odd = false
   private feet = new Map<number, number>()
   private asleep = true
-  private dead = false
-  private eyeY = 1
-  private hills!: Float32Array
-  private touched = 0
-  private boats: { m: THREE.Object3D; path: [number, number][]; len: number; speed: number; at: number; size: number }[] = []
+  protected dead = false
+  protected eyeY = 1
+  protected hills!: Float32Array
+  protected touched = 0
+  /** 畫面上疊着的東西（紅點、章）佔了哪裏：[中心 x、y、闊、高]，招牌會讓開 */
+  avoid: number[][] = []
+  /** 揀角度時有多想前面是海 */
+  protected seaside = 0.1
+  protected boats: { m: THREE.Object3D; path: [number, number][]; len: number; speed: number; at: number; size: number }[] = []
   private ro: ResizeObserver
   private off: (() => void)[] = []
 
-  static async open(host: HTMLElement, o: { night: boolean; lit: Iterable<string>; pose?: Partial<Pose>; still?: boolean; alive?: () => boolean }) {
+  static async open(host: HTMLElement, o: OpenOptions): Promise<City> {
     const d = await loadCity()
     if (o.alive && !o.alive()) throw new Error('gone')
     void keepCity(CITY_FILES)
@@ -155,10 +172,10 @@ export class City {
     return c
   }
 
-  private constructor(
-    private host: HTMLElement,
-    private d: CityData,
-    o: { night: boolean; lit: Iterable<string>; pose?: Partial<Pose>; still?: boolean },
+  protected constructor(
+    protected host: HTMLElement,
+    protected d: CityData,
+    o: OpenOptions,
   ) {
     this.canvas = document.createElement('canvas')
     this.canvas.className = 'city-canvas'
@@ -199,7 +216,7 @@ export class City {
     const u = <T>(value: T) => ({ value })
     this.U = {
       uSun: u(v3(0, 1, 0)), uSunCol: u(v3(1, 1, 1)), uSky: u(v3(1, 1, 1)), uBounce: u(v3(0, 0, 0)), uFog: u(v3(1, 1, 1)), uHaze: u(v3(1, 1, 1)), uRay: u(new THREE.Matrix4()), uEye: u(v3(0, 0, 0)), uFocus: u(v3(0, 0, 0)), uLook: u(new THREE.Vector2()),
-      uNight: u(this.night), uTime: u(0), uReach: u(176), uShadowSoft: u(0.001), uRise: u(this.rise), uShadow: u(dt), uShadowMat: u(new THREE.Matrix4()), uRelief: u(plane(d.relief)), uMask: u(plane(d.mask)), uLit: u(this.litRT[0].texture),
+      uNight: u(this.night), uTime: u(0), uReach: u(176), uShadowSoft: u(0.001), uRise: u(this.rise), uShadow: u(dt), uShadowMat: u(new THREE.Matrix4()), uRelief: u(d.relief && plane(d.relief)), uMask: u(d.mask && plane(d.mask)), uLit: u(this.litRT[0].texture),
       uPlace: u(this.placeTex), uWave: u(new THREE.Vector4(0, 0, 0, -1)), uId: u(id), uIdSize: u(new THREE.Vector2(d.idw, d.idh)),
       uMirror: u(null), uMirrorMat: u(new THREE.Matrix4()), uMirrorOn: u(1), uWaves: u(waves()), uCloud: u(1),
       uBoat: u(Array.from({ length: 8 }, () => new THREE.Vector4(1e6, 0, 1, 0))), uBoatK: u(Array.from({ length: 8 }, () => new THREE.Vector2(1, 0))),
@@ -213,19 +230,19 @@ export class City {
     this.hands()
   }
 
-  private index(place: string) {
+  protected index(place: string) {
     return this.d.places.indexOf(place) + 1
   }
 
-  private mat(vs: string, fs: string, more: Record<string, THREE.IUniform> = {}, side: THREE.Side = THREE.DoubleSide) {
+  protected mat(vs: string, fs: string, more: Record<string, THREE.IUniform> = {}, side: THREE.Side = THREE.DoubleSide) {
     return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...this.U, ...more }, side })
   }
-  private flat(fs: string) {
+  protected flat(fs: string) {
     return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.QUAD_VERT, fragmentShader: fs, uniforms: this.U, depthTest: false, depthWrite: false })
   }
 
   /** 把東西放進三個場景：主畫面、影子、倒影 */
-  private put(g: THREE.BufferGeometry, m: THREE.ShaderMaterial, o: { cast?: boolean; mirror?: boolean; depth?: THREE.ShaderMaterial; order?: number } = {}) {
+  protected put(g: THREE.BufferGeometry, m: THREE.ShaderMaterial, o: { cast?: boolean; mirror?: boolean; depth?: THREE.ShaderMaterial; order?: number } = {}) {
     const add = (s: THREE.Scene, mm: THREE.ShaderMaterial) => {
       const x = new THREE.Mesh(g, mm)
       x.frustumCulled = !!g.boundingSphere
@@ -239,7 +256,7 @@ export class City {
     return x
   }
 
-  private async build() {
+  protected async build() {
     const d = this.d
     // 地勢的粗略高度：鏡頭要對準山上的地面（昂坪、太平山），不是山腳
     const h = new Float32Array(HW * HH), cnt = new Float32Array(HW * HH)
@@ -375,11 +392,11 @@ export class City {
     this.U.uTilt.value = lerp(0.9, 0.45, smooth(260, 600, p.wide))
     this.U.uCloud.value = smooth(70, 150, p.wide) * (1 - smooth(290, 420, p.wide))
   }
-  private hill(x: number, z: number) {
+  protected hill(x: number, z: number) {
     const u = clamp(((x + W / 2) / W) * HW - 0.5, 0, HW - 1.001), v = clamp(((z + H / 2) / H) * HH - 0.5, 0, HH - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = this.hills, o = j * HW + i
     return (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + HW] * (1 - a) + h[o + HW + 1] * a) * b
   }
-  private eyeAt() {
+  protected eyeAt() {
     const p = this.pose
     return Math.max(clamp(p.wide * 0.012, 0.5, 4), (this.hill(p.x, p.z) + 1.2) * smooth(190, 60, p.wide))
   }
@@ -606,20 +623,31 @@ export class City {
     this.placeTex.needsUpdate = this.stale.lit = this.stale.cull = this.stale.shadow = true
     this.kick()
   }
-  /** 剛亮的地方：顏色由那一點往外漫，樓彈一彈，樹長出來 */
-  bloom(place: string, x: number, z: number) {
-    const i = this.index(place)
-    if (!i) return
+  /** 那一塊由這一點起，最遠去到哪裏 */
+  protected reachOf(i: number, x: number, z: number) {
     let reach = 20
     const d = this.d
     for (let k = 0; k < d.bldPlace.length; k++) if (d.bldPlace[k] === i) reach = Math.max(reach, Math.hypot(d.bld[k * 8] - x, d.bld[k * 8 + 2] - z))
     for (let k = 0; k < d.treePlace.length; k++) if (d.treePlace[k] === i) reach = Math.max(reach, Math.hypot(d.tree[k * 4] - x, d.tree[k * 4 + 2] - z))
+    return reach
+  }
+  /** 每個地方有多新（0–1）：只有白模用（剛蓋的整塊紅，舊的地面褪淡） */
+  setFresh(_: ReadonlyMap<string, number>) {}
+  /** 剛亮的地方：顏色由那一點往外漫，樓彈一彈，樹長出來 */
+  bloom(place: string, x: number, z: number) {
+    const i = this.index(place)
+    if (!i) return
+    const reach = this.reachOf(i, x, z)
     this.placeGoal[i] = this.placeNow[i] = 1
     this.placeTex.needsUpdate = true
     ;(this.U.uWave.value as THREE.Vector4).set(x, z, 0, i)
     this.wave = { t0: this.clock, place: i, reach: reach + 18 }
     this.stale.lit = this.stale.cull = true
     this.kick()
+  }
+  /** 蓋完章回來看哪裏、多近 */
+  frameOf(_place: string, x: number, z: number): Pick<Pose, 'x' | 'z' | 'wide'> {
+    return { x, z, wide: 40 }
   }
   /** 由哪個方向看那一塊最清楚（不被山擋住），又不用轉太多 */
   bestSide(place: string, x: number, z: number, wide: number, tilt: number) {
@@ -639,7 +667,7 @@ export class City {
         n++
       }
       // 前面是海更好看：樓的倒影
-      for (let s = 4; s < 24; s += 2) if (this.hill(x + sx * s, z + sz * s) < 0.3) sea += 0.1
+      for (let s = 4; s < 24; s += 2) if (this.hill(x + sx * s, z + sz * s) < 0.3) sea += this.seaside
       const score = (n ? seen / n : 0) * 2 + sea * 0.35 - Math.abs(turn) * 0.16
       if (score > top) (top = score), (best = az)
     }
@@ -674,7 +702,7 @@ export class City {
     for (const t of Object.values(this.rt)) t.dispose()
     this.rt = {}
   }
-  private kick() {
+  protected kick() {
     this.touched = performance.now()
     if (!this.raf && !this.asleep && !this.dead && document.visibilityState === 'visible') this.raf = requestAnimationFrame(this.tick)
   }
@@ -799,7 +827,7 @@ export class City {
     }
   }
 
-  private light() {
+  protected light() {
     const n = smooth(0, 1, this.night), U = this.U
     const mix = (k: keyof Look, u: string) => (U[u].value as THREE.Vector3).lerpVectors(DAY[k], NIGHT[k], n)
     U.uNight.value = n
@@ -815,7 +843,7 @@ export class City {
   }
 
   /** 只留畫面上看得見的樓和樹 */
-  private cull() {
+  protected cull() {
     const d = this.d, m = new THREE.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).elements, wide = this.pose.wide
     const seen = (x: number, y: number, z: number, r: number) => {
       const w = m[3] * x + m[7] * y + m[11] * z + m[15]
@@ -877,12 +905,12 @@ export class City {
     a.needsUpdate = p.needsUpdate = true
   }
 
-  private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
+  protected pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
     this.quad.material = m
     this.r.setRenderTarget(to)
     this.r.render(this.quadScene, this.cam)
   }
-  private blur(from: THREE.WebGLRenderTarget, a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget, k = 1) {
+  protected blur(from: THREE.WebGLRenderTarget, a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget, k = 1) {
     const U = this.U, s = U.uStep.value as THREE.Vector2
     U.uTex.value = from.texture
     s.set(k / b.width, 0)
@@ -918,7 +946,7 @@ export class City {
     U.uShadow.value = keep
   }
 
-  private reflect() {
+  protected reflect() {
     const m = this.mirrorCam, c = this.cam, U = this.U, p = this.pose
     m.fov = c.fov
     m.aspect = c.aspect
@@ -957,6 +985,19 @@ export class City {
     U.uMirror.value = this.rt.mirror2.texture
   }
 
+  /** 畫一張「哪裏亮了」的圖 */
+  protected tint() {
+    const U = this.U
+    U.uLit.value = null
+    this.pass(this.mats.lit, this.litRT[1])
+    // 亮的邊界保持清楚，街燈才往外漫
+    const keep = U.uKeep.value as THREE.Vector4
+    keep.set(1, 0, 0, 0)
+    this.blur(this.litRT[1], this.litRT[2], this.litRT[0], 1.6)
+    keep.set(0, 0, 0, 0)
+    U.uLit.value = this.litRT[0].texture
+  }
+
   draw() {
     if (!this.rt.scene || this.dead || this.r.getContext().isContextLost()) return
     const U = this.U, rt = this.rt
@@ -969,14 +1010,7 @@ export class City {
     }
     if (this.stale.lit) {
       this.stale.lit = false
-      U.uLit.value = null
-      this.pass(this.mats.lit, this.litRT[1])
-      // 亮的邊界保持清楚，街燈才往外漫
-      const keep = U.uKeep.value as THREE.Vector4
-      keep.set(1, 0, 0, 0)
-      this.blur(this.litRT[1], this.litRT[2], this.litRT[0], 1.6)
-      keep.set(0, 0, 0, 0)
-      U.uLit.value = this.litRT[0].texture
+      this.tint()
     }
     this.shadows()
     this.odd = !this.odd
@@ -1000,7 +1034,7 @@ export class City {
   }
 
   stats() {
-    return { dpr: this.dpr, tri: this.r.info.render.triangles, calls: this.r.info.render.calls, bld: this.batches.map((b) => b.geo.instanceCount), tree: this.treeGeo.instanceCount, ms: this.slow }
+    return { dpr: this.dpr, tri: this.r.info.render.triangles, calls: this.r.info.render.calls, bld: this.batches.map((b) => b.geo.instanceCount), tree: this.treeGeo?.instanceCount, ms: this.slow }
   }
 
   dispose() {

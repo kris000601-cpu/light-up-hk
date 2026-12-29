@@ -84,6 +84,7 @@
 | `?mock=1&tab=map&friends=1` | 朋友面板（假朋友；`friends=start` 還沒開始、`friends=invite` 收到邀請）。`?f=邀請碼` 是真的邀請連結，未開通時沒有作用 |
 | `?pop=s005` | 立體書試看（`&popdebug=1` 會把引擎放在 `window.__pop`，測試用） |
 | `?look=night` / `day`（3D 版） | 首頁定死夜晚 / 白天（不存） |
+| `?home=model` / `real`（3D 版） | 首頁用白模 / 實景（不存） |
 | `&anim=1`（配 `?mock=1`） | 截圖模式照樣播動畫（在手機上用假數據試動畫） |
 
 **隱藏測試模式**：「我的」頁連按版本號 5 下（2 秒內）開關。可以「假裝在某景點」、設假定位誤差、蓋「測試章」、一鍵清走測試章。測試章帶 `test: true`，不佔 No.，只在測試模式開着時算進度。
@@ -244,7 +245,17 @@ lib/（數據、規則、計算，不碰畫面）
 - **日夜**：`src/lib/daylight.ts` 用太陽真的高度算（日落後約一刻鐘才算天黑）；只在打開 App、或離開五分鐘以上回來時決定，用着時不變。「我的」頁可以定死（`lhk.look`）。`vite.config.ts` 的 `SKY` 是同一條規則的簡單版，頁面還未載入就先把底色換成天空色。
 - **離線**：數據約 2.6 MB，第一次打開後 `keepCity()` 連引擎一齊存好；讀的時候先看手機裏那份，不靠 Service Worker（剛換新版時舊的 Service Worker 還不認識這些檔案）。
 - iPhone 收走 WebGL：還回來就重畫，回到前台兩秒還沒還就重造，重造兩次都不行就退回舊首頁。
-- 試用版先亮着約 30 個地方（`TRIAL_LIT`）；堅尼地城每次打開都是白的，蓋了章才長出來。
+- 試用版先亮着約 30 個地方（`TRIAL_LIT`）；堅尼地城每次打開都是白的，蓋了章才長出來。白模先亮的少一些（`TRIAL_LIT_MODEL`），其中 `TRIAL_NEW` 當作剛去過。
+
+#### 兩個樣子：白模（預設，2026-12-29）和實景（上面寫的那一份）
+「我的」頁 → 首頁 → 白模 / 實景，即刻換（`src/lib/cityStyle.ts`）。實景那一份原封不動留着，git 標籤 `3d-home-realistic` 也有。
+- `engine-model.ts` 的 `ModelCity` 繼承 `City`：鏡頭、手勢、影子、每一格的次序、收走 WebGL 之後怎樣恢復全部共用，只換東西、光和顏色。改 `engine.ts` 時兩個樣子都要看。
+- **數據** `public/city/model.bin`（260 KB，`tools/build-model.mjs`，由 `npm run city` 一齊生成；改了把 `data.ts` 的 `MODEL_V` 加一）：真地形疊成一層層等高的卡紙，真的樓併成約 2 千根素方柱。白模只讀這一個檔案，`modelData.ts` 解開。
+- **白天** `paper.ts`：暖白卡紙，影子偏冷，只有去過的地方是硃砂紅。**剛去的整塊紅，第二天起地面慢慢褪淡，第七天之後只剩樓是紅的**（`progress.ts` 的 `freshness` / `freshOf`，測試在 `tests/fresh.test.mjs`；只在打開或記錄有變時算，用着不會自己變）。
+- **夜晚** `neon.ts` + `signs.ts`：天和海全黑，沒去過的地方是打磨過的黑石，只看得出輪廓；去過的地方樓身染上紅、琥珀、綠、藍、粉，掛滿小招牌（全部是通用行業，不用真店名），再掛地名大招牌（最多八塊，讓開紅點、章、卡片和對方，被山擋住就不掛），海面有長長的倒影。光暈是預先算好的兩張圖（一張散得近、一張散得遠），不是逐盞燈算。
+- **日夜對換**：兩套材質。1.1 秒裏前一半白天沉到黑，最黑那一刻換材質，後一半霓虹亮起。夜晚的東西（石紋、光暈、招牌）第一次入夜才造，跟着先編譯好著色器，換的時候才不會卡。
+- **慢的手機**：`lean` 每升一級，小招牌少掛一些（100 → 60 → 35 %），倒影更疏；**天的黑和顏色的鮮豔不減**（Chris 定的）。
+- 量過（電腦獨立顯示卡，每格毫秒，看相對）：白模白天 11–15、夜晚約 15，實景夜晚約 14。
 
 ### `tools/`（Node 腳本，打包前在本機跑，輸出入庫）
 `build-spots.mjs`、`check-spots.mjs`（也核對每個景點都有地方、`places.csv` 的名字和區跟地圖數據一致）、`check-deps.mjs`（代碼分層，見上）、`spots-lib.mjs`（CSV 解析、距離、Overpass）、`find-spots.mjs`（OSM 地名搜索找候選座標）、`build-map.mjs`、`coast-lib.mjs`（海岸線連成陸地多邊形，18 區和地方共用）、`places-lib.mjs`（地方的核對 + 幾何，地圖和核對頁共用）、`build-places.mjs`、`picto-board.mjs`（圖案對比板）、`gen-files-doc.mjs`（生成 `docs/FILES.md`）、`decode_echarts_map.py`（舊，解碼最初的低精度區界，已不用）。
@@ -334,7 +345,7 @@ lib/（數據、規則、計算，不碰畫面）
 - 2026-12-28 起可以多一項 `friends`（朋友功能的密鑰和名字，用過才有）。**沒有升版本號**：舊版 App 不認得就略過，章照樣還原得到。
 
 ### 6.3 localStorage 鍵
-`lhk.lastBackup`（上次備份時間，只記在這部手機）、`backup-hint-hidden-until`、`install-hint-hidden-until`、`test-mode`、`test-fake-location`、`lhk.stampGuided`（蓋成功過一次後不再顯示按壓指引）、`lhk.friends`（朋友功能：密鑰、名字、朋友的地圖）、`lhk.friendsSeen`（上次看到朋友亮了哪些區）、`lhk.look`（3D 版首頁定死白天 / 夜晚；沒有 = 跟時間）、`lhk.mapSeen`（地圖上次顯示時亮了的地方；之後新亮的那一塊打開地圖時墨暈開一次，`src/lib/mapSeen.ts`）、`browser-stamp-ok`（舊版用過，已不用）。
+`lhk.lastBackup`（上次備份時間，只記在這部手機）、`backup-hint-hidden-until`、`install-hint-hidden-until`、`test-mode`、`test-fake-location`、`lhk.stampGuided`（蓋成功過一次後不再顯示按壓指引）、`lhk.friends`（朋友功能：密鑰、名字、朋友的地圖）、`lhk.friendsSeen`（上次看到朋友亮了哪些區）、`lhk.look`（3D 版首頁定死白天 / 夜晚；沒有 = 跟時間）、`lhk.city`（3D 版首頁揀了實景才有：`real`；沒有 = 白模）、`lhk.mapSeen`（地圖上次顯示時亮了的地方；之後新亮的那一塊打開地圖時墨暈開一次，`src/lib/mapSeen.ts`）、`browser-stamp-ok`（舊版用過，已不用）。
 
 ---
 

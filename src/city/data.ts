@@ -1,18 +1,22 @@
-// 讀 public/city/（由 tools/build-city.mjs 生成）
+// 讀 public/city/（由 tools/build-city.mjs、build-model.mjs 生成）
 import Delaunator from 'delaunator'
 import { BASE, H, MU, W, ZB, ZT } from './scale'
 
 /** 改了 public/city/ 的檔案一定要 +1：手機存着舊的不會自己換 */
 export const CITY_V = 1
-export const cityUrl = (f: string) => `${import.meta.env.BASE_URL}city/${f}?v=${CITY_V}`
+/** 白模那一份（model.bin）自己數 */
+export const MODEL_V = 1
+export const cityUrl = (f: string) => `${import.meta.env.BASE_URL}city/${f}?v=${f === 'model.bin' ? MODEL_V : CITY_V}`
 
 type Arr = Uint8Array | Uint16Array
-interface Head {
+export interface Head {
   hash: number
   idw: number
   idh: number
   places: string[]
-  sec: Record<string, ['Uint8Array' | 'Uint16Array', number, number]>
+  /** 白模：每層卡紙多厚 */
+  lh?: number
+  sec: Record<string, [string, number, number]>
 }
 
 export interface CityData {
@@ -33,11 +37,12 @@ export interface CityData {
   /** 樹：每棵 4 個數（x、底、z、大小）+ 地方 */
   tree: Float32Array
   treePlace: Uint8Array
-  relief: ImageBitmap
-  mask: ImageBitmap
+  /** 白模沒有這兩張 */
+  relief: ImageBitmap | null
+  mask: ImageBitmap | null
 }
 
-const undelta = <T extends Arr>(a: T): T => {
+export const undelta = <T extends Arr>(a: T): T => {
   let p = 0
   for (let i = 0; i < a.length; i++) p = a[i] = a[i] + p
   return a
@@ -56,24 +61,48 @@ async function image(f: string) {
   return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
 }
 
-async function binary() {
-  const r = await get('city.bin')
-  if (!r.body) throw new Error('city.bin')
-  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+/** 解開一個 .bin：開頭是目錄，後面一段段數字 */
+export async function unpack(f: string) {
+  const r = await get(f)
+  if (!r.body) throw new Error(f)
+  const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const n = new DataView(buf).getUint32(0, true)
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Head
+  const at = 4 + Math.ceil(n / 4) * 4
+  return {
+    head,
+    u8: (k: string) => new Uint8Array(buf, at + head.sec[k][1], head.sec[k][2]),
+    u16: (k: string) => new Uint16Array(buf, at + head.sec[k][1], head.sec[k][2]),
+    f32: (k: string) => new Float32Array(buf, at + head.sec[k][1], head.sec[k][2]),
+  }
+}
+type Pack = Awaited<ReturnType<typeof unpack>>
+
+/** 地方編號圖：每行 [編號, 長度] 接着寫 */
+export function idMap({ head, u16 }: Pack) {
+  const id = new Uint8Array(head.idw * head.idh), runs = u16('id')
+  for (let i = 0, o = 0; i < runs.length; i += 2) {
+    if (runs[i]) id.fill(runs[i], o, o + runs[i + 1])
+    o += runs[i + 1]
+  }
+  return id
+}
+/** 深圳那邊 */
+export function northOf({ u16, f32 }: Pack) {
+  const nv = f32('nv'), pos = new Float32Array((nv.length / 2) * 3)
+  for (let i = 0; i < nv.length / 2; i++) pos.set([nv[i * 2] - W / 2, BASE - 0.02, nv[i * 2 + 1] - H / 2], i * 3)
+  return { pos, index: u16('ni').slice() }
 }
 
-export const CITY_FILES = ['city.bin', 'relief.webp', 'mask.webp'].map(cityUrl)
+/** 兩個樣子的首頁用到的全部檔案：一次過存好，換來換去、沒網絡都打得開 */
+export const CITY_FILES = ['model.bin', 'city.bin', 'relief.webp', 'mask.webp'].map(cityUrl)
 
 /** 讓一讓畫面：重活分段做，波紋不會停住 */
 export const breathe = () => new Promise<void>((r) => setTimeout(r, 0))
 
 export async function loadCity(): Promise<CityData> {
-  const [buf, relief, mask] = await Promise.all([binary(), image('relief.webp'), image('mask.webp')])
-  const n = new DataView(buf).getUint32(0, true)
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Head
-  const at = 4 + Math.ceil(n / 4) * 4
-  const u8 = (k: string) => new Uint8Array(buf, at + head.sec[k][1], head.sec[k][2])
-  const u16 = (k: string) => new Uint16Array(buf, at + head.sec[k][1], head.sec[k][2])
+  const [pack, relief, mask] = await Promise.all([unpack('city.bin'), image('relief.webp'), image('mask.webp')])
+  const { head, u8, u16 } = pack
 
   // 地形的點
   const px = undelta(u16('px')), py = undelta(u16('py')), ph = u16('ph')
@@ -92,11 +121,7 @@ export async function loadCity(): Promise<CityData> {
   await breathe()
   let hash = 0
   for (let i = 0; i < tri.length; i++) hash = (Math.imul(hash, 31) + tri[i]) >>> 0
-  const id = new Uint8Array(head.idw * head.idh), runs = u16('id')
-  for (let i = 0, o = 0; i < runs.length; i += 2) {
-    if (runs[i]) id.fill(runs[i], o, o + runs[i + 1])
-    o += runs[i + 1]
-  }
+  const id = idMap(pack)
   const keep = u8('keep'), same = hash === head.hash
   const T = 100, tw = Math.ceil(W / T), th = Math.ceil(H / T)
   const lists: number[][] = Array.from({ length: tw * th }, () => [])
@@ -126,8 +151,6 @@ export async function loadCity(): Promise<CityData> {
   const tx = u16('tx'), ty = u16('ty'), tg = u16('tg'), ts = u8('ts')
   const tree = new Float32Array(tx.length * 4)
   for (let i = 0; i < tx.length; i++) tree.set([tx[i] / 64 - W / 2, BASE + (tg[i] / 10 / MU) * ZT, ty[i] / 64 - H / 2, ts[i] / 100], i * 4)
-  const nv = new Float32Array(buf, at + head.sec.nv[1], head.sec.nv[2]), north = new Float32Array((nv.length / 2) * 3)
-  for (let i = 0; i < nv.length / 2; i++) north.set([nv[i * 2] - W / 2, BASE - 0.02, nv[i * 2 + 1] - H / 2], i * 3)
 
-  return { north: { pos: north, index: u16('ni').slice() }, id, idw: head.idw, idh: head.idh, places: head.places, pos, tiles, wall: Float32Array.from(wall), bld, bldPlace: u8('bp').slice(), tree, treePlace: u8('tp').slice(), relief, mask }
+  return { north: northOf(pack), id, idw: head.idw, idh: head.idh, places: head.places, pos, tiles, wall: Float32Array.from(wall), bld, bldPlace: u8('bp').slice(), tree, treePlace: u8('tp').slice(), relief, mask }
 }

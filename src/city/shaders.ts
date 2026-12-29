@@ -140,7 +140,7 @@ void main() {
 }`
 
 /** 樓：每座是同一個形狀放大縮小。uPlace：每個地方亮了多少（0–1） */
-const RISE = /* glsl */ `
+export const RISE = /* glsl */ `
 uniform sampler2D uPlace;
 uniform vec4 uWave; // x、z、半徑、地方編號：蓋章之後顏色由那一點往外漫
 float placeLit(float id, vec2 xz) {

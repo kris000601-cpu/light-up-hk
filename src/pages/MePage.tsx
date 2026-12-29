@@ -13,6 +13,7 @@ import { useLit } from '../lib/lit'
 import { applyUpdate, useUpdateReady } from '../lib/updates'
 import { BOOKS } from '../lib/edition'
 import { setLook, useLook, type Look } from '../lib/daylight'
+import { setCityStyle, useCityStyle, type CityStyle } from '../lib/cityStyle'
 
 const VERSION = '0.5'
 
@@ -108,15 +109,23 @@ export function MePage() {
   )
 }
 
-/** 首頁的日夜（3D 版） */
+/** 首頁的樣子和日夜（3D 版） */
 function LookCard() {
   const { look } = useLook()
+  const style = useCityStyle(), styles: [CityStyle, string][] = [['model', '白模'], ['real', '實景']]
   const list: [Look, string][] = [['auto', '跟時間'], ['day', '白天'], ['night', '夜晚']]
   return (
     <section className="card-block look-card" aria-labelledby="look-title">
       <h2 id="look-title" className="block-title">
         首頁
       </h2>
+      <div className="look-pick two" role="radiogroup" aria-label="樣子">
+        {styles.map(([v, t]) => (
+          <button key={v} type="button" role="radio" aria-checked={style === v} className={style === v ? 'on' : undefined} onClick={() => setCityStyle(v)}>
+            {t}
+          </button>
+        ))}
+      </div>
       <div className="look-pick" role="radiogroup" aria-labelledby="look-title">
         {list.map(([v, t]) => (
           <button key={v} type="button" role="radio" aria-checked={look === v} className={look === v ? 'on' : undefined} onClick={() => setLook(v)}>

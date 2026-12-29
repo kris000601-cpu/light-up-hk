@@ -1,22 +1,23 @@
 // 3D 版的首頁：真的香港沙盤（Chris 2026-12-28 選「白天沙盤」，日夜跟時間走）。正式版的首頁仍是 HerePage。
 //
 // 紅點 + 波紋 = 按它讀位置（流程跟 HerePage 同一個 useLocateSession）→ 鏡頭飛過去 → 最近的景點在真的位置上立起一個個章
-// → 按紅章蓋章 → 蓋完回來，那一帶由石膏白長出顏色、樹和燈。
+// → 按紅章蓋章 → 蓋完回來，那一帶由石膏白長出顏色、樹和燈（白模：白天漫開硃砂紅，夜晚一路亮起霓虹招牌）。
 // 章、紅點是疊在畫面上的普通按鈕，每一格跟着沙盤走（place），不經 React 重畫。
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { SPOT_BY_ID, SPOT_PLACE, label, type Spot } from '../lib/catalog'
-import { useCountedStamps, useDistricts, useLitPlaces, useProgressReady } from '../lib/progress'
+import { PLACE_NAMES, SPOT_BY_ID, SPOT_PLACE, label, type Spot } from '../lib/catalog'
+import { useCountedStamps, useDistricts, useFreshPlaces, useLitPlaces, useProgressReady } from '../lib/progress'
 import type { Fix } from '../lib/locate'
 import { RADAR_N, radarSpots, sealSize, shortName, type RadarSpot } from '../lib/radar'
 import { navToSpot } from '../lib/where'
 import { openBook } from '../lib/nav'
 import type { Stamp } from '../lib/stamps'
 import { currentNight, useLook } from '../lib/daylight'
-import { TRIAL_LIT, TRIAL_SPOT } from '../lib/edition'
+import { setCityStyle, useCityStyle, type CityStyle } from '../lib/cityStyle'
+import { TRIAL_LIT, TRIAL_LIT_MODEL, TRIAL_NEW, TRIAL_SPOT } from '../lib/edition'
 import { StampPage } from '../components/StampPage'
 import { BrowserWarnSheet, mustInstallToStamp } from '../components/BrowserWarn'
 import type { City } from '../city/engine'
-import { loadCityEngine } from '../city/load'
+import { openCity } from '../city/load'
 import { toXZ } from '../city/scale'
 import { MOCK, useLocateSession, type Basis } from './here/session'
 import { AT_FONT, TextSeal, centerAt } from './here/seals'
@@ -38,6 +39,7 @@ interface Pin {
 
 export function CityHome({ active, onReveal, onFail }: { active: boolean; onReveal: () => void; onFail: () => void }) {
   const { night } = useLook()
+  const style = useCityStyle(), model = style === 'model'
   const [sel, setSel] = useState<string | null>(null)
   const [stampAt, setStampAt] = useState<{ it: RadarSpot; fix: Fix } | null>(null)
   const stampOpen = useRef(false)
@@ -105,10 +107,12 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
   // 哪些地方有顏色。held：人已經到了、還沒蓋章的那一塊，等蓋完章才長出來
   const [held, setHeld] = useState<string | null>(TRIAL_SPOT ? SPOT_PLACE[TRIAL_SPOT] : null)
   const shown = useMemo(() => {
-    const s = new Set([...TRIAL_LIT, ...litSet])
+    const s = new Set([...(model ? TRIAL_LIT_MODEL : TRIAL_LIT), ...litSet])
     if (held) s.delete(held)
     return s
-  }, [litSet, held])
+  }, [litSet, held, model])
+  const recent = useFreshPlaces()
+  const fresh = useMemo(() => new Map([...TRIAL_NEW.map((p): [string, number] => [p, 1]), ...recent]), [recent])
   const shownRef = useRef(shown)
   shownRef.current = shown
   const lastAt = useRef<Spot | null>(null)
@@ -124,14 +128,21 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
   const begun = useRef(false)
   if (active && (ready || waited)) begun.current = true
   const wanted = begun.current
+  const born = useRef<CityStyle | null>(null) // 現在這個沙盤是哪個樣子
   useEffect(() => {
-    if (!wanted || city.current) return
+    const old = city.current
+    if (!wanted || (old && born.current === style)) return
+    // 在「我的」換了樣子：舊的收起，新的停在同一個位置，兩邊好比較
+    const from = old && born.current, pose = old ? { ...old.pose } : startPose(lastAt.current)
+    old?.dispose()
+    city.current = null
+    setUp(false)
     let dead = false
-    loadCityEngine()
-      .then((m) => m.City.open(host.current!, { night: currentNight(), lit: shownRef.current, pose: startPose(lastAt.current), still: reduced() || turn > 0, alive: () => !dead }))
+    openCity(style, host.current!, { night: currentNight(), lit: shownRef.current, pose, still: reduced() || turn > 0 || !!old, alive: () => !dead, names: PLACE_NAMES })
       .then((c) => {
         if (dead) return c.dispose()
         city.current = c
+        born.current = style
         if (import.meta.env.DEV) (window as unknown as { __city: City }).__city = c
         c.onLost = () => {
           if (turn > 1) return onFail()
@@ -145,12 +156,14 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
       .catch((e: unknown) => {
         if (dead) return
         console.error(e)
-        onFail()
+        // 換過去打不開（例如剛好沒網絡）：換回剛才那個樣子
+        if (from) setCityStyle(from)
+        else onFail()
       })
     return () => {
       dead = true
     }
-  }, [wanted, turn, onFail])
+  }, [wanted, turn, style, onFail])
   useEffect(
     () => () => {
       city.current?.dispose()
@@ -169,6 +182,9 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     return () => clearTimeout(t)
   }, [active, covered, up])
   useEffect(() => city.current?.setNight(night, reduced()), [night, up])
+  useEffect(() => {
+    if (!covered) city.current?.setFresh(fresh)
+  }, [fresh, up, covered])
   // 蓋章頁開着時先不變：回來才在他眼前長出來
   const painted = useRef<Set<string>>(new Set())
   useEffect(() => {
@@ -237,8 +253,8 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     // 先看着那一帶還是白的，再由蓋章的地方往外長出顏色
     c.hold(place)
     // 轉到看得最清楚的那一面
-    const wide = 40, tilt = -0.14, az = c.bestSide(place, p[0], p[1], wide, tilt)
-    c.flyTo({ x: p[0], z: p[1], wide, az, tilt }, reduced() ? 0 : 1500)
+    const at = c.frameOf(place, p[0], p[1]), tilt = -0.14, az = c.bestSide(place, p[0], p[1], at.wide, tilt)
+    c.flyTo({ ...at, az, tilt }, reduced() ? 0 : 1500)
     later(() => {
       city.current?.bloom(place, p[0], p[1])
       painted.current = new Set(painted.current).add(place)
@@ -255,12 +271,12 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
   const slide = useRef(-0.25)
   const home = lastAt.current ?? HARBOUR
   const anchor = spotXZ ?? toXZ(home.lat, home.lng)
-  const scene = useRef({ anchor, pins, at, k })
-  scene.current = { anchor, pins, at, k }
+  const scene = useRef({ anchor, pins, at, k, growing })
+  scene.current = { anchor, pins, at, k, growing }
   const place = useCallback(() => {
     const c = city.current, h = host.current
     if (!h || !h.clientWidth || !dot.current) return
-    const { anchor, pins, at, k } = scene.current, W = h.clientWidth, H = h.clientHeight
+    const { anchor, pins, at, k, growing } = scene.current, W = h.clientWidth, H = h.clientHeight
     const top = 14, bottom = H - 124
     if (!c) {
       // 沙盤還未到：紅點在正中，一樣按得到
@@ -323,6 +339,8 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
         leg.style.setProperty('--h', n.h.toFixed(1))
       }
     }
+    // 夜晚的招牌讓開紅點、章和卡片；顏色正在長出來的時候章都收起了，只讓開紅點
+    c.avoid = k === 'done' && !growing ? taken : off ? [] : [[cx, cy, 64, 44]]
   }, [])
   useEffect(() => {
     const c = city.current
@@ -351,10 +369,10 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
   const note =
     k === 'error' ? (
       <p role="alert">
-        {errorText(state.k === 'error' ? state.err : 'unavailable')} <b>按紅點再試一次</b>
+        {errorText(state.k === 'error' ? state.err : 'unavailable')} <b>按{model ? '圓' : '紅'}點再試一次</b>
       </p>
     ) : k === 'idle' && state.k === 'idle' && state.expired ? (
-      <p>剛才的位置已經過了 5 分鐘，按紅點再讀一次</p>
+      <p>剛才的位置已經過了 5 分鐘，按{model ? '圓' : '紅'}點再讀一次</p>
     ) : k === 'locating' && slow ? (
       <p role="status">訊號比較弱，再等幾秒……在室內或高樓之間會慢一點</p>
     ) : fix ? (
@@ -368,7 +386,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     ) : null
 
   return (
-    <div className={`city st-${k}${night ? ' night' : ''}${up ? ' up' : ''}${growing ? ' growing' : ''}${oneByOne ? ' one' : ''}`}>
+    <div className={`city st-${k}${model ? ' model' : ''}${night ? ' night' : ''}${up ? ' up' : ''}${growing ? ' growing' : ''}${oneByOne ? ' one' : ''}`}>
       <div className="city-view" ref={host}>
         {/* 細腳全部在章的下面一層，不會劃過別的章 */}
         {pins.map((p, i) => (

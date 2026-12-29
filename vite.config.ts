@@ -20,13 +20,14 @@ const when = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', mont
   .replace(/(\d+)\/(\d+), /, '$2.$1 ')
 const BUILD = `${sha.trim().slice(0, 7)} · ${when}`
 
-// 3D 版一打開就是天空的顏色（日或夜），不會先閃一下紙色。跟 src/lib/daylight.ts 同一條規則，這裏是夠用的簡單版（差幾分鐘）
-const SKY = `(function(){var n,v;try{v=localStorage.getItem('lhk.look')}catch(e){}
+// 3D 版一打開就是沙盤的底色（白模或實景、日或夜），不會先閃一下紙色。跟 src/lib/daylight.ts、cityStyle.ts 同一條規則，這裏是夠用的簡單版（差幾分鐘）
+const SKY = `(function(){var n,v,w;try{v=localStorage.getItem('lhk.look');w=localStorage.getItem('lhk.city')}catch(e){}
+var h=/[?&]home=(model|real)/.exec(location.search);if(h)w=h[1];
 var q=/[?&]look=(day|night)/.exec(location.search);if(q)v=q[1];
 if(v)n=v==='night';else{var t=new Date(Date.now()+288e5),d=(t-Date.UTC(t.getUTCFullYear(),0,0))/864e5,h=t.getUTCHours()+t.getUTCMinutes()/60,r=Math.PI/180,b=2*Math.PI*(d-81)/365,
 s=23.44*r*Math.sin(b),e=(9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b))/60,a=((h+e-12)*15+114.17-120)*r;
 n=Math.asin(Math.sin(22.32*r)*Math.sin(s)+Math.cos(22.32*r)*Math.cos(s)*Math.cos(a))<-4*r}
-if(!/[?&]tab=/.test(location.search)){var c=n?'#042A4F':'#C7DDE4',R=document.documentElement;R.classList.add('sky');R.style.background=c;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c}})()`
+if(!/[?&]tab=/.test(location.search)){var c=w==='real'?n?'#042A4F':'#C7DDE4':n?'#010102':'#E3DBD0',R=document.documentElement;R.classList.add('sky');R.style.background=c;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c}})()`
 
 // --mode 3d = 立體書試用版（另一個 App：自己的圖標、名字、離線副本、資料庫，見 src/lib/edition.ts）。
 // 放在 check/ 下面：手機裏存着的正式版從來不接管 /check/，所以一定開得到，不會被舊版擋住
