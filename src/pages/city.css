@@ -56,6 +56,7 @@
   --chip: rgba(251, 248, 240, 0.95);
   --chip-ink: var(--navy);
   --leg: #2d3e5c;
+  --dot-ring: rgba(255, 253, 248, 0.95);
   --glow: rgba(22, 48, 66, 0.28);
   --halo: rgba(255, 255, 255, 0.95);
   position: absolute;
@@ -67,6 +68,7 @@
   --chip: rgba(20, 34, 62, 0.9);
   --chip-ink: #dfe7f8;
   --leg: #cdd8f0;
+  --dot-ring: rgba(4, 10, 28, 0.7);
   --glow: rgba(0, 4, 16, 0.55);
   --halo: rgba(255, 238, 214, 0.92);
   background: linear-gradient(#042a4f, #06203f);
@@ -82,6 +84,7 @@
   --chip: rgba(22, 22, 26, 0.93);
   --chip-ink: #ece7dc;
   --leg: #d8d3c8;
+  --dot-ring: rgba(0, 0, 0, 0.75);
   --glow: rgba(0, 0, 0, 0.7);
   --halo: rgba(243, 237, 223, 0.9);
   background: #010102;
@@ -264,15 +267,22 @@
 .cleg::after {
   content: '';
   position: absolute;
-  left: -2.5px;
-  top: -2.5px;
-  width: 5px;
-  height: 5px;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--leg);
+  box-shadow:
+    0 0 0 2px var(--dot-ring),
+    0 2px 6px 1px var(--glow);
+}
+/* 名字不夠位就只剩一點 */
+.cleg:not([data-named]) i {
+  opacity: 0;
 }
 .cleg.on:not([data-hid]) {
-  opacity: 0.85;
+  opacity: 1;
 }
 .cpin.on:not([data-hid]) {
   opacity: 1;
@@ -321,6 +331,7 @@
 .cat {
   position: absolute;
   bottom: 34px;
+  margin-left: var(--cx, 0);
   padding: 9px 10px;
   border: 0;
   border-radius: 14px;
@@ -347,11 +358,26 @@
 .cat .tseal {
   animation: canGlow 2.2s ease-in-out infinite;
 }
+/* 近頂：卡片放在點的下面 */
+.cdot[data-low] .cat {
+  bottom: auto;
+  top: 34px;
+  transform-origin: 50% 0;
+}
+.cdot[data-low] .cat .cstem {
+  bottom: auto;
+  top: -26px;
+}
+/* 你在的地方拖出了畫面：卡片收起，只留圓點貼着邊 */
+.cdot.edge .cat {
+  opacity: 0;
+  pointer-events: none;
+}
 .cat:active .tseal {
   box-shadow: 0 0 0 5px rgba(185, 71, 58, 0.28);
 }
 .cat .cstem {
-  left: 50%;
+  left: calc(50% - var(--cx, 0px));
   bottom: -26px;
   width: 1.5px;
   height: 26px;

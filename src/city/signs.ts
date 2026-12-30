@@ -1,9 +1,7 @@
-// 白模夜晚的招牌。兩種：
-// 1. 樓身的小招牌（shops）：字是通用的行業（茶餐廳、大押…），不用真的店名；一次砌好全港的，去過的地方才亮。
-// 2. 地名大招牌（PlaceSigns）：去過的地方很多，一次最多掛八塊，像地圖上的地名：互相不蓋住、不蓋住紅點和章，拉遠了少掛幾塊。
-//    一直向着你，由高處看就向後仰，轉沙盤也看得清字。
+// 白模夜晚的地名大招牌：去過的地方很多，一次最多掛八塊，像地圖上的地名：互相不蓋住、不蓋住紅點和章，拉遠了少掛幾塊。
+// 一直向着你，由高處看就向後仰，轉沙盤也看得清字。樓身上不寫別的字（小店招牌 Chris 2026-12-30 嫌醜，刪了）。
 import * as THREE from 'three'
-import { AMBER, BLUE, CUT, HUES, JADE, PINK, RED, type Hue } from './neon'
+import { AMBER, BLUE, HUES, JADE, PINK, RED, type Hue } from './neon'
 import type { ModelData } from './modelData'
 
 const css = (c: Hue, k = 1) => `rgb(${c.map((x) => Math.round(255 * Math.min(1, (x * k) ** (1 / 2.2)))).join(',')})`
@@ -11,13 +9,8 @@ const css = (c: Hue, k = 1) => `rgb(${c.map((x) => Math.round(255 * Math.min(1, 
 const FONT = '"PingFang HK", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif'
 
 /** 畫一塊招牌：黑底、燈管邊、燈管字。row = 橫排 */
-function paint(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number, name: string, ink: Hue, rim: Hue, row: boolean, fit: number, twice = false) {
+function paint(g: CanvasRenderingContext2D, W: number, H: number, name: string, ink: Hue, rim: Hue, row: boolean, twice: boolean) {
   const n = [...name].length, u = Math.min(W, H), pad = u * 0.12
-  g.save()
-  g.beginPath()
-  g.rect(X, Y, W, H)
-  g.clip()
-  g.translate(X, Y)
   g.fillStyle = '#060507'
   g.fillRect(0, 0, W, H)
   g.lineJoin = g.lineCap = 'round'
@@ -48,7 +41,7 @@ function paint(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H: 
   }
   box(u * 0.062, u * 0.09, rim, u * 0.036)
   if (twice) box(u * 0.125, u * 0.06, ink, u * 0.016)
-  const cw = row ? (W - pad * 2.2) / n : W, ch = row ? H : (H - pad * 2.2) / n, fs = Math.min(cw, ch) * fit - (row ? 0 : u * 0.05)
+  const cw = row ? (W - pad * 2.2) / n : W, ch = row ? H : (H - pad * 2.2) / n, fs = Math.min(cw, ch) * 0.86 - (row ? 0 : u * 0.05)
   g.font = `400 ${fs}px ${FONT}`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
@@ -68,7 +61,6 @@ function paint(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H: 
     g.fillStyle = css(ink.map((q) => q * 0.56 + 0.46) as unknown as Hue)
     g.fillText(t, x, y)
   }
-  g.restore()
 }
 const sheet = (w: number, h: number) => {
   const cv = document.createElement('canvas')
@@ -81,55 +73,6 @@ const texture = (cv: HTMLCanvasElement) => {
   t.anisotropy = 4
   t.colorSpace = THREE.SRGBColorSpace
   return t
-}
-
-// ---------- 小招牌 ----------
-const V3 = ['茶餐廳', '大酒樓', '粥麵家', '海鮮城', '大戲院', '涼茶舖', '糖水舖', '燒臘店', '影相館', '車仔麵']
-const V2 = ['冰室', '麻雀', '大押', '藥房', '金行', '夜市', '桌球', '酒家', '戲院', '茶樓']
-const R2 = ['酒店', '海鮮', '燒味', '當舖', '飯店']
-type Item = [x: number, y: number, w: number, h: number, row: boolean]
-
-/** 全港每座樓四面牆的小招牌（一個物件）。次序打散了：手機慢的時候只畫前面一部分，處處都少一點，不會有一區全黑 */
-export function shops(d: ModelData) {
-  const B = 384, cv = sheet(B * 5, 512), g = cv.getContext('2d')!, item: Item[][] = []
-  for (let h = 0; h < 5; h++) {
-    const a = HUES[h], b = HUES[(h + 1 + (h & 1)) % 5], X = h * B
-    const L: [...Item, string, Hue, Hue][] = [[X, 0, 128, 384, false, V3[h], a, b], [X + 128, 0, 128, 384, false, V3[h + 5], a, a], [X + 256, 0, 128, 256, false, V2[h], a, b], [X + 256, 256, 128, 256, false, V2[h + 5], b, a], [X, 384, 256, 128, true, R2[h], a, b]]
-    item.push(L.map(([x, y, w, hh, row]) => [x, y, w, hh, row]))
-    for (const [x, y, w, hh, row, t, i, r] of L) paint(g, x, y, w, hh, t, i, r, row, 0.92)
-  }
-  let seed = 5
-  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-  const quads: { k: number; pos: number[]; uv: number[]; home: number[] }[] = []
-  for (let i = 0; i < d.bldPlace.length; i++) {
-    const [x, y, z, w, h, dd, t] = d.bld.subarray(i * 8), cs = Math.cos(t), sn = Math.sin(t)
-    if (h < 0.9 || !d.bldPlace[i]) continue
-    const c = CUT.findIndex((v) => (d.dice[i] * 7.31) % 1 < v), own = c < 0 ? i % 5 : c
-    for (const [k, [nx, nz, off, wide]] of [[cs, sn, w / 2, dd], [-cs, -sn, w / 2, dd], [-sn, cs, dd / 2, w], [sn, -cs, dd / 2, w]].entries()) {
-      const many = h > 4 && k < 2 ? 2 : 1
-      for (let m = 0; m < many; m++) {
-        if (rnd() > 0.9) continue
-        const L = item[m || k > 1 ? Math.floor(rnd() * 5) : own], [ix, iy, iw, ih, row] = L[h < 1.7 ? 4 : Math.floor(rnd() * 5)], asp = ih / iw
-        let sw = Math.min(wide * (row ? 0.84 : 0.46), row ? 2.1 : 1.15), sh = sw * asp
-        if (sh > h * 0.8) (sh = h * 0.8), (sw = sh / asp)
-        const u0 = (rnd() - 0.5) * (wide - sw) * 0.9, yy = Math.min(y + Math.max(sh / 2 + 0.12, h * (many > 1 ? (m ? 0.74 : 0.3) : 0.3 + rnd() * 0.45)), y + h - sh / 2 - 0.06)
-        const ox = x + nx * (off + 0.16), oz = z + nz * (off + 0.16), pos: number[] = [], uv: number[] = [], home: number[] = []
-        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-          pos.push(ox + nz * (u0 + (a * sw) / 2), yy + (b * sh) / 2, oz - nx * (u0 + (a * sw) / 2))
-          uv.push((ix + ((a + 1) / 2) * iw) / (B * 5), 1 - (iy + ((1 - b) / 2) * ih) / 512)
-          home.push(x, y, z, d.bldPlace[i])
-        }
-        quads.push({ k: rnd(), pos, uv, home })
-      }
-    }
-  }
-  quads.sort((a, b) => a.k - b.k)
-  const geo = new THREE.BufferGeometry(), all = (k: 'pos' | 'uv' | 'home') => Float32Array.from(quads.flatMap((q) => q[k]))
-  geo.setAttribute('position', new THREE.BufferAttribute(all('pos'), 3))
-  geo.setAttribute('uv', new THREE.BufferAttribute(all('uv'), 2))
-  geo.setAttribute('home', new THREE.BufferAttribute(all('home'), 4))
-  geo.setIndex(quads.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((v) => v + i * 4)))
-  return { geo, map: texture(cv) }
 }
 
 // ---------- 地名大招牌 ----------
@@ -214,7 +157,7 @@ export class PlaceSigns {
   private make(p: number, row: boolean): Sign {
     const L = this.looks[p]!, name = this.names(p), key = [...name].length
     const long = key * 262 + 110, W = row ? long : 350, H = row ? 350 : long, k = 0.6, cv = sheet(Math.round(W * k), Math.round(H * k))
-    paint(cv.getContext('2d')!, 0, 0, cv.width, cv.height, name, L.ink, L.rural ? L.ink : RIM.get(L.ink)!, row, 0.86, L.ink === RED)
+    paint(cv.getContext('2d')!, cv.width, cv.height, name, L.ink, L.rural ? L.ink : RIM.get(L.ink)!, row, L.ink === RED)
     const geo = new THREE.BufferGeometry(), uv: number[] = [], idx: number[] = []
     for (let q = 0; q < QUADS; q++) {
       uv.push(...(q ? [0.5, -1, 0.5, -1, 0.5, -1, 0.5, -1] : [0, 0, 1, 0, 1, 1, 0, 1]))
@@ -251,6 +194,19 @@ export class PlaceSigns {
     return { a, b, w, lift, mid, P, r }
   }
 
+  /** 這塊現在的位置掛不掛得下：掛得下就回傳它佔了畫面哪裏 */
+  private fits(s: Sign, o: Pick<Parameters<PlaceSigns['update']>[0], 'cam' | 'wide' | 'project' | 'hidden' | 'size'>, taken: number[][], old: boolean) {
+    const g = this.lay(s, o.cam, o.wide), c = [g.P(-g.a, -g.b), g.P(g.a, -g.b), g.P(g.a, g.b), g.P(-g.a, g.b)].map((v) => o.project(v.x, v.y, v.z))
+    const x0 = Math.min(...c.map((v) => v.x)), x1 = Math.max(...c.map((v) => v.x)), y0 = Math.min(...c.map((v) => v.y)), y1 = Math.max(...c.map((v) => v.y))
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = (x1 - x0) / 2, hh = (y1 - y0) / 2, gap = old ? 3 : 10
+    // 遠處虛掉的那一帶：字看不清，不掛
+    if (cy < o.size.h * (old ? 0.24 : 0.26)) return null
+    // 新掛的要整塊看得見；已經掛着的，拖到一半出了畫面才收
+    if (old ? cx < 0 || cx > o.size.w || cy > o.size.h - 70 : x0 < 6 || x1 > o.size.w - 6 || y1 > o.size.h - 90) return null
+    if (o.hidden(g.P(0, -g.b * 0.7)) || taken.some(([x, y, w, h]) => Math.abs(x - cx) < w + hw + gap && Math.abs(y - cy) < h + hh + gap)) return null
+    return [cx, cy, hw, hh]
+  }
+
   /** 每一格：揀哪幾塊（已經掛着的不動，然後剛去過的先，再到近畫面中間的）、擺好、慢慢亮起或熄掉。lit = 那個地方現在有多亮；回傳還有沒有東西在變 */
   update(o: { cam: THREE.Vector3; wide: number; dt: number; focus: { x: number; z: number }; lit: (p: number, at: THREE.Vector3) => number; fresh: ArrayLike<number>; project: (x: number, y: number, z: number) => { x: number; y: number; ok: boolean }; hidden: (v: THREE.Vector3) => boolean; size: { w: number; h: number }; avoid: number[][]; lampP: THREE.Vector4[]; lampC: THREE.Vector3[] }) {
     const list = this.looks.map((L, p) => ({ L, p, k: L ? o.lit(p, L.at) : 0 })).filter((v) => v.k > 0.02).map((v) => {
@@ -267,18 +223,17 @@ export class PlaceSigns {
       if (!q.ok || q.x < -80 || q.x > o.size.w + 80 || q.y < -60 || q.y > o.size.h + 160) continue
       let s = this.made.get(key)
       if (!s) this.made.set(key, (s = this.make(p, row)))
-      if (!s.on) s.side = q.x > o.size.w * 0.62 ? -1 : 1
-      const g = this.lay(s, o.cam, o.wide), c = [g.P(-g.a, -g.b), g.P(g.a, -g.b), g.P(g.a, g.b), g.P(-g.a, g.b)].map((v) => o.project(v.x, v.y, v.z))
-      const x0 = Math.min(...c.map((v) => v.x)), x1 = Math.max(...c.map((v) => v.x)), y0 = Math.min(...c.map((v) => v.y)), y1 = Math.max(...c.map((v) => v.y))
-      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, old = s.on > 0.5
-      // 新掛的要整塊看得見；已經掛着的，拖到一半出了畫面才收
-      if (old ? cx < 0 || cx > o.size.w || cy < 0 || cy > o.size.h - 70 : x0 < 6 || x1 > o.size.w - 6 || y0 < 6 || y1 > o.size.h - 90) continue
-      if (o.hidden(g.P(0, -g.b * 0.7))) continue
-      const hw = (x1 - x0) / 2, hh = (y1 - y0) / 2, gap = old ? 3 : 10
-      if (taken.some(([x, y, w, h]) => Math.abs(x - cx) < w + hw + gap && Math.abs(y - cy) < h + hh + gap)) continue
-      taken.push([cx, cy, hw, hh])
-      s.want = true
-      shown.push(s)
+      const old = s.on > 0.5, first = q.x > o.size.w * 0.62 ? -1 : 1
+      // 直的還未掛起：這一邊給名字擋着就試另一邊
+      for (const side of s.on || row ? [s.side] : [first, -first]) {
+        s.side = side
+        const box = this.fits(s, o, taken, old)
+        if (!box) continue
+        taken.push(box)
+        s.want = true
+        shown.push(s)
+        break
+      }
     }
     let busy = false, lamps = 0
     this.n++
@@ -303,7 +258,7 @@ export class PlaceSigns {
     }
     // 很久沒掛過的收走，不佔手機的記憶體
     if (this.made.size > 28) for (const [k, s] of this.made) if (this.n - s.used > 600) this.drop(k, s)
-    return { busy, lamps }
+    return { busy, lamps, boxes: taken.slice(o.avoid.length).map(([x, y, w, h]) => [x, y, w * 2, h * 2]) }
   }
 
   /** 天亮了：全部收起 */

@@ -1,5 +1,5 @@
 // 首頁的「白模」：白天整個香港是暖白卡紙砌的建築模型，只有去過的地方是硃砂紅（Chris 2026-12-28 選的樣子）；
-// 夜晚是港片的夜：天全黑，去過的地方掛滿霓虹招牌（2026-12-29 選的 C）。日夜各一套材質（paper.ts、neon.ts），天色最暗那一刻對換。
+// 夜晚是港片的夜：天全黑，去過的地方亮起霓虹的顏色，掛上地名大招牌（2026-12-29 選的 C；樓身的小店招牌 12-30 他嫌醜，全部拿走）。日夜各一套材質（paper.ts、neon.ts），天色最暗那一刻對換。
 // 夜晚要用的東西（石紋、光暈、招牌）第一次入夜才造，白天用的人不佔記憶體。
 // 鏡頭、手勢、影子、每一格的次序全部沿用 engine.ts（實景那一份，留着隨時換回去），這裏只換東西、光和顏色。
 import * as THREE from 'three'
@@ -12,7 +12,7 @@ import * as N from './neon'
 import * as P from './paper'
 import { BASE, H, W } from './scale'
 import * as S from './shaders'
-import { MOST, PlaceSigns, placeLooks, shops, signName } from './signs'
+import { MOST, PlaceSigns, placeLooks, signName } from './signs'
 
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -43,8 +43,6 @@ export class ModelCity extends City {
   private turn = 0
   private dt = 16
   private cols!: THREE.InstancedBufferGeometry
-  private shops!: THREE.Mesh[]
-  private shopCount = 0
   private signs!: PlaceSigns
   private shine = new THREE.Scene()
   private glow!: THREE.WebGLRenderTarget[]
@@ -207,14 +205,6 @@ export class ModelCity extends City {
 
     await breathe()
     if (this.dead) return
-    const { geo, map } = shops(d), sm = this.mat(N.SHOP_VERT, N.SHOP_FRAG, { uSign: { value: map } })
-    this.shopCount = geo.index!.count
-    this.shops = [this.main, this.mirror].map((scene) => {
-      const m = new THREE.Mesh(geo, sm)
-      m.frustumCulled = m.visible = false
-      scene.add(m)
-      return m
-    })
     this.signs = new PlaceSigns(looks, (p) => signName(this.names[d.places[p - 1]] ?? ''), (t) => this.mat(N.SIGN_VERT, N.SIGN_FRAG, { uSign: { value: t }, uOn: { value: 0 } }), [this.main, this.mirror])
     this.signs.keyOf = (p) => d.places[p - 1] ?? ''
     await breathe()
@@ -375,7 +365,7 @@ export class ModelCity extends City {
     const n = smooth(this.night), U = this.U, dark = n >= 0.5 && this.made, dim = Math.min(1, n * 2), mix = (k: keyof typeof DAY, u: string) => (U[u].value as THREE.Vector3).lerpVectors(DAY[k], NIGHT[k], dim)
     U.uNight.value = n
     U.uLamp.value = smooth(Math.max(0, n * 2 - 1))
-    ;(U.uSun.value as THREE.Vector3).copy(dark ? NIGHT.sun : DAY.sun)
+    this.shineFrom(dark ? NIGHT.sun : DAY.sun)
     // 拉到很遠：沒去過的地方佔滿畫面，月光再收一點，天地仍然是黑的
     mix('sunCol', 'uSunCol').multiplyScalar(n < 0.5 ? 1 - dim : (n * 2 - 1) * (1 - 0.5 * smooth(Math.min(1, Math.max(0, (this.pose.wide - 140) / 260)))))
     mix('sky', 'uSky')
@@ -384,18 +374,16 @@ export class ModelCity extends City {
     if (dark !== this.dark) {
       this.dark = dark
       for (const c of this.coats) c.m.material = dark ? c.night : c.day
-      for (const m of this.shops ?? []) m.visible = dark
       this.stale.shadow = this.stale.lit = true
       this.seaside = dark ? 0.1 : 0.03
-      if (!dark) this.signs?.hide()
+      if (!dark) this.signs?.hide(), (this.boxes = [])
     }
     if (dark) this.hang()
   }
-  /** 地名大招牌和樓身的小招牌 */
+  /** 地名大招牌 */
   private hang() {
     const U = this.U, w = U.uWave.value as THREE.Vector4, was = U.uSignN.value as number
-    this.shops[0].geometry.setDrawRange(0, Math.floor((this.shopCount / 6) * [1, 0.6, 0.35][this.lean]) * 6)
-    const { busy, lamps } = this.signs.update({
+    const { busy, lamps, boxes } = this.signs.update({
       cam: U.uEye.value, wide: this.pose.wide, dt: this.dt, focus: this.pose, size: this.size, avoid: this.avoid, lampP: U.uSignP.value, lampC: U.uSignC.value,
       project: (x, y, z) => this.project(x, y, z),
       hidden: (v) => this.behind(v),
@@ -404,6 +392,7 @@ export class ModelCity extends City {
       lit: (p, at) => (this.rise < 0.9 ? 0 : this.placeNow[p] * (w.w === p ? Math.min(1, Math.max(0, (w.z - Math.hypot(at.x - w.x, at.z - w.y)) / 5)) : 1)),
     })
     U.uSignN.value = lamps
+    this.boxes = boxes
     if (busy || lamps !== was) this.touched = performance.now()
   }
   /** 由鏡頭望過去，中間有沒有山擋住 */

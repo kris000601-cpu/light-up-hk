@@ -22,6 +22,10 @@ const smooth = (a: number, b: number, v: number) => {
 export const HW = 200
 export const HH = 147
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+/** 日夜的光是由這個方向看過去配的（DAY、NIGHT 的 sun） */
+const LIT_FROM = -0.12
+const UP = v3(0, 1, 0)
 
 /** 鏡頭：看着哪裏（x、z）、橫着看到多闊（格）、方向 */
 export interface Pose {
@@ -112,7 +116,9 @@ export class City {
   onLost: (() => void) | null = null
   pose: Pose = { x: 22, z: 112, wide: 118, az: -0.12, tilt: 0 }
   private goal: Pose | null = null
-  private flight: { from: Pose; to: Pose; t0: number; ms: number } | null = null
+  private flight: { from: Pose; to: Pose; t0: number; ms: number; lamp: [number, number] } | null = null
+  /** 光跟着哪個方向：App 自己換一邊看的時候光一齊轉過去，正面一定是亮的；手指轉沙盤，光不動 */
+  private lamp = LIT_FROM
   private vel = { x: 0, z: 0 }
   protected r: THREE.WebGLRenderer
   private cam = new THREE.PerspectiveCamera(40, 1, 1, 4000)
@@ -157,6 +163,8 @@ export class City {
   protected touched = 0
   /** 畫面上疊着的東西（紅點、章）佔了哪裏：[中心 x、y、闊、高]，招牌會讓開 */
   avoid: number[][] = []
+  /** 夜晚的地名大招牌佔了哪裏（一樣的寫法）：景點的名字會讓開 */
+  boxes: number[][] = []
   /** 揀角度時有多想前面是海 */
   protected seaside = 0.1
   protected boats: { m: THREE.Object3D; path: [number, number][]; len: number; speed: number; at: number; size: number }[] = []
@@ -186,6 +194,7 @@ export class City {
     this.r.info.autoReset = false
     this.night = this.nightGoal = o.night ? 1 : 0
     Object.assign(this.pose, o.pose)
+    this.lamp = this.pose.az
     if (o.still) this.rise = this.show = 1
     for (const p of o.lit) this.placeGoal[this.index(p)] = 1
     this.placeNow.set(this.placeGoal)
@@ -436,10 +445,17 @@ export class City {
   }
   flyTo(to: Partial<Pose>, ms = 1400) {
     const from = { ...this.pose }, t = this.bounds({ ...this.pose, ...to })
+    t.az = from.az + wrap(t.az - from.az)
+    const lamp = Math.abs(t.az - from.az) > 0.01 ? this.lamp + wrap(t.az - this.lamp) : this.lamp
     this.vel.x = this.vel.z = 0
     this.goal = null
-    this.flight = ms > 0 ? { from, to: t, t0: this.clock, ms } : null
-    if (ms <= 0) this.pose = t
+    this.flight = ms > 0 ? { from, to: t, t0: this.clock, ms, lamp: [this.lamp, lamp] } : null
+    if (ms <= 0) {
+      this.pose = t
+      this.lamp = lamp
+      this.eyeY = this.eyeAt()
+      this.stale.shadow = true
+    }
     this.stale.cull = true
     this.kick()
   }
@@ -673,6 +689,27 @@ export class City {
     }
     return best
   }
+  /** 一打開、讀到位置之後由哪一邊看：看得見你（第一個）和附近的景點，前面沒有山擋着；差不多就照平時那一邊（usual） */
+  openSide(pts: [number, number][], wide: number, usual: number) {
+    const rise = Math.tan(clamp(pitch(wide), EL_MIN, EL_MAX)), [x, z] = pts[0], foot = this.hill(x, z)
+    let best = usual, top = -1e9
+    for (let a = -12; a < 12; a++) {
+      const turn = (a / 12) * Math.PI, az = usual + turn, sx = Math.sin(az), sz = Math.cos(az)
+      let seen = 0, all = 0, front = 0, n = 0
+      for (const [i, [px, pz]] of pts.entries()) {
+        const w = i ? 1 : 2, y = this.hill(px, pz) + 1
+        let ok = true
+        for (let s = 2; s < wide && ok; s += 2) ok = this.hill(px + sx * s, pz + sz * s) < y + rise * s
+        seen += ok ? w : 0
+        all += w
+      }
+      // 你前面那一片：山越高越礙眼
+      for (const f of [-0.4, -0.2, 0, 0.2, 0.4]) for (let s = 4; s < wide * 0.6; s += 4, n++) front += Math.max(0, this.hill(x + Math.sin(az + f) * s, z + Math.cos(az + f) * s) - foot)
+      const score = (seen / all) * 2 - Math.min(1.5, (front / n) * 0.25) - Math.abs(turn) * 0.12
+      if (score > top) (top = score), (best = az)
+    }
+    return best
+  }
   setNight(on: boolean, instant = false) {
     this.nightGoal = on ? 1 : 0
     if (instant) this.night = this.nightGoal
@@ -745,6 +782,7 @@ export class City {
       p.az = lerp(f.from.az, f.to.az, e)
       p.tilt = lerp(f.from.tilt, f.to.tilt, e)
       p.wide = Math.exp(lerp(Math.log(f.from.wide), Math.log(f.to.wide), e)) * (1 + hop * Math.sin(Math.PI * e) ** 2)
+      if (f.lamp[0] !== f.lamp[1]) (this.lamp = lerp(f.lamp[0], f.lamp[1], e)), (this.stale.shadow = true)
       if (t >= 1) this.flight = null
       this.stale.cull = true
     } else {
@@ -827,12 +865,15 @@ export class City {
     }
   }
 
+  protected shineFrom(sun: THREE.Vector3) {
+    ;(this.U.uSun.value as THREE.Vector3).copy(sun).applyAxisAngle(UP, this.lamp - LIT_FROM)
+  }
   protected light() {
     const n = smooth(0, 1, this.night), U = this.U
     const mix = (k: keyof Look, u: string) => (U[u].value as THREE.Vector3).lerpVectors(DAY[k], NIGHT[k], n)
     U.uNight.value = n
     // 太陽落、月亮升：中間一刻光最弱，影子換邊就看不出來
-    ;(U.uSun.value as THREE.Vector3).copy(n < 0.5 ? DAY.sun : NIGHT.sun)
+    this.shineFrom(n < 0.5 ? DAY.sun : NIGHT.sun)
     mix('sunCol', 'uSunCol')
     ;(U.uSunCol.value as THREE.Vector3).multiplyScalar(n > 0 && n < 1 ? Math.abs(n - 0.5) * 2 : 1)
     mix('sky', 'uSky')

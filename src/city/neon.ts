@@ -1,14 +1,13 @@
-// 白模的夜晚：港片的夜（Chris 2026-12-29 選的「C 黑夜 · 滿街招牌」）。
-// 天和海全黑，沒去過的地方只剩淡淡的輪廓；去過的地方掛滿招牌，樓由腳下染上不同的顏色，海面拉出長長的倒影。
+// 白模的夜晚：港片的夜（Chris 2026-12-29 選的 C；樓身的小店招牌 12-30 拿走了，只留地名大招牌）。
+// 天和海全黑，沒去過的地方只剩淡淡的輪廓；去過的地方，樓由腳下染上不同的顏色，海面拉出長長的倒影。
 // 石紋、粗糙度都是為了不像塑膠：均勻的面一打彩色光就廉價。形狀、影子、天光遮擋跟白天（paper.ts）共用。
 import { RISE, COMMON } from './shaders'
 import { shared } from './paper'
 
 export type Hue = readonly [number, number, number]
 export const RED: Hue = [1, 0.018, 0.022], AMBER: Hue = [1, 0.28, 0.008], JADE: Hue = [0.01, 0.85, 0.24], BLUE: Hue = [0.02, 0.36, 1.25], PINK: Hue = [1, 0.03, 0.36]
-/** 每座樓抽一個數，落在哪一段就是哪種顏色；最後一段是暖白 */
-export const CUT = [0.28, 0.42, 0.56, 0.7, 0.8] as const
 export const HUES = [RED, AMBER, PINK, BLUE, JADE] as const
+/** 每座樓抽一個數，落在哪一段就是哪種顏色；最後一段是暖白 */
 const NEON = /* glsl */ `
 const vec3 WARM = vec3(1., .66, .34);
 vec3 neonOf(float r) { return r < .28 ? vec3(1., .012, .020) : r < .42 ? vec3(1., .24, .006) : r < .56 ? vec3(1., .02, .32) : r < .70 ? vec3(.012, .30, 1.25) : r < .80 ? vec3(.008, .80, .22) : WARM; }`
@@ -132,15 +131,6 @@ void main() {
 export const NORTH_FRAG = COMMON + STONE + /* glsl */ `in vec3 vP; out vec4 o; void main() { vec4 t = stone(vP, vec3(0., 1., 0.)); o = vec4(mix(fogged(lit(t, marble(t), vP, vec3(0., 1., 0.), 1., vec3(0.), .5), vP), uFog, .55 + .45 * smoothstep(-300., -430., vP.z)), 1.); }`
 
 // ---------- 招牌 ----------
-/** 樓身的小招牌：home = 那座樓的 x、底、z、地方。沒去過的收成一點，不畫 */
-export const SHOP_VERT = COMMON + RISE + /* glsl */ `
-in vec4 home; uniform float uLamp; out vec2 vU; flat out float vK;
-void main() {
-  vK = placeLit(home.w, home.xz) * smoothstep(.9, 1., uRise) * uLamp; vU = uv;
-  vec3 p = position; p.y = home.y + (p.y - home.y) * wavePop(home.w, home.xz);
-  gl_Position = vK < .02 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(p, 1.);
-}`
-export const SHOP_FRAG = /* glsl */ `precision highp float; uniform sampler2D uSign; in vec2 vU; flat in float vK; out vec4 o; void main() { o = vec4(texture(uSign, vU).rgb * 2.2 * vK, 1.); }`
 /** 地名大招牌：每格由 signs.ts 擺好位置（一直向着你）。uv.y < 0 的是招牌的邊和支架 */
 export const SIGN_VERT = /* glsl */ `
 uniform vec3 uEye; uniform float uReach; out vec2 vU;

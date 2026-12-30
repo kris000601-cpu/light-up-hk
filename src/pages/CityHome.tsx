@@ -18,17 +18,22 @@ import { StampPage } from '../components/StampPage'
 import { BrowserWarnSheet, mustInstallToStamp } from '../components/BrowserWarn'
 import type { City } from '../city/engine'
 import { openCity } from '../city/load'
-import { toXZ } from '../city/scale'
+import { H, W, toXZ } from '../city/scale'
 import { MOCK, useLocateSession, type Basis } from './here/session'
 import { AT_FONT, TextSeal, centerAt } from './here/seals'
 import { clock, dist, errorText } from './here/text'
 import './city.css'
 
-/** 一打開看到的：港島、維港、九龍 */
-const START = { x: 22, z: 112, wide: 118, az: -0.12, tilt: 0 }
+/** 一打開看到的：由九龍隔着維港看港島，山在樓後面（由南面看會給港島的山擋住，Chris 2026-12-30） */
+const START = { x: 34, z: 112, wide: 104, az: Math.PI - 0.05, tilt: 0 }
 /** 還沒蓋過章：紅點在維港中間（波紋躺在水面上） */
-const HARBOUR = { lat: 22.2917, lng: 114.1655 }
+const HARBOUR = { lat: 22.2943, lng: 114.1525 }
 const reduced = () => MOCK || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+
+/** 拉遠的時候最多出幾個名字，其餘是一點（十個全部寫出來會疊成一堆，Chris 2026-12-30） */
+const NAMES = 4
+/** 名字離它那一點多高 */
+const LEG = 20
 
 interface Pin {
   it: RadarSpot
@@ -133,7 +138,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     const old = city.current
     if (!wanted || (old && born.current === style)) return
     // 在「我的」換了樣子：舊的收起，新的停在同一個位置，兩邊好比較
-    const from = old && born.current, pose = old ? { ...old.pose } : startPose(lastAt.current)
+    const from = old && born.current, pose = old ? { ...old.pose } : START
     old?.dispose()
     city.current = null
     setUp(false)
@@ -141,6 +146,12 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     openCity(style, host.current!, { night: currentNight(), lit: shownRef.current, pose, still: reduced() || turn > 0 || !!old, alive: () => !dead, names: PLACE_NAMES })
       .then((c) => {
         if (dead) return c.dispose()
+        // 上次蓋章的地方不在維港一帶：由沒有山擋着的那一邊看它
+        const s = old ? null : lastAt.current, at = s && toXZ(s.lat, s.lng)
+        if (at && !harbour(at)) {
+          const az = c.openSide([at], 90, START.az)
+          c.flyTo({ ...ahead(at, 90, az), az }, 0)
+        }
         city.current = c
         born.current = style
         if (import.meta.env.DEV) (window as unknown as { __city: City }).__city = c
@@ -196,18 +207,23 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     if (up) painted.current = shown
   }, [shown, up, covered, spotXZ])
 
-  // 讀到位置：飛過去。看得見最近的三四個景點那麼遠
+  // 讀到位置：飛過去，轉到沒有山擋着的那一邊。看得見最近的三四個景點那麼遠
+  const goThere = useCallback((me: [number, number], around: RadarSpot[]) => {
+    const c = city.current, ms = reduced() ? 0 : 1700
+    if (!c) return
+    // 人在外地：沙盤不動，紅點貼着邊
+    if (Math.abs(me[0]) > W / 2 || Math.abs(me[1]) > H / 2) return c.flyTo(START, ms)
+    const near = around.map((x) => toXZ(x.spot.lat, x.spot.lng)), az = c.openSide([me, ...near.slice(0, NAMES)], frame(me, near, START.az).wide, START.az)
+    c.flyTo({ ...frame(me, near, az), az }, ms)
+  }, [])
   const flown = useRef<Basis | null>(null)
   useEffect(() => {
     if (!spotXZ || !up || !geo || flown.current === basis) return
     // 變準之後正中換了（你已經到了）：不再飛一次
     const was = flown.current, again = was && Math.hypot(...diff(toXZ(was.fix.lat, was.fix.lng), spotXZ)) < 6
     flown.current = basis
-    if (again) return
-    // 人在外地：沙盤不動，紅點貼着邊
-    if (Math.abs(spotXZ[0]) > 440 || Math.abs(spotXZ[1]) > 320) return void city.current?.flyTo(START, reduced() ? 0 : 1200)
-    city.current?.flyTo(frame(spotXZ, geo.around.map((x) => toXZ(x.spot.lat, x.spot.lng)), START.az), reduced() ? 0 : 1700)
-  }, [spotXZ, up, geo, basis])
+    if (!again) goThere(spotXZ, geo.around)
+  }, [spotXZ, up, geo, basis, goThere])
   useEffect(() => {
     if (k === 'idle') flown.current = null
   }, [k])
@@ -267,16 +283,20 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
   const dot = useRef<HTMLDivElement>(null)
   const rip = useRef<HTMLSpanElement>(null)
   const legs = useRef(new Map<string, HTMLElement>())
-  const nodes = useRef(new Map<string, { el: HTMLElement; h: number; level: number; y: number | null }>())
+  /** 每個景點：named = 名字正在顯示；x、y = 那一點在畫面哪裏（null = 看不見） */
+  const nodes = useRef(new Map<string, { el: HTMLElement; named: boolean; x: number | null; y: number }>())
+  const [away, setAway] = useState(false) // 你在的地方拖出了畫面
+  const awayRef = useRef(false)
   const slide = useRef(-0.25)
+  const pinsOnRef = useRef(false)
   const home = lastAt.current ?? HARBOUR
   const anchor = spotXZ ?? toXZ(home.lat, home.lng)
-  const scene = useRef({ anchor, pins, at, k, growing })
-  scene.current = { anchor, pins, at, k, growing }
+  const scene = useRef({ anchor, pins, at, k, growing, sel, live })
+  scene.current = { anchor, pins, at, k, growing, sel, live }
   const place = useCallback(() => {
     const c = city.current, h = host.current
     if (!h || !h.clientWidth || !dot.current) return
-    const { anchor, pins, at, k, growing } = scene.current, W = h.clientWidth, H = h.clientHeight
+    const { anchor, pins, at, k, growing, sel, live } = scene.current, W = h.clientWidth, H = h.clientHeight
     const top = 14, bottom = H - 124
     if (!c) {
       // 沙盤還未到：紅點在正中，一樣按得到
@@ -286,11 +306,11 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     const g = c.project(anchor[0], c.groundAt(anchor[0], anchor[1]), anchor[1])
     let x = g.x, y = g.y
     if (!g.ok) (x = W - x), (y = H + 200)
-    // 拖到看不見的地方：貼着邊，按得到
+    // 拖到看不見的地方：只留圓點貼着邊，按它飛回去；「你已到達」跟着它的地方走，不留在畫面上（不然像在說眼前這一帶）
     const card = at && k === 'done' ? { w: at.w + 20, h: at.h + 18 } : null
-    const m = card ? Math.min(W / 2, card.w / 2 + 8) : 34, over = card ? card.h + 34 : 34
-    let cx = Math.min(W - m, Math.max(m, x)), cy = Math.min(bottom - 26, Math.max(top + over, y))
-    const off = Math.hypot(cx - x, cy - y) > 2
+    let cx = Math.min(W - 26, Math.max(26, x)), cy = Math.min(bottom - 26, Math.max(top + 26, y))
+    const off = Math.hypot(cx - x, cy - y) > (awayRef.current ? 1 : 8)
+    if (off !== awayRef.current) setAway((awayRef.current = off))
     // 沙盤剛出來：紅點由正中慢慢滑到它真的位置
     const s = slide.current
     if (s < 1) {
@@ -301,59 +321,76 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
       cy = H * 0.47 + (cy - H * 0.47) * e
     }
     dot.current.style.transform = `translate3d(${cx}px,${cy}px,0)`
-    dot.current.classList.toggle('edge', off)
     if (rip.current) rip.current.style.transform = `scaleY(${c.squash.toFixed(3)})`
-    const taken: number[][] = []
-    if (k === 'done') taken.push(card ? [cx, cy - 34 - card.h / 2, card.w, card.h + 8] : [cx, cy, 40, 40])
-    for (const p of pins) {
-      const n = nodes.current.get(p.it.spot.id)
-      if (!n) continue
-      const [ax, az] = toXZ(p.it.spot.lat, p.it.spot.lng), q = c.project(ax, c.groundAt(ax, az), az)
-      let level = -1
-      if (q.ok && q.x > -10 && q.x < W + 10 && q.y > top && q.y < bottom + 30) {
-        const px = Math.min(W - p.w / 2 - 6, Math.max(p.w / 2 + 6, q.x))
-        for (const l of [n.level, 0, 1, 2, 3, 4, 5, 6, 7, 8]) {
-          if (l < 0) continue
-          const cyy = q.y - 26 - l * 25 - p.h / 2
-          if (cyy - p.h / 2 < top || cyy + p.h / 2 > bottom) continue
-          if (taken.some((t) => Math.abs(px - t[0]) < (p.w + t[2]) / 2 + 5 && Math.abs(cyy - t[1]) < (p.h + t[3]) / 2 + 5)) continue
-          level = l
-          taken.push([px, cyy, p.w, p.h])
-          break
-        }
-        n.el.style.setProperty('--dx', `${Math.round(px - q.x)}px`)
-      }
-      n.el.toggleAttribute('data-hid', level < 0)
-      if (level >= 0) {
-        const want = 26 + level * 25
-        n.h = n.y === null || n.level < 0 ? want : n.h + (want - n.h) * 0.22
-        n.el.style.setProperty('--h', `${n.h.toFixed(1)}px`)
-      }
-      n.level = level
-      n.y = q.y
-      n.el.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`
-      const leg = legs.current.get(p.it.spot.id)
-      if (leg) {
-        leg.toggleAttribute('data-hid', level < 0)
-        leg.style.transform = n.el.style.transform
-        leg.style.setProperty('--h', n.h.toFixed(1))
-      }
+    const taken: number[][] = [[cx, cy, 26, 26]]
+    if (card && !off) {
+      // 近邊的時候卡片往裏讓，近頂就放在點的下面：整張看得見
+      const dx = Math.min(W - card.w / 2 - 8, Math.max(card.w / 2 + 8, cx)) - cx, low = cy - 34 - card.h < top
+      dot.current.style.setProperty('--cx', `${Math.round(dx)}px`)
+      dot.current.toggleAttribute('data-low', low)
+      taken.push([cx + dx, cy + (low ? 1 : -1) * (34 + card.h / 2), card.w, card.h + 8])
     }
-    // 夜晚的招牌讓開紅點、章和卡片；顏色正在長出來的時候章都收起了，只讓開紅點
-    c.avoid = k === 'done' && !growing ? taken : off ? [] : [[cx, cy, 64, 44]]
+    // 名字只貼着自己的位置：近的先，放不下的縮成一點，放大了再出來。可以蓋的和按了的一定有名字
+    let room = c.pose.wide > 40 ? NAMES : c.pose.wide > 24 ? NAMES + 2 : pins.length
+    // 夜晚：紅點、卡片、一定要有名字的，招牌讓開它們；其餘的名字讓開地名大招牌
+    let first: number[][] | null = null
+    const must = (p: Pin) => (p.it.spot.id === sel ? 0 : (live.get(p.it.spot.id) ?? p.it).can ? 1 : 2)
+    for (const p of [...pins].sort((a, b) => must(a) - must(b))) {
+      const n = nodes.current.get(p.it.spot.id), leg = legs.current.get(p.it.spot.id)
+      if (!n || !leg) continue
+      const [ax, az] = toXZ(p.it.spot.lat, p.it.spot.lng), q = c.project(ax, c.groundAt(ax, az), az), rank = must(p)
+      const seen = q.ok && q.x > 4 && q.x < W - 4 && q.y > top && q.y < bottom + 20
+      if (rank === 2 && !first) (first = [...taken]), taken.push(...c.boxes)
+      const px = Math.min(W - p.w / 2 - 6, Math.max(p.w / 2 + 6, q.x)), gap = n.named ? 4 : 11
+      const hit = (y: number) => taken.findIndex((t) => Math.abs(px - t[0]) < (p.w + t[2]) / 2 + gap && Math.abs(y - t[1]) < (p.h + t[3]) / 2 + gap)
+      const free = (y: number) => y - p.h / 2 > top && hit(y) < 0
+      let up = LEG
+      let named = seen && (rank < 2 || room > 0) && Math.abs(px - q.x) < p.w / 2 && free(q.y - LEG - p.h / 2)
+      // 給你的圓點擋着：升高一點點；按了的那個、可以蓋的一定要看得見
+      for (let h = LEG + 14; seen && !named && (rank < 2 ? h < 240 : room > 0 && h < LEG + 30 && hit(q.y - LEG - p.h / 2) === 0); h += 14) if (free(q.y - h - p.h / 2)) (up = h), (named = true)
+      if (named) {
+        if (rank === 2) room--
+        taken.push([px, q.y - up - p.h / 2, p.w, p.h])
+        n.el.style.setProperty('--dx', `${Math.round(px - q.x)}px`)
+        for (const el of [n.el, leg]) el.style.setProperty('--h', el === leg ? `${up}` : `${up}px`)
+      }
+      n.named = named
+      n.x = seen ? q.x : null
+      n.y = q.y
+      n.el.toggleAttribute('data-hid', !named)
+      leg.toggleAttribute('data-named', named)
+      n.el.style.transform = leg.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`
+    }
+    // 給名字或者卡片蓋着一半的點不畫
+    for (const [id, leg] of legs.current) {
+      const n = nodes.current.get(id)
+      if (n) leg.toggleAttribute('data-hid', n.x === null || (!n.named && taken.some((t) => Math.abs(n.x! - t[0]) < t[2] / 2 + 3 && Math.abs(n.y - t[1]) < t[3] / 2 + 3)))
+    }
+    // 最下面的導航和那一行字後面不掛招牌；顏色正在長出來的時候卡片收起了，只讓開紅點
+    const low = k === 'done' && !growing ? H - bottom : 78, foot = [W / 2, H - low / 2, W, low]
+    c.avoid = k === 'done' && !growing ? [...(first ?? taken), foot] : off ? [foot] : [[cx, cy, 64, 44], foot]
   }, [])
   useEffect(() => {
     const c = city.current
     if (!c || !up) return
     c.onFrame = place
-    c.onTap = () => setSel(null)
+    // 只有一點的景點：按它（或者旁邊一點）名字就出來
+    c.onTap = (x, y) => {
+      let hit: string | null = null, best = 26
+      for (const [id, n] of nodes.current) {
+        const d = n.x === null || n.named || legs.current.get(id)?.hasAttribute('data-hid') ? 1e9 : Math.hypot(n.x - x, n.y - y)
+        if (d < best) (best = d), (hit = id)
+      }
+      setSel(pinsOnRef.current ? hit : null)
+    }
     if (reduced() || turn) slide.current = 1
     place()
   }, [up, place, turn])
-  useEffect(() => place(), [pins, at, k, place])
+  useEffect(() => place(), [pins, at, k, sel, live, place])
 
   // 章一個個立起來：等鏡頭差不多到了，近的先
   const [pinsOn, setPinsOn] = useState(false)
+  pinsOnRef.current = pinsOn
   const [oneByOne, setOneByOne] = useState(true)
   const got = basis !== null
   useEffect(() => {
@@ -411,7 +448,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
               style={{ '--i': i, zIndex: sel === p.it.spot.id ? 25 : 20 - i } as CSSProperties}
               ref={(el) => {
                 const old = nodes.current.get(p.it.spot.id)
-                if (el && old?.el !== el) nodes.current.set(p.it.spot.id, { el, h: 26, level: 0, y: null })
+                if (el && old?.el !== el) nodes.current.set(p.it.spot.id, { el, named: false, x: null, y: 0 })
               }}
             >
               <button
@@ -427,7 +464,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
           )
         })}
 
-        <div className="cdot" ref={dot}>
+        <div className={`cdot${away ? ' edge' : ''}`} ref={dot}>
           <span className="crip" ref={rip} aria-hidden="true">
             <i />
             <i />
@@ -449,7 +486,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
               <i className="cstem" aria-hidden="true" />
             </button>
           ) : null}
-          <button type="button" className="cme" onClick={k === 'locating' ? undefined : run} aria-label={k === 'done' ? '你在這裏 · 按一下重新讀取位置' : '讀取位置，看看附近可以蓋甚麼章'}>
+          <button type="button" className="cme" onClick={k === 'locating' ? undefined : away && k === 'done' && spotXZ && geo ? () => goThere(spotXZ, geo.around) : run} aria-label={k !== 'done' ? '讀取位置，看看附近可以蓋甚麼章' : away ? '回到你在的地方' : '你在這裏 · 按一下重新讀取位置'}>
             <span />
           </button>
         </div>
@@ -497,20 +534,15 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
 const diff = (a: number[], b: number[]): [number, number] => [a[0] - b[0], a[1] - b[1]]
 /** 看着一點，但讓它落在畫面正中偏上（下面有卡片和導航） */
 const ahead = (p: [number, number], wide: number, az: number) => ({ x: p[0] + Math.sin(az) * wide * 0.13, z: p[1] + Math.cos(az) * wide * 0.13, wide })
+const harbour = (p: [number, number]) => Math.hypot(p[0] - START.x, p[1] - START.z) < 62
 /** 你和最近的幾個景點一齊入鏡：你不一定在正中，但一定離邊夠遠（卡片放得下） */
 function frame(me: [number, number], near: [number, number][], az: number) {
   const c = Math.cos(az), s = Math.sin(az)
   // 換成畫面的左右（u）、遠近（v）
-  const uv = near.map((p) => diff(p, me)).map(([x, z]) => [x * c - z * s, x * s + z * c]).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])).slice(0, 6)
+  const uv = near.map((p) => diff(p, me)).map(([x, z]) => [x * c - z * s, x * s + z * c]).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])).slice(0, NAMES)
   const u = [0, ...uv.map((q) => q[0])], v = [0, ...uv.map((q) => q[1])]
   const u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v)
-  const wide = Math.min(110, Math.max(34, (u1 - u0) * 1.45, (v1 - v0) * 0.85))
-  const cu = Math.min(wide * 0.2, Math.max(-wide * 0.2, (u0 + u1) / 2)), cv = Math.min(wide * 0.45, Math.max(-wide * 0.2, (v0 + v1) / 2 + wide * 0.1))
+  const wide = Math.min(110, Math.max(34, (u1 - u0) * 1.6, (v1 - v0) * 0.85))
+  const cu = Math.min(wide * 0.23, Math.max(-wide * 0.23, (u0 + u1) / 2)), cv = Math.min(wide * 0.3, Math.max(-wide * 0.2, (v0 + v1) / 4 + wide * 0.08))
   return { x: me[0] + cu * c + cv * s, z: me[1] - cu * s + cv * c, wide, tilt: 0 }
-}
-/** 上次蓋章的地方不在維港一帶，就由那裏開始 */
-function startPose(s: Spot | null) {
-  if (!s) return START
-  const [x, z] = toXZ(s.lat, s.lng)
-  return Math.hypot(x - START.x, z - START.z) < 62 ? START : { ...START, ...ahead([x, z], 90, START.az) }
 }
