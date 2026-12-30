@@ -1,4 +1,4 @@
-// 夜晚海上的船（Chris 2026-12-30：「水面上也時不時多駛過幾個船，不然空空蕩蕩」）。照真的航線走（routes.ts）：
+// 海上的船，日夜同一隊（白天是白色小紙船，夜晚有燈。Chris 2026-12-30：「水面上也時不時多駛過幾個船，不然空空蕩蕩」）。照真的航線走（routes.ts）：
 // 天星小輪兩頭一樣，到埗不掉頭；其他船到了停一停、慢慢轉身再出發。靠右行，前面有船就慢下來讓一讓。
 import * as THREE from 'three'
 import { Kit, cut, ink, move, type Ink, type P2 } from './kit'
@@ -37,8 +37,11 @@ interface Ship {
   berth: number
   yaw: number
   set: boolean
-  /** 船身、燈，在主畫面和倒影各一份 */
+  /** 船身；影子（只在白天）；燈和倒影（只在夜晚） */
   on: THREE.Object3D[]
+  day: THREE.Object3D[]
+  dusk: THREE.Object3D[]
+  geo: THREE.BufferGeometry
   m: THREE.Matrix4
   x: number
   z: number
@@ -95,15 +98,16 @@ export class Fleet {
   private seed = 20261230
   /** 船放大多少：拉遠了照真的比例就看不見 */
   zoom = 1
+  dark = false
 
-  /** make：把船身和燈放進畫面，回傳跟着船走的東西 */
-  constructor(old: Record<'ferry' | 'junk' | 'cargo' | 'yacht' | 'cruise', THREE.BufferGeometry>, make: (geo: THREE.BufferGeometry, lamps: number[], m: THREE.Matrix4) => THREE.Object3D[]) {
-    const geo = { ...old, ...build() }, lamps = Object.fromEntries((Object.keys(KIND) as Kind[]).map((k) => [k, this.lights(k)])) as Record<Kind, number[]>
+  /** make：把船身和影子放進畫面，回傳跟着船走的東西；燈和倒影入夜才加（dress） */
+  constructor(old: Record<'ferry' | 'junk' | 'cargo' | 'yacht' | 'cruise', THREE.BufferGeometry>, make: (geo: THREE.BufferGeometry, m: THREE.Matrix4) => { on: THREE.Object3D[]; day: THREE.Object3D[] }) {
+    const geo = { ...old, ...build() }
     const add = (kind: Kind, path: Pt[], s: number, dir: 1 | -1, speed: number, rest: [number, number], loop: boolean, berth = 0) => {
       const far = [0]
       for (let i = 1; i < path.length; i++) far.push(far[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))
       const len = far[far.length - 1], m = new THREE.Matrix4()
-      this.ships.push({ kind, path, far, len, s: s * len, dir, v: speed, speed, wait: 0, rest, loop, lane: kind === 'ferry' || loop ? 0 : (kind === 'jet' ? 1.2 : 0.35) + KIND[kind].wide, berth, yaw: 0, set: false, on: make(geo[kind], lamps[kind], m), m, x: 0, z: 0, hx: 1, hz: 0, r: 0 })
+      this.ships.push({ kind, path, far, len, s: s * len, dir, v: speed, speed, wait: 0, rest, loop, lane: kind === 'ferry' || loop ? 0 : (kind === 'jet' ? 1.2 : 0.35) + KIND[kind].wide, berth, yaw: 0, set: false, ...make(geo[kind], m), dusk: [], geo: geo[kind], m, x: 0, z: 0, hx: 1, hz: 0, r: 0 })
     }
     const xz = (p: readonly Pt[]) => p.map(([x, z]): Pt => [x - W / 2, z - H / 2]), cache = new Map<string, Pt[]>()
     for (const [kind, name, at, dir, speed, rest] of PLAN) {
@@ -123,11 +127,12 @@ export class Fleet {
     if (k.mast) out.push(k.mast[0], k.mast[1] - 0.27, 0)
     return out
   }
-  show(on: boolean) {
-    for (const s of this.ships) for (const o of s.on) o.visible = on
+  dress(make: (geo: THREE.BufferGeometry, lamps: number[], m: THREE.Matrix4) => THREE.Object3D[]) {
+    const lamps = Object.fromEntries((Object.keys(KIND) as Kind[]).map((k) => [k, this.lights(k)])) as Record<Kind, number[]>
+    for (const b of this.ships) for (const o of (b.dusk = make(b.geo, lamps[b.kind], b.m))) o.visible = false
   }
   step(dt: number, clock: number, wide: number, fx: number, fz: number) {
-    const z = (this.zoom = Math.min(2.2, Math.max(1, (wide / 60) ** 0.5))), sec = dt / 1000
+    const z = (this.zoom = this.dark ? Math.min(2.2, Math.max(1, (wide / 60) ** 0.5)) : Math.min(2, Math.max(1.35, 1.2 * (wide / 60) ** 0.5))), sec = dt / 1000
     for (const [n, b] of this.ships.entries()) {
       const L = KIND[b.kind].size * z, edge = b.loop ? 1e3 : Math.min(b.s, b.len - b.s)
       let want = b.speed * z * (0.1 + 0.9 * smooth(0, L * 2.2, edge))
@@ -168,6 +173,8 @@ export class Fleet {
       b.set = true
       const see = Math.hypot(b.x - fx, b.z - fz) < wide * 2.1 + 12, roll = Math.sin(clock / 1100 + n * 1.7) * 0.02 / (1 + L * 0.4)
       for (const o of b.on) o.visible = see
+      for (const o of b.day) o.visible = see && !this.dark
+      for (const o of b.dusk) o.visible = see && this.dark
       if (see) b.m.compose(new THREE.Vector3(b.x, (z - 1) * 0.3 + Math.sin(clock / 900 + n * 2.3) * 0.012, b.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(roll, b.yaw, roll * 0.5, 'YXZ')), new THREE.Vector3(z, z, z))
       b.r = see ? Math.hypot(b.x - fx, b.z - fz) / L : 1e9
     }

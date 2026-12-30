@@ -107,8 +107,9 @@ void main() {
   vN = mat3(modelMatrix) * normal; vL = uFree > .5 ? 0. : placeLit(place, w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`
 export const MARK_FRAG = COMMON + PAPER + /* glsl */ `
-in vec3 vP, vN; in float vL; out vec4 o;
+in vec3 vP, vN; in float vL; uniform float uFree; out vec4 o;
 void main() {
+  gSoft = uFree * .35;
   vec3 n = normalize(vN); if (dot(n, uEye - vP) < 0.) n = -n;
   float up = clamp((vP.y - .4) / 6., 0., 1.), ao = mix(aoAt(vP.xz + n.xz * .9), 1., .25 + .7 * up), roof = smoothstep(.6, 1., n.y);
   vec3 c = paper(mix(${WALL}, mix(${RED_0}, ${RED_TOP}, roof), vL), vP, n, ao);
@@ -116,21 +117,47 @@ void main() {
 }`
 
 export const FLAT_VERT = /* glsl */ `out vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`
-/** 海：同一種紙，壓了一道道淺浪；船的影子在這裏畫（船一直動，影子圖不會每格重畫） */
+/** 海：一張張同色的紙疊着，紙邊剪成波浪，慢慢滑（Chris 2026-12-30 揀的 C「層層紙浪」）。浪釘死在海面上：推近只會變大，不會變多
+ *（他說「近看的話……波紋的數量就增加了，有點醜」），只有拉到比一打開更遠才合併成更大的浪。船尾有白色的水痕；船的影子另外畫（SHADE_FRAG） */
 export const SEA_FRAG = COMMON + PAPER + /* glsl */ `
-uniform vec4 uBoat[8]; uniform vec2 uBoatK[8]; in vec3 vP; out vec4 o;
+uniform float uDrift; uniform vec4 uBoat[8]; uniform vec2 uBoatK[8]; in vec3 vP; out vec4 o;
+const vec3 SEA = ${SEA}, FOAM = ${WALL};
+/** 一打開的闊度（約 118）那時的浪：一張紙有多闊 */
+const float SHEET = 18.4;
+/** 一張向左、一張向右。uDrift = 走了多久（近看會走慢些，由引擎累積）。回傳 x = 離上面那張紙的邊多遠（影子）、y = 離自己的邊多遠、z = 哪一張 */
+float edge(float k, float x) { float h = hash(vec2(k, 3.7)), s = mod(k, 2.) * 2. - 1., v = x * (1. + h * .35) + s * uDrift * .15 + h * 40.; return k + (sin(v * 1.55) + .32 * sin(v * 3.1 + 1.1) + .35 * sin(v * .47 + h * 9.)) * .21 + sin(uDrift * .6 + h * 6.28) * .07; }
+vec3 sheet(vec2 q, float D) {
+  float x = q.x / D, y = q.y / D, k = floor(y) + 1.; for (int i = 0; i < 2; i++) if (y < edge(k, x)) k -= 1.;
+  return vec3(edge(k + 1., x) - y, y - edge(k, x), k);
+}
+vec3 tier(vec3 a, vec2 q, float D, vec3 p, float ao) {
+  float near = smoothstep(80., 28., uReach);
+  vec3 t = sheet(q, D); float e = fwidth(q.y / D) + .001, far = smoothstep(.5, .15, e);
+  float under = exp(-max(t.x, 0.) / (mix(.075, .05, near) + e * .5)), lip = smoothstep(.07 + e, .02, t.y);
+  vec3 c = paper(a * (1. - .05 * smoothstep(0., 1., t.y)), p, vec3(0., 1., 0.), ao);
+  return mix(c, a * uSky * 1.4, under * mix(.85, .6, near) * far) * (1. + lip * .045 * far);
+}
 void main() {
-  vec2 q = vP.xz;
-  float x = q.x * .16, w = sin(x + sin(q.y * .05) * .8) * .85 + sin(x * .37 + 1.7) * .9, y = (q.y + w) / 7.5, f = abs(fract(y) - .5) * 7.5, px = fwidth(q.y);
-  float l = smoothstep(.62 + px, .0, f) * smoothstep(2.6, .5, px) * smoothstep(-.35, .35, sin(q.x * .031 + floor(y) * 2.3) + .55), sd = fract(y) > .5 ? 1. : -1.;
-  float ao = aoAt(q), under = 0.; ao *= ao;
+  vec2 q = vP.xz; float ao = aoAt(q); ao *= ao;
+  // 船尾：兩條細細的浪斜開去，中間一條攪過的水
+  float foam = 0., dip = 0.;
   for (int i = 0; i < 8; i++) {
-    vec2 r = q - uBoat[i].xy; float L = uBoatK[i].x; if (uBoatK[i].y <= 0. || dot(r, r) > L * L * 1.6) continue;
-    for (int j = 0; j < 4; j++) { vec2 e = r + uSun.xz / uSun.y * L * .075 * float(j); under = max(under, smoothstep(1.2, .7, length(vec2(dot(e, uBoat[i].zw) / (.5 * L), (e.x * uBoat[i].w - e.y * uBoat[i].z) / (.17 * L))))); }
+    vec2 r = q - uBoat[i].xy, d = uBoat[i].zw; float K = uBoatK[i].x, len = K * 4.; if (uBoatK[i].y <= 0. || dot(r, r) > len * len) continue;
+    float back = K * .46 - dot(r, d), sd = r.x * d.y - r.y * d.x, side = abs(sd); if (back < 0.) continue;
+    float fade = max(1. - back / len, 0.) * uBoatK[i].y, t = back / len, arm = side - back * .24 * (1. - t * .35) - K * .08, w = K * (.03 + .07 * t) + fwidth(side) * .6, mw = K * (.075 + t * .07), chop = .55 + .45 * sin(back * 9. / K + side * 14. / K + uTime * 2.);
+    float ridge = smoothstep(w, 0., abs(arm)) * fade * smoothstep(0., K * .25, back) * mix(1., chop, t); dip = max(dip, smoothstep(w * 3., 0., abs(arm + w * 1.8)) * fade * smoothstep(0., K * .3, back));
+    foam = max(foam, max(smoothstep(mw, mw * .35, side) * fade * fade * smoothstep(0., K * .12, back) * mix(1., chop, .5), ridge * .8));
   }
-  gSoft = 0.; vec3 a = ${SEA} * (1. - l * .03), n = normalize(vec3(0., 1., sd * l * (1. - l) * .95)), c = paper(a, vP, n, ao);
-  o = vec4(fogged(mix(c, a * uSky * .92, under * .8), vP), 1.);
+  vec3 a = SEA, c; gSoft = 0.;
+  float z = max(log2(uReach / 141.), 0.), k = smoothstep(.40, .60, fract(z)), D = SHEET * exp2(floor(z));
+  c = tier(a, q, D, vP, ao); if (k > 0.) c = mix(c, tier(a, q, D * 2., vP, ao), k);
+  c = mix(c * (1. - dip * .16), paper(FOAM, vP, vec3(0., 1., 0.), ao) * 1.08, clamp(foam, 0., 1.));
+  o = vec4(fogged(c, vP), 1.);
 }`
+/** 船的影子：順着陽光把整條船壓平在海面上 */
+export const SHADE_VERT = COMMON + /* glsl */ `
+out vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - uSun * max(w.y + .3, 0.) / uSun.y; vP.y = -.298; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`
+export const SHADE_FRAG = COMMON + PAPER + /* glsl */ `in vec3 vP; out vec4 o; void main() { o = vec4(fogged(${SEA} * uSky * 1.12, vP), 1.); }`
 /** 深圳那邊：淡淡一片，沒入霧裏 */
 export const NORTH_FRAG = COMMON + PAPER + /* glsl */ `in vec3 vP; out vec4 o; void main() { o = vec4(fogged(mix(paper(${LAND}, vP, vec3(0., 1., 0.), 1.), uFog, .3), vP), 1.); }`
 export const SKY_FRAG = /* glsl */ `precision highp float; uniform vec3 uFog; out vec4 o; void main() { o = vec4(uFog, 1.); }`

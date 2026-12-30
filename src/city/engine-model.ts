@@ -56,8 +56,8 @@ export class ModelCity extends City {
   private lamps: number[] = []
   /** 路燈和船上的燈（夜晚才看得見） */
   private dots: THREE.Points[] = []
-  /** 夜晚的船（白天照舊是那幾條） */
-  private fleet?: Fleet
+  /** 海上的船，日夜同一隊 */
+  private fleet!: Fleet
 
   /** 一串小燈，主畫面和倒影各一份；on = 跟着哪隻船走 */
   private string(pts: number[], size: number, on?: THREE.Matrix4, keep = this.dots) {
@@ -91,22 +91,21 @@ export class ModelCity extends City {
       }
     }
     this.string(out, 0.2)
-    const [F, , , J, C, Y, , Q] = this.boats.map((b) => (b.m as THREE.Mesh).geometry), mat = this.mat(N.BOAT_VERT, N.BOAT_FRAG)
-    this.fleet = new Fleet({ ferry: F, junk: J, cargo: C, yacht: Y, cruise: Q }, (geo, lamps, m) => {
-      const on: THREE.Object3D[] = []
-      for (const s of [this.main, this.mirror]) {
-        const x = new THREE.Mesh(geo, mat)
-        x.frustumCulled = false
-        x.matrixAutoUpdate = x.matrixWorldAutoUpdate = false
-        x.matrixWorld = m
-        s.add(x)
-        on.push(x)
-      }
+    const mat = this.mat(N.BOAT_VERT, N.BOAT_FRAG)
+    this.fleet.dress((geo, lamps, m) => {
+      const on: THREE.Object3D[] = [this.afloat(geo, mat, m, this.mirror)]
       this.string(lamps, 0.13, m, on as THREE.Points[])
       return on
     })
-    this.fleet.show(this.dark)
-    for (const b of this.boats) b.m.visible = !this.dark
+  }
+  /** 跟着船走的一件東西 */
+  private afloat(geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, to: THREE.Scene, order = 0) {
+    const x = new THREE.Mesh(geo, mat)
+    x.frustumCulled = x.matrixAutoUpdate = x.matrixWorldAutoUpdate = false
+    x.matrixWorld = m
+    x.renderOrder = order
+    to.add(x)
+    return x
   }
 
   static override async open(host: HTMLElement, o: OpenOptions) {
@@ -127,7 +126,7 @@ export class ModelCity extends City {
     this.freshTex.needsUpdate = true
     this.tintRT = new THREE.WebGLRenderTarget(d.idw, d.idh, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
     this.aoRT = new THREE.WebGLRenderTarget(2048, 1501, { depthBuffer: false, format: THREE.RedFormat })
-    Object.assign(U, { uFar: { value: 0 }, uTint: { value: null }, uAO: { value: null }, uNew: { value: this.freshTex }, uTop: { value: null },
+    Object.assign(U, { uFar: { value: 0 }, uDrift: { value: 0 }, uTint: { value: null }, uAO: { value: null }, uNew: { value: this.freshTex }, uTop: { value: null },
       uLamp: { value: 0 }, uPal: { value: null }, uHue: { value: null }, uGlowA: { value: null }, uGlowB: { value: null },
       uSignN: { value: 0 }, uSignP: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uSignC: { value: Array.from({ length: MOST }, () => v3(0, 0, 0)) } })
     for (const [k, fs] of Object.entries({ tint: P.TINT_FRAG, ao: P.AO_FRAG, blur: S.BLUR_FRAG, bright: S.BRIGHT_FRAG, final: P.FINAL_PAPER })) this.mats[k] = this.flat(fs)
@@ -178,25 +177,16 @@ export class ModelCity extends City {
     this.lamps = lamps
     lm.fixed.setIndex(keep)
     this.add(lm.fixed, P.MARK_VERT, P.MARK_FRAG, N.MARK_FRAG, 0, { uFree: { value: 0 } }, THREE.DoubleSide, N.MARK_VERT)
-    const free = { uFree: { value: 1 } }, bm = this.mat(P.MARK_VERT, P.MARK_FRAG, free), bn = this.mat(N.MARK_VERT, N.MARK_FRAG, free), bd = this.mat(P.MARK_VERT, S.DEPTH_FRAG, free)
-    // 白模的海低一點，露出岸邊那一刀紙的厚度：船也跟着低
+    // 船：照真的航線走。白模的海低一點，露出岸邊那一刀紙的厚度：船也跟着低
     for (const geo of new Set(lm.boats.map((b) => b.geo))) geo.translate(0, -0.27, 0)
-    for (const b of lm.boats) {
-      const m = new THREE.Mesh(b.geo, bm)
-      m.matrixAutoUpdate = false
-      this.main.add(m)
-      this.coats.push({ m, day: bm, night: bn })
-      // 泊着的郵輪用影子圖；走動的船，影子由海面自己畫
-      if (!b.size) {
-        const s = new THREE.Mesh(b.geo, bd)
-        s.matrixAutoUpdate = false
-        s.matrix = m.matrix
-        this.depth.add(s)
-      }
-      let len = 0
-      for (let i = 1; i < b.path.length; i++) len += Math.hypot(b.path[i][0] - b.path[i - 1][0], b.path[i][1] - b.path[i - 1][1])
-      this.boats.push({ m, path: b.path, len, speed: b.speed, at: b.at * len, size: b.size })
-    }
+    const [ferry, , , junk, cargo, yacht, , cruise] = lm.boats.map((b) => b.geo), white = this.mat(P.MARK_VERT, P.MARK_FRAG, { uFree: { value: 1 } }), lit = this.mat(N.BOAT_VERT, N.BOAT_FRAG), shade = this.mat(P.SHADE_VERT, P.SHADE_FRAG)
+    // 影子：疊在一起也不會越疊越深（取較暗的一個）
+    Object.assign(shade, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    this.fleet = new Fleet({ ferry, junk, cargo, yacht, cruise }, (geo, m) => {
+      const x = this.afloat(geo, white, m, this.main)
+      this.coats.push({ m: x, day: white, night: lit })
+      return { on: [x], day: [this.afloat(geo, shade, m, this.main, 3)] }
+    })
 
     // 深圳那邊、海、天
     const ng = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(d.north.pos, 3))
@@ -299,8 +289,8 @@ export class ModelCity extends City {
     const s = new THREE.Scene()
     for (const c of this.coats) s.add(new THREE.Mesh(c.m.geometry, on ? c.night : c.day))
     if (on && this.dots[0]) s.add(new THREE.Points(this.dots[0].geometry, this.dots[0].material))
-    const ship = on && (this.fleet?.ships[0].on[0] as THREE.Mesh | undefined)
-    if (ship) s.add(new THREE.Mesh(ship.geometry, ship.material))
+    const shade = !on && (this.fleet.ships[0].day[0] as THREE.Mesh)
+    if (shade) s.add(new THREE.Mesh(shade.geometry, shade.material))
     this.r.setRenderTarget(this.tintRT) // 畫進圖裏和直接上畫面是兩個版本，要編譯前者
     const done = this.r.compileAsync(s, new THREE.PerspectiveCamera())
     this.r.setRenderTarget(null)
@@ -423,8 +413,7 @@ export class ModelCity extends City {
       this.dark = dark
       for (const c of this.coats) c.m.material = dark ? c.night : c.day
       for (const p of this.dots) p.visible = dark
-      this.fleet?.show(dark)
-      if (this.fleet) for (const b of this.boats) b.m.visible = !dark
+      this.fleet.dark = dark
       this.stale.shadow = this.stale.lit = true
       this.seaside = dark ? 0.1 : 0.03
       if (!dark) this.signs?.hide(), (this.boxes = [])
@@ -458,7 +447,8 @@ export class ModelCity extends City {
     super.step(dt)
   }
   protected override sail(dt: number) {
-    if (!this.dark || !this.fleet) return super.sail(dt)
+    // 白天的浪：推近時慢一點，不然放大了會顯得急
+    this.U.uDrift.value += (dt / 1000) * Math.min(1, this.pose.wide / 118) ** 0.35
     this.fleet.step(dt, this.clock, this.pose.wide, this.pose.x, this.pose.z)
     this.fleet.wakes(this.U.uBoat.value, this.U.uBoatK.value)
   }
