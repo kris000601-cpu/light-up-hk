@@ -1,5 +1,5 @@
 // 首頁的「白模」：白天整個香港是暖白卡紙砌的建築模型，只有去過的地方是硃砂紅（Chris 2026-12-28 選的樣子）；
-// 夜晚是港片的夜：天全黑，去過的地方亮起霓虹的顏色，掛上地名大招牌（2026-12-29 選的 C；樓身的小店招牌 12-30 他嫌醜，全部拿走）。日夜各一套材質（paper.ts、neon.ts），天色最暗那一刻對換。
+// 夜晚是港片的夜：天全黑，沒去過的地方只有零星的暖黃小燈，去過的地方亮起霓虹的顏色，掛上地名大招牌（2026-12-29 選的 C；樓身的小店招牌 12-30 他嫌醜，全部拿走）。日夜各一套材質（paper.ts、neon.ts），天色最暗那一刻對換。
 // 夜晚要用的東西（石紋、光暈、招牌）第一次入夜才造，白天用的人不佔記憶體。
 // 鏡頭、手勢、影子、每一格的次序全部沿用 engine.ts（實景那一份，留着隨時換回去），這裏只換東西、光和顏色。
 import * as THREE from 'three'
@@ -52,6 +52,51 @@ export class ModelCity extends City {
   private beat = 0
   private skip = false
   private names: Record<string, string> = {}
+  /** 橋上、碼頭上每盞燈的位置 */
+  private lamps: number[] = []
+  /** 路燈和船上的燈（夜晚才看得見） */
+  private dots: THREE.Points[] = []
+
+  /** 一串小燈，主畫面和倒影各一份；on = 跟着哪隻船走 */
+  private string(pts: number[], size: number, on?: THREE.Object3D) {
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)).setAttribute('k', new THREE.BufferAttribute(Float32Array.from({ length: pts.length / 3 }, (_, i) => (on ? 1 : 0.45 + 0.55 * ((i * 0.618034) % 1) ** 1.5)), 1)), m = this.mat(N.DOT_VERT, N.DOT_FRAG, { uPxH: { value: 1000 }, uSize: { value: size } })
+    Object.assign(m, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor })
+    for (const s of [this.main, this.mirror]) {
+      const p = new THREE.Points(g, m)
+      p.frustumCulled = false
+      p.renderOrder = 5
+      if (on) (p.matrixAutoUpdate = p.matrixWorldAutoUpdate = false), (p.matrixWorld = on.matrix)
+      p.onBeforeRender = (r) => {
+        m.uniforms.uPxH.value = (r.getRenderTarget()?.height ?? 1000) / 2
+        m.uniformsNeedUpdate = true
+      }
+      s.add(p)
+      this.dots.push(p)
+    }
+  }
+  /** 市區的海邊每隔約五十米一盞路燈（附近沒有樓的岸是郊野，不點） */
+  private shore() {
+    const { bld, layers, xz } = this.d, near = new Set<number>(), out = [...this.lamps], K = 3, key = (x: number, z: number) => Math.floor(x / K) * 1000 + Math.floor(z / K)
+    for (let i = 0; i < bld.length; i += 8) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near.add(key(bld[i] + a * K, bld[i + 2] + b * K))
+    for (const [ring] of layers[0]) {
+      const [a, b] = ring
+      let left = 0, r = 11
+      const gap = () => 0.42 + 1.15 * ((r = (r * 16807) % 2147483647) / 2147483647) ** 1.6
+      for (let i = a; i < b; i++) {
+        const j = i + 1 < b ? i + 1 : a, x = xz[i * 2], z = xz[i * 2 + 1], dx = xz[j * 2] - x, dz = xz[j * 2 + 1] - z, l = Math.hypot(dx, dz)
+        for (; left < l; left += gap()) if (near.has(key(x + (dx * left) / l, z + (dz * left) / l))) out.push(x + (dx * left) / l + (dz / l) * -0.12, BASE + 0.16, z + (dz * left) / l + (dx / l) * 0.12)
+        left -= l
+      }
+    }
+    this.string(out, 0.2)
+    for (const b of this.boats) {
+      const g = (b.m as THREE.Mesh).geometry
+      g.computeBoundingBox()
+      const { min, max } = g.boundingBox!, L = max.x - min.x, deck: number[] = [], hi = Math.min(max.y * 0.62, 0.95)
+      for (let x = -L * 0.36; x <= L * 0.36; x += Math.max(0.24, L / 14)) for (const s of [-1, 1]) for (let y = Math.min(0.24, hi); y <= hi; y += 0.22) deck.push(x, y, s * max.z * 0.92)
+      this.string(deck, 0.12, b.m)
+    }
+  }
 
   static override async open(host: HTMLElement, o: OpenOptions) {
     const d = await loadModel()
@@ -112,9 +157,17 @@ export class ModelCity extends City {
       const a = e(i, i + 1), b = e(i + 1, i + 2), c = e(i, i + 2), long = Math.max(a, b, c), s = (a + b + c) / 2, thin = (2 * Math.sqrt(Math.max(0, s * (s - a) * (s - b) * (s - c)))) / Math.max(long, 1e-6)
       if (thin > (own[i] ? 0.045 : 0.13) || long < 0.4) keep.push(i, i + 1, i + 2)
     }
+    // 橋和碼頭的燈太幼，白天當雜點拿走了；夜晚用一點光代替
+    const ink = lm.fixed.getAttribute('color').array, seen = new Set<string>(), lamps: number[] = []
+    for (let i = 0; i < at.length / 3; i += 3) {
+      if (ink[i * 4 + 3] < 0.85 || ink[i * 4 + 3] > 1.5) continue
+      const c = [0, 1, 2].map((k) => (at[i * 3 + k] + at[i * 3 + 3 + k] + at[i * 3 + 6 + k]) / 3), key = c.map((v, k) => Math.round(v / (k === 1 ? 0.6 : 0.3))).join()
+      if (!seen.has(key)) seen.add(key), lamps.push(...c)
+    }
+    this.lamps = lamps
     lm.fixed.setIndex(keep)
-    this.add(lm.fixed, P.MARK_VERT, P.MARK_FRAG, N.MARK_FRAG, 0, { uFree: { value: 0 } })
-    const free = { uFree: { value: 1 } }, bm = this.mat(P.MARK_VERT, P.MARK_FRAG, free), bn = this.mat(P.MARK_VERT, N.MARK_FRAG, free), bd = this.mat(P.MARK_VERT, S.DEPTH_FRAG, free)
+    this.add(lm.fixed, P.MARK_VERT, P.MARK_FRAG, N.MARK_FRAG, 0, { uFree: { value: 0 } }, THREE.DoubleSide, N.MARK_VERT)
+    const free = { uFree: { value: 1 } }, bm = this.mat(P.MARK_VERT, P.MARK_FRAG, free), bn = this.mat(N.MARK_VERT, N.MARK_FRAG, free), bd = this.mat(P.MARK_VERT, S.DEPTH_FRAG, free)
     // 白模的海低一點，露出岸邊那一刀紙的厚度：船也跟着低
     for (const geo of new Set(lm.boats.map((b) => b.geo))) geo.translate(0, -0.27, 0)
     for (const b of lm.boats) {
@@ -209,6 +262,10 @@ export class ModelCity extends City {
     this.signs.keyOf = (p) => d.places[p - 1] ?? ''
     await breathe()
     if (this.dead) return
+    this.shore()
+    for (const p of this.dots) p.visible = this.dark
+    await breathe()
+    if (this.dead) return
     for (const next of this.carve()) if (next) await breathe()
     this.made = true
   }
@@ -255,6 +312,7 @@ export class ModelCity extends City {
     if (this.dead) return
     const s = new THREE.Scene()
     for (const c of this.coats) s.add(new THREE.Mesh(c.m.geometry, on ? c.night : c.day))
+    if (on && this.dots[0]) s.add(new THREE.Points(this.dots[0].geometry, this.dots[0].material))
     this.r.setRenderTarget(this.tintRT) // 畫進圖裏和直接上畫面是兩個版本，要編譯前者
     const done = this.r.compileAsync(s, new THREE.PerspectiveCamera())
     this.r.setRenderTarget(null)
@@ -374,6 +432,7 @@ export class ModelCity extends City {
     if (dark !== this.dark) {
       this.dark = dark
       for (const c of this.coats) c.m.material = dark ? c.night : c.day
+      for (const p of this.dots) p.visible = dark
       this.stale.shadow = this.stale.lit = true
       this.seaside = dark ? 0.1 : 0.03
       if (!dark) this.signs?.hide(), (this.boxes = [])
