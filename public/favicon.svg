@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#F6F2E9"/>
-  <circle cx="256" cy="256" r="176" fill="none" stroke="#C8352B" stroke-width="22"/>
-  <circle cx="256" cy="256" r="146" fill="none" stroke="#C8352B" stroke-width="6"/>
-  <text x="256" y="256" text-anchor="middle" dominant-baseline="central" font-family="Noto Serif TC, Noto Serif CJK TC, PMingLiU, MingLiU, serif" font-weight="900" font-size="190" fill="#C8352B">點</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1092 1092">
+  <defs>
+    <clipPath id="r"><rect width="1092" height="1092" rx="246"/></clipPath>
+    <linearGradient id="u" gradientUnits="userSpaceOnUse" x1="685" y1="706" x2="1000" y2="1070"><stop offset="0" stop-color="#C9563E"/><stop offset=".22" stop-color="#FF7F5C"/><stop offset=".5" stop-color="#FF946C"/><stop offset="1" stop-color="#F47855"/></linearGradient>
+    <linearGradient id="f" gradientUnits="userSpaceOnUse" x1="487" y1="389" x2="715" y2="680"><stop offset="0" stop-color="#FBE9DD"/><stop offset=".55" stop-color="#F0D6C8"/><stop offset="1" stop-color="#C79C8E"/></linearGradient>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="1092" height="1092" fill="#81D8D0"/><path fill="url(#u)" d="M1092 250V1092H110L340 960 1030 370Z"/>
+    <path fill="#81D8D0" d="M0 0H1092V250C1090 330 1076 384 1030 410L340 1003C280 1062 200 1088 110 1092H0Z"/>
+    <path fill="url(#f)" d="M1030 410C980 438 900 446 760 426L487 389 440 700C424 810 396 920 340 1003Z"/>
+  </g>
 </svg>

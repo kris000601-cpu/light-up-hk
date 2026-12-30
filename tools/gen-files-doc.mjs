@@ -34,7 +34,8 @@ const NOTES = {
   'public/check/places.html': '地方核對頁（內部，Leaflet + OSM）',
   'public/check/places-data.js': '由 npm run places 生成：地方核對頁數據（約 1.4 MB）',
   'public/check/places-notes.js': '地方核對頁上要 Chris 看的問題',
-  'public/favicon.svg': 'App 圖示原稿（npm run icons 由它生成各尺寸 PNG）',
+  'public/favicon.svg': '瀏覽器分頁的圖示：logo 的手寫簡化版',
+  'design/logo/logo.png': 'App 圖示原稿：蒂芙尼綠的紙掀起一角，露出珊瑚橙（npm run icons 由它生成各尺寸 PNG）',
   'docs/DECISIONS.md': '每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜）',
   'docs/HANDOFF.md': '開工前（2026-11-17）的需求文檔，部分已被取代',
   'docs/ENGINEERING.md': '工程交接文檔（主文件）',
@@ -60,7 +61,7 @@ const NOTES = {
   'tools/decode_echarts_map.py': '解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用',
 }
 for (const f of ['apple-touch-icon-180x180.png', 'favicon.ico', 'maskable-icon-512x512.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-64x64.png'])
-  NOTES['public/' + f] = 'PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成）'
+  NOTES['public/' + f] = 'PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成）'
 // 整個資料夾合併成一行
 const GROUPS = {
   'design/screens/': '最初 6 屏設計截圖（只作結構參考，和風金雲已放棄）',

@@ -65,7 +65,7 @@
 | `npm test` | 自動測試（約 5 秒）：存章、數據庫升級、備份還原、「到了沒有」、朋友功能。`npm run build` 也會跑，不過就不能部署 |
 | `npm run friends` | 朋友功能的本機試用（http://localhost:5174/ ，假 Supabase；`b.localhost:5174` 是另一部手機；`?ua=ios` 假裝 iPhone Safari） |
 | `npm run city` | 3D 版首頁沙盤的數據（地形、樓、樹）→ `public/city/`；原始數據怎樣下載見 `tools/build-dem.mjs` 開頭。**改了要把 `src/city/data.ts` 的 `CITY_V` 加一** |
-| `npm run icons` | 由 `public/favicon.svg` 生成 PWA 圖示 |
+| `npm run icons` | 由 `design/logo/logo.png` 生成 PWA 圖示（瀏覽器分頁的 `public/favicon.svg` 是手寫的簡化版） |
 | `node tools/gen-files-doc.mjs` | 重新生成 `docs/FILES.md` |
 
 `.claude/launch.json` 定義了 `dev`（5173）、`preview`（4173）和 `friends`（5174）三個伺服器，給 Claude 桌面 App 的預覽窗格用。

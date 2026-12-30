@@ -9,7 +9,7 @@
     "build": "node tools/check-spots.mjs && node tools/check-deps.mjs && tsc --noEmit && npm test && vite build && vite build --mode 3d",
     "test": "node --test --test-timeout=60000 \"tests/*.test.mjs\"",
     "preview": "vite preview --host",
-    "icons": "pwa-assets-generator",
+    "icons": "node tools/make-icons.mjs",
     "map": "node tools/build-map.mjs",
     "spots": "node tools/build-spots.mjs",
     "places": "node tools/build-places.mjs",

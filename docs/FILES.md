@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 771 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 772 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -32,7 +32,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `CLAUDE.md` | 12 KB | 70 | 給 AI 助手的項目規則 + 現在的進度（短） |
+| `CLAUDE.md` | 12 KB | 71 | 給 AI 助手的項目規則 + 現在的進度（短） |
 
 ## data/
 
@@ -65,6 +65,7 @@
 | `design/gemini/traced-sheet.png` | 290 KB |  |  |
 | `design/home-renders/*` | 831 KB | 8 個文件 | 首頁設計截圖 |
 | `design/html/*` | 156 KB | 6 個文件 | 最初設計稿的靜態 HTML（可直接打開） |
+| `design/logo/logo.png` | 1.9 MB |  | App 圖示原稿：蒂芙尼綠的紙掀起一角，露出珊瑚橙（npm run icons 由它生成各尺寸 PNG） |
 | `design/m1-home.png` | 278 KB |  | M1 首頁截圖 |
 | `design/pictos-board.svg` | 10 KB | 12 | 8 個通用章面圖案對比板（node tools/picto-board.mjs 生成） |
 | `design/popup/cut.mjs` | 9 KB | 114 | 剪紙：由白底的圖裏把每件東西剪出來 → 輪廓（多邊形）+ 拼成一張貼圖 用法：node design/popup/cut.mjs s005 → tools/.cache/3d/out/{atlas.png, cut.json, _check.jpg} |
@@ -283,9 +284,9 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 69 KB | 96 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 78 KB | 496 | 工程交接文檔（主文件） |
-| `docs/FILES.md` | 68 KB | 684 | 本文件（自動生成） |
+| `docs/DECISIONS.md` | 70 KB | 101 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 79 KB | 496 | 工程交接文檔（主文件） |
+| `docs/FILES.md` | 69 KB | 687 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
 | `docs/PROGRESS.md` | 5 KB | 58 | 開頭一週的進展日誌（2026-11-23 之後停寫） |
@@ -302,7 +303,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `public/apple-touch-icon-180x180.png` | 2 KB |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
+| `public/apple-touch-icon-180x180.png` | 42 KB |  | PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成） |
 | `public/check/data.js` | 94 KB | 3 | 由 npm run spots 生成：景點核對頁數據 |
 | `public/check/index.html` | 8 KB | 143 | 景點核對頁（內部，Leaflet + OSM） |
 | `public/check/notes.js` | 1 KB | 13 | 景點核對頁的說明 / 問題 |
@@ -313,16 +314,16 @@
 | `public/check/share-test.html` | 6 KB | 99 |  |
 | `public/check/try.html` | 2 KB | 44 | 試用入口：先換上最新版，再開試用網址。check/try.html?at=s005 → ../?at=s005 |
 | `public/city/*` | 2.8 MB | 4 個文件 | 3D 版首頁沙盤的數據：地形、樓、樹（npm run city 生成；改了要把 src/city/data.ts 的 CITY_V 加一，model.bin 是 MODEL_V） |
-| `public/favicon.ico` | 854 B |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
-| `public/favicon.svg` | 495 B | 7 | App 圖示原稿（npm run icons 由它生成各尺寸 PNG） |
+| `public/favicon.ico` | 4 KB |  | PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成） |
+| `public/favicon.svg` | 1 KB | 13 | 瀏覽器分頁的圖示：logo 的手寫簡化版 |
 | `public/icon-3d/apple-touch-icon-180x180.png` | 41 KB |  |  |
 | `public/icon-3d/pwa-192x192.png` | 47 KB |  |  |
 | `public/icon-3d/pwa-512x512.png` | 293 KB |  |  |
-| `public/maskable-icon-512x512.png` | 7 KB |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
+| `public/maskable-icon-512x512.png` | 117 KB |  | PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成） |
 | `public/pop/s005/*` | 3.0 MB | 10 個文件 | 堅尼地城海旁立體書上線用的模型和貼圖（由 design/popup/publish.mjs 生成） |
-| `public/pwa-192x192.png` | 2 KB |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
-| `public/pwa-512x512.png` | 6 KB |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
-| `public/pwa-64x64.png` | 709 B |  | PWA / 網頁圖示（npm run icons 由 public/favicon.svg 生成） |
+| `public/pwa-192x192.png` | 47 KB |  | PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成） |
+| `public/pwa-512x512.png` | 117 KB |  | PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成） |
+| `public/pwa-64x64.png` | 6 KB |  | PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成） |
 | `public/share-art/s001-crayon.webp` | 656 KB |  |  |
 | `public/share-art/s001.webp` | 226 KB |  |  |
 | `public/share-art/s002-crayon.webp` | 842 KB |  |  |
@@ -498,12 +499,6 @@
 | `public/share-art/s087-crayon.webp` | 501 KB |  |  |
 | `public/share-art/s087.webp` | 149 KB |  |  |
 
-## （根目錄）
-
-| 文件 | 大小 | 行數 | 用途 |
-|---|---|---|---|
-| `pwa-assets.config.ts` | 484 B | 12 | 執行 npm run icons，由 public/favicon.svg 生成手機需要的各種尺寸圖示 |
-
 ## src/
 
 | 文件 | 大小 | 行數 | 用途 |
@@ -668,8 +663,9 @@
 | `tools/decode_echarts_map.py` | 1 KB | 26 | 解碼 ECharts 的舊區界（生成 hk18-simplified.geojson），已不用 |
 | `tools/find-spots.mjs` | 5 KB | 97 | 景點核對（第一步：找候選） 對 spots.csv 的每個景點，在現有座標附近約 5 公里內，用 OpenStreetMap 的地名搜索（Nominatim）找同名地點， 列出候選（名字、類型、位置、離現有座標多遠），寫到 tools/.cache/spot-candidates.json。 只用來幫 Claude 人手挑選正確的地點，不直接改數據。 |
 | `tools/friends-server.mjs` | 2 KB | 41 | 朋友功能（M5）的本機試用：假 Supabase（真的 Postgres，見 tests/friends-db.mjs）+ 開發伺服器，資料只在記憶體裏，關掉就沒有。   npm run friends        → http://localhost:5174/ ，朋友功能是開着的；http://b.localhost:5174/ 是另一部手機（分開存） |
-| `tools/gen-files-doc.mjs` | 9 KB | 130 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs |
+| `tools/gen-files-doc.mjs` | 9 KB | 131 | 生成 docs/FILES.md：倉庫裏每個受版本控制的文件——大小、行數、用途。 用途優先取下面 NOTES 裏手寫的說明，沒有就取文件開頭的註釋（代碼）、第一個標題（Markdown）、表頭（CSV）。 圖片多的設計資料夾合併成一行。加了或刪了文件就跑：node tools/gen-files-doc.mjs |
 | `tools/get-buildings.mjs` | 2 KB | 11 | 下載沙盤用的樓：地政總署「Building」（輪廓、底高、頂高，DATA.GOV.HK / 空間數據共享平台，免費、註明來源）。 按 OBJECTID 分批讀，斷了可以接着跑；約 100 MB → tools/.cache/city/bld/（不入庫）。之後跑 tools/build-dem.mjs、npm run city |
+| `tools/make-icons.mjs` | 2 KB | 39 | 由 design/logo/logo.png（1092 × 1092，方角，手機自己裁圓角）生成各尺寸圖示：npm run icons 瀏覽器分頁用的 public/favicon.svg 是另外手寫的簡化版（同一個形狀），不由這裏生成 |
 | `tools/make-pop-still.mjs` | 6 KB | 70 | 由真的立體書「拍」一張打開好的樣子（透明底），給印章冊那一頁用；順手做 3D 試用版的 App 圖標。約 20 秒 先開 npm run dev:3d，再：node tools/make-pop-still.mjs <chrome.exe> <放臨時文件的資料夾> [景點編號] 印出來的 still 數字抄進 src/pop/spots.ts（書在圖裏佔哪裏、郵戳四個角落在哪裏） |
 | `tools/make-share-art.mjs` | 13 KB | 244 | 景點插畫邊框（2026-12-15 Chris：用 Gemini 畫一套插畫，邊框體現各景點的元素，中間放相片）。 用法：node tools/make-share-art.mjs（全部重做）；node tools/make-share-art.mjs s002 s002-crayon（只做這幾張，其他照舊） 讀 design/share-art/raw/sNNN.jpg（Gemini 畫的原圖， |
 | `tools/make-test-photo.mjs` | 4 KB | 86 | 做一張帶拍攝時間和 GPS 的測試相（JPEG），試「補錄以前去過的地方」用（不用真的出門拍相）。 用法：node tools/make-test-photo.mjs 輸出.jpg 緯度 經度 "2026:12:11 12:42:58" [誤差米]       緯度寫 none 就做一張沒有位置的相。 |
