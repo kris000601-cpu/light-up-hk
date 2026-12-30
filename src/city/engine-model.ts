@@ -1,6 +1,6 @@
 // 首頁的「白模」：白天整個香港是暖白卡紙砌的建築模型，只有去過的地方是硃砂紅（Chris 2026-12-28 選的樣子）；
 // 夜晚是港片的夜：天全黑，沒去過的地方只有零星的暖黃小燈，去過的地方亮起霓虹的顏色，掛上地名大招牌（2026-12-29 選的 C；樓身的小店招牌 12-30 他嫌醜，全部拿走）。日夜各一套材質（paper.ts、neon.ts），天色最暗那一刻對換。
-// 夜晚要用的東西（石紋、光暈、招牌）第一次入夜才造，白天用的人不佔記憶體。
+// 夜晚要用的東西（光暈、招牌）第一次入夜才造，白天用的人不佔記憶體。
 // 鏡頭、手勢、影子、每一格的次序全部沿用 engine.ts（實景那一份，留着隨時換回去），這裏只換東西、光和顏色。
 import * as THREE from 'three'
 import { CITY_FILES, breathe } from './data'
@@ -47,7 +47,6 @@ export class ModelCity extends City {
   private signs!: PlaceSigns
   private shine = new THREE.Scene()
   private glow!: THREE.WebGLRenderTarget[]
-  private stoneRT!: THREE.WebGLRenderTarget
   private hueRT!: THREE.WebGLRenderTarget
   private glowOld = true
   private beat = 0
@@ -129,7 +128,7 @@ export class ModelCity extends City {
     this.tintRT = new THREE.WebGLRenderTarget(d.idw, d.idh, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
     this.aoRT = new THREE.WebGLRenderTarget(2048, 1501, { depthBuffer: false, format: THREE.RedFormat })
     Object.assign(U, { uFar: { value: 0 }, uTint: { value: null }, uAO: { value: null }, uNew: { value: this.freshTex }, uTop: { value: null },
-      uLamp: { value: 0 }, uStone: { value: null }, uGrad: { value: null }, uPal: { value: null }, uHue: { value: null }, uGlowA: { value: null }, uGlowB: { value: null },
+      uLamp: { value: 0 }, uPal: { value: null }, uHue: { value: null }, uGlowA: { value: null }, uGlowB: { value: null },
       uSignN: { value: 0 }, uSignP: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uSignC: { value: Array.from({ length: MOST }, () => v3(0, 0, 0)) } })
     for (const [k, fs] of Object.entries({ tint: P.TINT_FRAG, ao: P.AO_FRAG, blur: S.BLUR_FRAG, bright: S.BRIGHT_FRAG, final: P.FINAL_PAPER })) this.mats[k] = this.flat(fs)
 
@@ -214,7 +213,7 @@ export class ModelCity extends City {
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.painted = ''
       for (const _ of this.bake());
-      if (this.made) for (const _ of this.carve());
+      if (this.made) this.carve()
     })
   }
 
@@ -249,21 +248,9 @@ export class ModelCity extends City {
     looks.forEach((L, i) => L && pal.set(L.ink.map((v) => v * (L.rural ? 0.62 : 1)), i * 4))
     U.uPal.value = new THREE.DataTexture(pal, 256, 1, THREE.RGBAFormat, THREE.FloatType)
     U.uPal.value.needsUpdate = true
-    // 石紋用的隨機方向
-    let s = 7
-    const grad = new Float32Array(256 * 256 * 2)
-    for (let i = 0; i < grad.length; i += 2) {
-      const a = ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296) * 6.2832
-      grad[i] = Math.cos(a)
-      grad[i + 1] = Math.sin(a)
-    }
-    U.uGrad.value = new THREE.DataTexture(grad, 256, 256, THREE.RGFormat, THREE.FloatType)
-    U.uGrad.value.needsUpdate = true
     this.glow = [0, 1, 2, 3].map((i) => new THREE.WebGLRenderTarget(i < 2 ? 1000 : 500, i < 2 ? 733 : 366, { ...hf, depthBuffer: i === 0 }))
-    this.stoneRT = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 })
     this.hueRT = new THREE.WebGLRenderTarget(1000, 733, { depthBuffer: false })
     this.mats.hue = this.flat(N.HUE_FRAG)
-    this.mats.stone = this.flat(N.STONE_FRAG)
     const lamp = new THREE.Mesh(this.cols, this.mat(N.GLOW_VERT, N.GLOW_FRAG))
     lamp.frustumCulled = false
     this.shine.add(lamp)
@@ -278,28 +265,15 @@ export class ModelCity extends City {
     for (const p of this.dots) p.visible = this.dark
     await breathe()
     if (this.dead) return
-    for (const next of this.carve()) if (next) await breathe()
+    this.carve()
     this.made = true
   }
-  /** 石紋和每一點的燈色（不會變，算一次） */
-  private *carve() {
-    const U = this.U, t = this.stoneRT
-    U.uStone.value = U.uHue.value = null
-    t.scissorTest = true
-    t.texture.generateMipmaps = false
-    for (let i = 0; i < 4; i++) {
-      t.scissor.set(0, i * 256, 1024, 256)
-      if (i === 3) t.texture.generateMipmaps = true
-      this.pass(this.mats.stone, t)
-      yield true
-    }
-    t.scissorTest = false
-    t.scissor.set(0, 0, 1024, 1024)
+  /** 每一點的燈色（不會變，算一次） */
+  private carve() {
+    this.U.uHue.value = null
     this.pass(this.mats.hue, this.hueRT)
-    U.uStone.value = t.texture
-    U.uHue.value = this.hueRT.texture
+    this.U.uHue.value = this.hueRT.texture
     this.glowOld = true
-    yield false
   }
   /** 灑在街上的顏色：由正上方看每座樓放出的光，近的抹一抹、遠的抹得很開 */
   private spill() {
@@ -509,6 +483,6 @@ export class ModelCity extends City {
     super.dispose()
     this.tintRT.dispose()
     this.aoRT.dispose()
-    for (const t of [...(this.glow ?? []), this.stoneRT, this.hueRT]) t?.dispose()
+    for (const t of [...(this.glow ?? []), this.hueRT]) t?.dispose()
   }
 }

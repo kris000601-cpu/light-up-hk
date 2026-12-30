@@ -1,6 +1,6 @@
 // 白模的夜晚：港片的夜（Chris 2026-12-29 選的 C；樓身的小店招牌 12-30 拿走了，只留地名大招牌）。
 // 天和海全黑；沒去過的地方是黑石，樓是月光下的深藍石頭、一格格整齊的窗，零星幾盞暖黃小燈（2026-12-30 選的「燈適中」和樓身「微亮」：有人住，不是廢城；樓不可以全黑，會像蝙蝠）；去過的地方，樓由腳下染上不同的顏色，海面拉出長長的倒影。海會動、船走真的航線（fleet.ts）、山有一點月光：2026-12-30 選的「A 風平浪靜」。
-// 石紋、粗糙度都是為了不像塑膠：均勻的面一打彩色光就廉價。形狀、影子、天光遮擋跟白天（paper.ts）共用。
+// 面上沒有花紋；不像塑膠靠光：由腳下往上淡、每一面深淺不同、只有很淡的反光。形狀、影子、天光遮擋跟白天（paper.ts）共用。
 import { RISE, COMMON } from './shaders'
 import { shared } from './paper'
 
@@ -13,7 +13,7 @@ const vec3 WARM = vec3(1., .66, .34);
 vec3 neonOf(float r) { return r < .28 ? vec3(1., .012, .020) : r < .42 ? vec3(1., .24, .006) : r < .56 ? vec3(1., .02, .32) : r < .70 ? vec3(.012, .30, 1.25) : r < .80 ? vec3(.008, .80, .22) : WARM; }`
 
 const STONE = shared(4) + NEON + /* glsl */ `
-uniform sampler2D uStone, uGlowA, uGlowB, uHue; uniform float uLamp;
+uniform sampler2D uGlowA, uGlowB, uHue; uniform float uLamp;
 uniform vec4 uSignP[8]; uniform vec3 uSignC[8]; uniform int uSignN;
 vec3 fogged(vec3 c, vec3 p) {
   float along = dot(p.xz - uFocus.xz, uLook) / uReach, side = length(p.xz - uFocus.xz) / uReach;
@@ -26,44 +26,26 @@ vec2 lampAt(vec2 xz) {
   if (uWave.w > .5) k *= mix(1., smoothstep(uWave.z, uWave.z - 1.2, distance(xz, uWave.xy)), smoothstep(.3, .7, t.b / max(t.r, .02)));
   return k;
 }
-/** 石：r = 主脈、g = 雲、b = 幼脈、a = 磨得多滑 */
-vec4 stone(vec3 p, vec3 n) {
-  vec3 a = abs(n); vec2 u = a.y > .6 ? p.xz : (a.x > a.z ? p.zy : p.xy) * vec2(1., .8) + vec2(p.y * .35, 0.);
-  vec4 big = texture(uStone, u / 58.), sm = texture(uStone, u * mat2(.8, .6, -.6, .8) / 15.);
-  return vec4(max(big.r, sm.r * .62), big.g * .6 + sm.g * .4, max(big.b * .8, sm.b * .7), sm.a);
-}
-vec3 marble(vec4 t) {
-  vec3 c = mix(vec3(.845, .835, .815), vec3(.945, .935, .915), t.g);
-  c = mix(c, vec3(.27, .285, .32), t.r * .80); return mix(c, vec3(.47, .465, .46), t.b * .42);
-}
-/** 表面的細微起伏：斜光之下才看得出是石 */
-vec3 rough(vec3 n, vec3 p, float k, float lod) {
-  vec3 a = abs(n); vec2 u = (a.y > .6 ? p.xz : a.x > a.z ? p.zy : p.xy) / 5.2; const float e = .004;
-  float h = textureLod(uStone, u, lod).a; vec2 g = vec2(textureLod(uStone, u + vec2(e, 0.), lod).a - h, textureLod(uStone, u + vec2(0., e), lod).a - h) * k;
-  return normalize(n + (a.y > .6 ? vec3(g.x, 0., g.y) : a.x > a.z ? vec3(0., g.y, g.x) : vec3(g.x, g.y, 0.)));
-}
+/** 夜晚所有東西都是同一種乾淨的淺色石：一點花紋都沒有（Chris 2026-12-30：大理石紋打上彩色光「像血管」）。厚重靠光：腳下亮、往上淡，正面側面樓頂深淺不同 */
+const vec3 PLAIN = vec3(.855, .845, .826);
 /** 地名大招牌照在四周的光 */
 vec3 signs(vec3 p, vec3 n) {
   vec3 c = vec3(0.);
   for (int i = 0; i < uSignN; i++) { vec3 l = uSignP[i].xyz - p; l.y -= clamp(l.y, -uSignP[i].w, uSignP[i].w) * .8; float d2 = dot(l, l); if (d2 > 900.) continue; c += uSignC[i] * (max(dot(n, l / sqrt(d2)), 0.) * .85 + .15) / pow(1. + d2 * .085, 1.7) * smoothstep(900., 500., d2); }
   return c;
 }
-/** 光打在石上：很淡的月光、四周的暗光、霓虹灑出來的顏色；最後是打磨過的反光。bump = 表面有多不平：沒有燈照着看不出來，就不算 */
+/** 光打在石上：很淡的月光、四周的暗光、霓虹灑出來的顏色；最後是一點啞光的反光 */
 float gSoft = 0.; vec3 gMoon = vec3(0.);
-vec3 lit(vec4 t, vec3 a, vec3 p, vec3 n, float ao, vec3 neon, float bump) {
+vec3 lit(vec3 a, vec3 p, vec3 n, float ao, vec3 neon) {
   float r = length(p.xz - uFocus.xz) / uReach, pool = mix(.26, 1., exp(-r * r * .5));
   float w = dot(n, uSun), s = w > -.2 ? mix(shadow(p, n), 1., gSoft) : 0.;
   vec3 d = max((vec3(w) + vec3(.21, .185, .17)) / vec3(1.21, 1.185, 1.17), 0.) * mix(s, 1., .05);
   vec3 sky = mix(uBounce * 1.9, uSky, n.y * .5 + .5) * ao * mix(ao, 1., .3);
   vec3 g = textureLod(uGlowA, muv(p.xz + n.xz * 1.6), 0.).rgb * exp(-max(p.y - 3., 0.) * .16) * (n.y > .6 ? .75 : 1.), g2 = textureLod(uGlowB, muv(p.xz + n.xz * 3.), 0.).rgb;
-  vec3 px = fwidth(p); float lod = log2(max(max(px.x, max(px.y, px.z)) * 197., 1.));
-  vec3 spill = neon + g * mix(.55, 1., ao) * .60 + g2 * .07; bool near = dot(spill, vec3(1.)) > .012;
-  for (int i = 0; i < uSignN; i++) if (dot(uSignP[i].xyz - p, uSignP[i].xyz - p) < 260.) near = true;
-  if (near) n = rough(n, p, bump, lod);
-  neon = (spill + signs(p, n)) * uLamp;
+  neon = (neon + g * mix(.55, 1., ao) * .60 + g2 * .07 + signs(p, n)) * uLamp;
   vec3 c = a * (uSunCol * d * pool + gMoon * (max(w, 0.) * s + .20 * ao) + sky * mix(.6, 1., pool) + neon);
   float f = .04 + .96 * pow(1. - max(dot(n, normalize(uEye - p)), 0.), 5.);
-  return c + neon * .35 * f * mix(1.1, .5, t.a) * ao;
+  return c + neon * .28 * f * ao;
 }
 /** 藏在石階邊下面的一條燈管：離牆 o、離這一點 s，照到牆上有多亮 */
 float wash(float s, float o) { return o / (o * o + s * s) * .16 + exp(-s / 1.5) * .20; }`
@@ -103,7 +85,7 @@ in vec3 vP, vN; out vec4 o;
 void main() {
   float lh = ${lh.toFixed(4)} * max(uRise, .01);
   vec3 n = normalize(vN); float side = 1. - step(.5, n.y), hill = smoothstep(.36, .40, vP.y), ao = aoAt(vP.xz + n.xz * .45), f = side < .5 ? 1. : fract((vP.y - .351) / lh), s = (1. - f) * lh;
-  vec2 at = vP.xz - vN.xz * .3, k = lampAt(at); vec4 t = stone(vP, n); vec3 neon = vec3(0.);
+  vec2 at = vP.xz - vN.xz * .3, k = lampAt(at); vec3 neon = vec3(0.);
   if (side > .5) {
     if (hill > .5) { ao = mix(ao, 1., f * .45) * (.80 + .20 * f); if (s < .16) n = normalize(n + vec3(0., 1. - s / .16, 0.)); } else ao *= .75 + .25 * smoothstep(-.4, .35, vP.y);
   }
@@ -113,7 +95,7 @@ void main() {
   // 月光：山越高照得越清楚，每一層的邊勾一條銀線；去過的地方有自己的燈，月光讓開
   float r = length(vP.xz - uFocus.xz) / uReach, high = hill * (.45 + .55 * smoothstep(.6, 9., vP.y)) * (1. - k.x * .75) * mix(.35, 1., exp(-r * r * .16)) * .6 * uLamp;
   gMoon = vec3(.013, .026, .058) * high;
-  vec3 c = lit(t, marble(t), vP, n, ao, neon, .55);
+  vec3 c = lit(PLAIN, vP, n, ao, neon);
   if (side > .5 && hill > .5) { float e = max(fwidth(vP.y), .001), lip = clamp((.07 - s) / e + .5, 0., 1.) * min(1., .16 / e); c += vec3(.050, .085, .150) * high * lip * (.55 + .45 * max(dot(normalize(vN.xz), normalize(uSun.xz)), 0.)); }
   o = vec4(fogged(c, vP), 1.);
 }`
@@ -136,10 +118,10 @@ void main() {
   vec3 face = roof > .5 ? vec3(0., 1., 0.) : e.x < e.z ? vec3(sign(q.x), 0., 0.) : vec3(0., 0., sign(q.z));
   vec3 n = vec3(nl.x * vR.x - nl.z * vR.y, nl.y, nl.x * vR.y + nl.z * vR.x), fn = vec3(face.x * vR.x - face.z * vR.y, face.y, face.x * vR.y + face.z * vR.x);
   float up = clamp(vQ.y / 5., 0., 1.), ao = mix(mix(aoAt(vP.xz + fn.xz * .9), 1., up * .72) * mix(.72, 1., up), 1., roof), hot = vI.x * mix(.62, 1., vI.z);
-  vec4 t = stone(vP + vec3(vI.y * 37., vI.y * 11., vI.y * 23.), fn); vec3 neon = vec3(0.);
+  vec3 neon = vec3(0.);
   // 由腳下往上照，越高越淡：看得出是光打在石上，不是塗了色
   if (hot > .01) neon = neonOf(fract(vI.y * 7.31)) * hot * (roof > .5 ? .07 : exp(-max(vQ.y, 0.) / 2.) * 1.15 + .10) + vec3(1., .80, .60) * hot * (roof > .5 ? .03 : .025);
-  vec3 a = marble(t) * (.94 + .08 * vI.y), c = lit(t, a, vP, n, ao, neon, .45), win = vec3(0.);
+  vec3 a = PLAIN * (.94 + .08 * vI.y), c = lit(a, vP, n, ao, neon), win = vec3(0.);
   if (vI.x < .99) {
     if (roof < .5) { bool sx = e.x < e.z; win = homes(vec2((sx ? q.z : q.x), vQ.y), vec2(sx ? vD.z : vD.x, vD.y), vec2(.40, .38), fract(vI.y * 5.17 + vD.x * 3.1 + (sx ? .37 : 0.) + (sx ? sign(q.x) : sign(q.z)) * .11), mix(.3, 1.7, hash(vec2(vI.y * 313., vD.x * 71.))), wallPx(vP, fn)); }
     c += block(a, n, ao, roof > .5 ? 9. : vQ.y, win) * (1. - vI.x);
@@ -158,8 +140,8 @@ export const MARK_FRAG = COMMON + STONE + HOMES + /* glsl */ `
 in vec3 vP, vN; in float vL, vG; uniform float uFree; out vec4 o;
 void main() {
   vec3 n = normalize(vN); if (dot(n, uEye - vP) < 0.) n = -n;
-  float up = clamp((vP.y - .4) / 6., 0., 1.), ao = mix(aoAt(vP.xz + n.xz * .9), 1., .25 + .7 * up); vec4 t = stone(vP, n);
-  vec3 a = marble(t), c = lit(t, a, vP, n, ao, WARM * 1.2 * vL * (exp(-max(vP.y - .5, 0.) / 7.) * .95 + .14), .3), win = vec3(0.);
+  float up = clamp((vP.y - .4) / 6., 0., 1.), ao = mix(aoAt(vP.xz + n.xz * .9), 1., .25 + .7 * up);
+  vec3 a = PLAIN, c = lit(a, vP, n, ao, WARM * 1.2 * vL * (exp(-max(vP.y - .5, 0.) / 7.) * .95 + .14)), win = vec3(0.);
   if (vG > 1.5 && vG < 2.5 && abs(n.y) < .5 && vL < .99) { vec2 s = normalize(vec2(-n.z, n.x)); win = homes(vec2(dot(vP.xz, s), vP.y), vec2(2000., 100.), vec2(.30, .36), .31, 1.7, wallPx(vP, n)); }
   if (uFree < .5 && vL < .99) c += block(a, n, ao, 9., win) * (1. - vL);
   o = vec4(fogged(c, vP), 1.);
@@ -226,7 +208,7 @@ void main() {
   if (vC.a > 1.5 && abs(n.y) < .6) { float x = abs(n.x) > .9 ? vL.z : vL.x, w = fwidth(x), f = abs(fract(x / .11) - .5) * .11; c = mix(vec3(1., .62, .28) * 1.5, vec3(1., .55, .22) * .25, clamp((f - .040) / max(w, .006) + .5, 0., 1.) * smoothstep(.10, .04, w)) * uLamp; }
   o = vec4(fogged(c, vP), 1.);
 }`
-export const NORTH_FRAG = COMMON + STONE + /* glsl */ `in vec3 vP; out vec4 o; void main() { vec4 t = stone(vP, vec3(0., 1., 0.)); o = vec4(mix(fogged(lit(t, marble(t), vP, vec3(0., 1., 0.), 1., vec3(0.), .5), vP), uFog, .55 + .45 * smoothstep(-300., -430., vP.z)), 1.); }`
+export const NORTH_FRAG = COMMON + STONE + /* glsl */ `in vec3 vP; out vec4 o; void main() { o = vec4(mix(fogged(lit(PLAIN, vP, vec3(0., 1., 0.), 1., vec3(0.)), vP), uFog, .55 + .45 * smoothstep(-300., -430., vP.z)), 1.); }`
 
 /** 一點點路燈：海邊、橋上、船上。遠到不夠一點大就畫一點、收暗些 */
 export const DOT_VERT = COMMON + /* glsl */ `
@@ -262,19 +244,4 @@ export const GLOW_FRAG = /* glsl */ `precision highp float; flat in vec3 vC; out
 export const HUE_FRAG = /* glsl */ `
 precision highp float; precision highp int; uniform sampler2D uId, uPal; uniform vec2 uIdSize; in vec2 vUv; out vec4 o;
 void main() { ivec2 c = ivec2(vUv * uIdSize); vec4 s = vec4(0.); for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) { int id = int(texelFetch(uId, clamp(c + ivec2(i, j), ivec2(0), ivec2(uIdSize) - 1), 0).r * 255. + .5); if (id == 0) continue; float w = exp(-float(i * i + j * j) * .9); s += vec4(texelFetch(uPal, ivec2(id, 0), 0).rgb, 1.) * w; } o = s.a > 0. ? vec4(sqrt(s.rgb / s.a / 1.3), 1.) : vec4(0.); }`
-/** 一塊可以無限重複的大理石：r = 主脈（斜斜地走、時有時無）、g = 雲、b = 幼脈、a = 打磨的深淺。用顯示卡算，手機不用下載也不會卡 */
-export const STONE_FRAG = /* glsl */ `
-precision highp float; precision highp int; uniform sampler2D uGrad; in vec2 vUv; out vec4 o;
-float noise(vec2 p, int P, int k) {
-  ivec2 i = ivec2(floor(p)); vec2 f = p - floor(p), u = f * f * f * (f * (f * 6. - 15.) + 10.); float v[4];
-  for (int c = 0; c < 4; c++) { ivec2 e = ivec2(c & 1, c >> 1), q = (((i + e) % P) + P) % P; v[c] = dot(texelFetch(uGrad, (q + ivec2(k * 17, k * 31)) % 256, 0).rg, f - vec2(e)); }
-  return mix(mix(v[0], v[1], u.x), mix(v[2], v[3], u.x), u.y) * 1.4;
-}
-float fbm(vec2 p, int f, int n, int k) { float r = 0., a = 1., t = 0.; for (int j = 0; j < n; j++) { r += noise(p * float(f), f, k + j) * a; t += a; a *= .5; f *= 2; } return r / t; }
-void main() {
-  vec2 p = vUv, w = vec2(fbm(p, 3, 5, 1), fbm(p, 3, 5, 9)), u = p + w * .20;
-  float m = abs(fbm(u, 2, 4, 20)), keep = clamp(.5 + fbm(p, 3, 2, 30) * 2.2, 0., 1.);
-  float vein = pow(1. - clamp(m * 24., 0., 1.), 1.8) * .95 * keep + exp(-m * 11.) * .26 * keep;
-  float m2 = abs(fbm(p + w.yx * .13, 5, 4, 40)), thin = pow(1. - clamp(m2 * 30., 0., 1.), 1.6) * clamp(.35 + fbm(p, 4, 2, 50) * 2.4, 0., 1.);
-  o = vec4(vein, .5 + fbm(u, 3, 5, 60), thin, .5 + fbm(p, 14, 4, 70) * .9);
-}`
+
