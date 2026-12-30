@@ -146,7 +146,7 @@ export class City {
   protected wave: { t0: number; place: number; reach: number } | null = null
   private raf = 0
   private last = 0
-  private clock = 0
+  protected clock = 0
   private dpr = 0
   protected size = { w: 0, h: 0 }
   protected stale = { cull: true, shadow: true, lit: true }
@@ -842,6 +842,12 @@ export class City {
       }
       this.stale.lit = this.stale.shadow = true
     }
+    this.sail(dt)
+  }
+
+  /** 船 */
+  protected sail(dt: number) {
+    const U = this.U
     for (const [n, b] of this.boats.entries()) {
       b.at = (b.at + (b.speed * dt) / 1000) % (b.len * 2)
       let s = b.at < b.len ? b.at : b.len * 2 - b.at, i = 1

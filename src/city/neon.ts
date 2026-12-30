@@ -1,5 +1,5 @@
 // 白模的夜晚：港片的夜（Chris 2026-12-29 選的 C；樓身的小店招牌 12-30 拿走了，只留地名大招牌）。
-// 天和海全黑；沒去過的地方是黑石，樓上零星幾盞暖黃小燈（2026-12-30 選的「燈適中」：有人住，不是廢城）；去過的地方，樓由腳下染上不同的顏色，海面拉出長長的倒影。
+// 天和海全黑；沒去過的地方是黑石，樓上零星幾盞暖黃小燈（2026-12-30 選的「燈適中」：有人住，不是廢城）；去過的地方，樓由腳下染上不同的顏色，海面拉出長長的倒影。海會動、船走真的航線（fleet.ts）、山有一點月光：2026-12-30 選的「A 風平浪靜」。
 // 石紋、粗糙度都是為了不像塑膠：均勻的面一打彩色光就廉價。形狀、影子、天光遮擋跟白天（paper.ts）共用。
 import { RISE, COMMON } from './shaders'
 import { shared } from './paper'
@@ -49,7 +49,7 @@ vec3 signs(vec3 p, vec3 n) {
   return c;
 }
 /** 光打在石上：很淡的月光、四周的暗光、霓虹灑出來的顏色；最後是打磨過的反光。bump = 表面有多不平：沒有燈照着看不出來，就不算 */
-float gSoft = 0.;
+float gSoft = 0.; vec3 gMoon = vec3(0.);
 vec3 lit(vec4 t, vec3 a, vec3 p, vec3 n, float ao, vec3 neon, float bump) {
   float r = length(p.xz - uFocus.xz) / uReach, pool = mix(.26, 1., exp(-r * r * .5));
   float w = dot(n, uSun), s = w > -.2 ? mix(shadow(p, n), 1., gSoft) : 0.;
@@ -61,7 +61,7 @@ vec3 lit(vec4 t, vec3 a, vec3 p, vec3 n, float ao, vec3 neon, float bump) {
   for (int i = 0; i < uSignN; i++) if (dot(uSignP[i].xyz - p, uSignP[i].xyz - p) < 260.) near = true;
   if (near) n = rough(n, p, bump, lod);
   neon = (spill + signs(p, n)) * uLamp;
-  vec3 c = a * (uSunCol * d * pool + sky * mix(.6, 1., pool) + neon);
+  vec3 c = a * (uSunCol * d * pool + gMoon * (max(w, 0.) * s + .20 * ao) + sky * mix(.6, 1., pool) + neon);
   float f = .04 + .96 * pow(1. - max(dot(n, normalize(uEye - p)), 0.), 5.);
   return c + neon * .35 * f * mix(1.1, .5, t.a) * ao;
 }
@@ -98,7 +98,12 @@ void main() {
   float hot = k.x * mix(.50, 1., k.y) * mix(1., .55, hill);
   if (hot > .01) { vec3 pal = texture(uHue, muv(at)).rgb; neon = pal * pal * 1.3 * hot * (side > .5 ? (hill > .5 ? wash(s, .10) * 1.15 + .05 : wash(.35 - vP.y, .12) * 1.15) : pow(1. - ao, 1.5) * mix(.38, 1.2, hill) + .014); }
   gSoft = .10 * hill * (1. - side);
-  o = vec4(fogged(lit(t, marble(t), vP, n, ao, neon, .55), vP), 1.);
+  // 月光：山越高照得越清楚，每一層的邊勾一條銀線；去過的地方有自己的燈，月光讓開
+  float r = length(vP.xz - uFocus.xz) / uReach, high = hill * (.45 + .55 * smoothstep(.6, 9., vP.y)) * (1. - k.x * .75) * mix(.35, 1., exp(-r * r * .16)) * .6 * uLamp;
+  gMoon = vec3(.013, .026, .058) * high;
+  vec3 c = lit(t, marble(t), vP, n, ao, neon, .55);
+  if (side > .5 && hill > .5) { float e = max(fwidth(vP.y), .001), lip = clamp((.07 - s) / e + .5, 0., 1.) * min(1., .16 / e); c += vec3(.050, .085, .150) * high * lip * (.55 + .45 * max(dot(normalize(vN.xz), normalize(uSun.xz)), 0.)); }
+  o = vec4(fogged(c, vP), 1.);
 }`
 
 export const COL_VERT = COMMON + RISE + /* glsl */ `
@@ -144,17 +149,65 @@ void main() {
   o = vec4(fogged(c, vP), 1.);
 }`
 
-/** 海：一整塊打磨過的黑石，把岸上的光拉成長長一條 */
+/** 海：黑色的水。大小幾層浪順着風慢慢走，每一點按浪面的斜度去找它照見甚麼：岸上的燈被浪拉長、打碎、晃動；
+    月光在浪尖上閃；船走過，把倒影劃開。浪的大小跟着遠近走，拉近拉遠都看得出是水 */
 export const SEA_FRAG = COMMON + STONE + /* glsl */ `
-uniform sampler2D uMirror, uWaves; uniform mat4 uMirrorMat; in vec3 vP; out vec4 o;
+const float WAVE = .06, DEEP = .7, GLINT = .3;   // 浪有多斜、暗處那一點深藍、月光的閃：Chris 2026-12-30 選的「A 風平浪靜」
+uniform sampler2D uMirror, uWaves; uniform mat4 uMirrorMat; uniform vec4 uBoat[8]; uniform vec2 uBoatK[8]; in vec3 vP; out vec4 o;
+/** 一層浪：L = 圖案多大、dir = 往哪邊走。越大的浪走得越快（真的水也是） */
+vec3 layer(vec2 q, float L, vec2 dir) { return texture(uWaves, (q - dir * uTime * .16 * sqrt(L)) / L).xyz * 2. - 1.; }
+vec3 both(vec2 q, float L, float f, vec2 dir) { return mix(layer(q, L, dir), layer(q + 3.7, L * 2., dir), f); }
 void main() {
-  vec2 q = vP.xz; float ao = aoAt(q); ao *= ao; vec3 n = vec3(0., 1., 0.), v = normalize(uEye - vP);
-  vec4 t = texture(uStone, q * mat2(.92, .38, -.38, .92) / 92.), t2 = texture(uStone, q / 31.); float r = length(q - uFocus.xz) / uReach, pool = mix(.3, 1., exp(-r * r * .5));
-  vec3 a = mix(vec3(.020, .021, .025), vec3(.046, .048, .055), t.g * t2.g * 1.6); a = mix(a, vec3(.40, .39, .37), clamp(t.r * t.r * .62 + t2.b * t2.g * .16, 0., 1.) * .22);
-  vec3 c = a * (uSunCol * max(uSun.y, 0.) * pool * 1.15 + uSky * ao + (textureLod(uGlowA, muv(q), 0.).rgb + textureLod(uGlowB, muv(q), 0.).rgb + signs(vP, n)) * .8 * uLamp);
-  vec4 m = uMirrorMat * vec4(vP, 1.); vec2 mq = m.xy / m.w * .5 + .5, j = (texture(uWaves, q * .011).rg - .5) * vec2(.012, .030) + (vec2(t2.a, t2.g) - .5) * .003; vec3 mir = vec3(0.); float wt = 0.;
-  for (int i = 0; i < 7; i++) { float k = float(i) / 6., w = 1. - k * .75; mir += min(textureLod(uMirror, clamp(mq + j * (1. + k) + vec2(0., -(k * k) * .085), .002, .998), 0.).rgb, vec3(4.)) * w; wt += w; }
-  c += mir / wt * clamp((.05 + .95 * pow(1. - max(v.y, 0.), 5.)) * 3.4 + .42, 0., .95);
+  vec2 q = vP.xz; float ao = aoAt(q); vec3 v = normalize(uEye - vP);
+  float z = log2(max(uReach, 9.) * .13), L = exp2(floor(z)), f = smoothstep(0., 1., fract(z));
+  vec3 a = both(q, L, f, vec2(-.86, .50)), b = both(q * mat2(.8, .6, -.6, .8), L * .57, f, vec2(-.98, -.2)), c = both(q * mat2(.6, -.8, .8, .6), L * 3.1, f, vec2(-.7, .71));
+  float gust = .72 + .5 * smoothstep(-.6, .7, c.z);               // 一陣陣的風：有些地方皺、有些地方平
+  vec2 s = (a.xy * .62 + b.xy * .46) * gust + c.xy * .30; float calm = 1.;
+  // 船尾：兩道斜開去的浪，中間一條攪過的水
+  float foam = 0.;
+  for (int i = 0; i < 8; i++) {
+    vec2 r = q - uBoat[i].xy, d = uBoat[i].zw; float K = uBoatK[i].x, len = K * 9.; if (uBoatK[i].y <= 0. || dot(r, r) > len * len) continue;
+    float back = K * .42 - dot(r, d), sd = r.x * d.y - r.y * d.x, side = abs(sd); if (back < 0.) continue;
+    float fade = pow(max(1. - back / len, 0.), 1.5) * uBoatK[i].y, arm = side - back * .30 - K * .10, w = K * (.10 + back / len * .9);
+    float ridge = exp(-arm * arm / (w * w)) * fade; vec2 out2 = normalize(vec2(d.y, -d.x) * sign(sd) - d * .45);
+    s += out2 * ridge * sin((side * .85 + back * .42) * 11. / K) * 1.1;
+    float mid = exp(-side * side / (K * K * (.018 + back / len * .05))) * fade * smoothstep(0., K * .2, back);
+    foam += mid * (.35 + .65 * smoothstep(-.2, .7, b.z + a.x * .5)) + ridge * .55 * smoothstep(-.1, .8, a.z + b.x * .4) * smoothstep(len * .7, 0., back);
+    calm *= 1. - mid * .6;
+  }
+  s *= WAVE * calm; float px = length(fwidth(q)) / L, blurred = smoothstep(.04, .35, px);
+  vec3 n = normalize(vec3(-s.x, 1., -s.y));
+  // 倒影：浪面朝哪裏，就照見哪裏；再沿着望過去的方向散開一點
+  vec2 look = normalize(v.xz); vec3 mir = vec3(0.); float wt = 0., far = max(uReach * .085, 3.), spread = mix(.035, .10, blurred) + WAVE * .16;
+  for (int i = 0; i < 6; i++) {
+    float k = float(i) / 5., w = 1. - k * .72; vec2 e = s * (.55 + k * .9) + look * spread * (k * 1.5 - .25);
+    vec3 r = reflect(-v, normalize(vec3(-e.x, 1., -e.y))); r.y = max(r.y, .05); vec4 m = uMirrorMat * vec4(vP + r * far, 1.);
+    mir += min(textureLod(uMirror, clamp(m.xy / m.w * .5 + .5, .002, .998), 0.).rgb, vec3(5.)) * w; wt += w;
+  }
+  float nv = max(dot(n, v), 0.), fres = .02 + .98 * pow(1. - nv, 5.); vec3 R = reflect(-v, n);
+  vec3 col = mir / wt * clamp(.66 + fres * 3.2, 0., 1.25);
+  // 天：頭頂全黑，貼近天邊有一點深藍；浪面一斜就照見它，暗處的水也看得出在動
+  float up = clamp(R.y, 0., 1.), r0 = length(q - uFocus.xz) / uReach, pool = mix(.30, 1., exp(-r0 * r0 * .5));
+  col += vec3(.010, .026, .052) * DEEP * pow(1. - up, 2.4) * (.35 + fres * 9.) * mix(ao, 1., .35) * pool * (1. - .85 * smoothstep(.5, 2.4, dot(q - uFocus.xz, uLook) / uReach));
+  // 岸上霓虹灑在水面的一層淡光
+  col += (textureLod(uGlowA, muv(q), 0.).rgb * .10 + textureLod(uGlowB, muv(q), 0.).rgb * .05) * uLamp * (.5 + .9 * smoothstep(-.4, .8, a.x + b.y));
+  // 月光：浪尖上細細碎碎的閃
+  vec3 h = normalize(v + uSun), fn = normalize(vec3(-s.x * 1.25 - b.y * .10, 1., -s.y * 1.25 - a.x * .10));
+  float glint = pow(max(dot(n, h), 0.), 60.) * .10 + pow(max(dot(fn, h), 0.), 700.) * 1.9 * (1. - blurred * .8);
+  col += vec3(.62, .78, 1.) * glint * GLINT * pool * mix(shadow(vP, vec3(0., 1., 0.)), 1., .15);
+  col += foam * (vec3(.070, .092, .120) + textureLod(uGlowB, muv(q), 0.).rgb * .6 * uLamp) * mix(1., .55, blurred) * pool;
+  o = vec4(fogged(col, vP), 1.);
+}`
+/** 船：船身照着自己的燈，窗是一排暖黃 */
+export const BOAT_VERT = COMMON + /* glsl */ `
+in vec4 color; out vec3 vP, vN, vL; out vec4 vC;
+void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; vL = position; vC = color; gl_Position = projectionMatrix * viewMatrix * w; }`
+export const BOAT_FRAG = COMMON + STONE + HOME + /* glsl */ `
+in vec3 vP, vN, vL; in vec4 vC; out vec4 o;
+void main() {
+  vec3 n = normalize(vN); if (dot(n, uEye - vP) < 0.) n = -n;
+  vec3 a = vC.rgb, c = a * (uSunCol * (max(dot(n, uSun), 0.) * 2. + .5) + textureLod(uGlowB, muv(vP.xz), 0.).rgb * .5 * uLamp + HOME * uLamp * (.09 + .10 * max(n.y, 0.) + min(vC.a, 1.) * step(vC.a, 1.) * .55));
+  if (vC.a > 1.5 && abs(n.y) < .6) { float x = abs(n.x) > .9 ? vL.z : vL.x, w = fwidth(x), f = abs(fract(x / .11) - .5) * .11; c = mix(vec3(1., .62, .28) * 1.5, vec3(1., .55, .22) * .25, clamp((f - .040) / max(w, .006) + .5, 0., 1.) * smoothstep(.10, .04, w)) * uLamp; }
   o = vec4(fogged(c, vP), 1.);
 }`
 export const NORTH_FRAG = COMMON + STONE + /* glsl */ `in vec3 vP; out vec4 o; void main() { vec4 t = stone(vP, vec3(0., 1., 0.)); o = vec4(mix(fogged(lit(t, marble(t), vP, vec3(0., 1., 0.), 1., vec3(0.), .5), vP), uFog, .55 + .45 * smoothstep(-300., -430., vP.z)), 1.); }`

@@ -7,6 +7,7 @@ import { CITY_FILES, breathe } from './data'
 import { City, HH, HW, type OpenOptions } from './engine'
 import { landmarks } from './landmarks'
 import { keepCity } from './load'
+import { Fleet } from './fleet'
 import { layerAt, loadModel, paperLand, roughHills, type ModelData } from './modelData'
 import * as N from './neon'
 import * as P from './paper'
@@ -56,22 +57,24 @@ export class ModelCity extends City {
   private lamps: number[] = []
   /** 路燈和船上的燈（夜晚才看得見） */
   private dots: THREE.Points[] = []
+  /** 夜晚的船（白天照舊是那幾條） */
+  private fleet?: Fleet
 
   /** 一串小燈，主畫面和倒影各一份；on = 跟着哪隻船走 */
-  private string(pts: number[], size: number, on?: THREE.Object3D) {
+  private string(pts: number[], size: number, on?: THREE.Matrix4, keep = this.dots) {
     const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)).setAttribute('k', new THREE.BufferAttribute(Float32Array.from({ length: pts.length / 3 }, (_, i) => (on ? 1 : 0.45 + 0.55 * ((i * 0.618034) % 1) ** 1.5)), 1)), m = this.mat(N.DOT_VERT, N.DOT_FRAG, { uPxH: { value: 1000 }, uSize: { value: size } })
     Object.assign(m, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor })
     for (const s of [this.main, this.mirror]) {
       const p = new THREE.Points(g, m)
       p.frustumCulled = false
       p.renderOrder = 5
-      if (on) (p.matrixAutoUpdate = p.matrixWorldAutoUpdate = false), (p.matrixWorld = on.matrix)
+      if (on) (p.matrixAutoUpdate = p.matrixWorldAutoUpdate = false), (p.matrixWorld = on)
       p.onBeforeRender = (r) => {
         m.uniforms.uPxH.value = (r.getRenderTarget()?.height ?? 1000) / 2
         m.uniformsNeedUpdate = true
       }
       s.add(p)
-      this.dots.push(p)
+      keep.push(p)
     }
   }
   /** 市區的海邊每隔約五十米一盞路燈（附近沒有樓的岸是郊野，不點） */
@@ -89,13 +92,22 @@ export class ModelCity extends City {
       }
     }
     this.string(out, 0.2)
-    for (const b of this.boats) {
-      const g = (b.m as THREE.Mesh).geometry
-      g.computeBoundingBox()
-      const { min, max } = g.boundingBox!, L = max.x - min.x, deck: number[] = [], hi = Math.min(max.y * 0.62, 0.95)
-      for (let x = -L * 0.36; x <= L * 0.36; x += Math.max(0.24, L / 14)) for (const s of [-1, 1]) for (let y = Math.min(0.24, hi); y <= hi; y += 0.22) deck.push(x, y, s * max.z * 0.92)
-      this.string(deck, 0.12, b.m)
-    }
+    const [F, , , J, C, Y, , Q] = this.boats.map((b) => (b.m as THREE.Mesh).geometry), mat = this.mat(N.BOAT_VERT, N.BOAT_FRAG)
+    this.fleet = new Fleet({ ferry: F, junk: J, cargo: C, yacht: Y, cruise: Q }, (geo, lamps, m) => {
+      const on: THREE.Object3D[] = []
+      for (const s of [this.main, this.mirror]) {
+        const x = new THREE.Mesh(geo, mat)
+        x.frustumCulled = false
+        x.matrixAutoUpdate = x.matrixWorldAutoUpdate = false
+        x.matrixWorld = m
+        s.add(x)
+        on.push(x)
+      }
+      this.string(lamps, 0.13, m, on as THREE.Points[])
+      return on
+    })
+    this.fleet.show(this.dark)
+    for (const b of this.boats) b.m.visible = !this.dark
   }
 
   static override async open(host: HTMLElement, o: OpenOptions) {
@@ -313,6 +325,8 @@ export class ModelCity extends City {
     const s = new THREE.Scene()
     for (const c of this.coats) s.add(new THREE.Mesh(c.m.geometry, on ? c.night : c.day))
     if (on && this.dots[0]) s.add(new THREE.Points(this.dots[0].geometry, this.dots[0].material))
+    const ship = on && (this.fleet?.ships[0].on[0] as THREE.Mesh | undefined)
+    if (ship) s.add(new THREE.Mesh(ship.geometry, ship.material))
     this.r.setRenderTarget(this.tintRT) // 畫進圖裏和直接上畫面是兩個版本，要編譯前者
     const done = this.r.compileAsync(s, new THREE.PerspectiveCamera())
     this.r.setRenderTarget(null)
@@ -433,6 +447,8 @@ export class ModelCity extends City {
       this.dark = dark
       for (const c of this.coats) c.m.material = dark ? c.night : c.day
       for (const p of this.dots) p.visible = dark
+      this.fleet?.show(dark)
+      if (this.fleet) for (const b of this.boats) b.m.visible = !dark
       this.stale.shadow = this.stale.lit = true
       this.seaside = dark ? 0.1 : 0.03
       if (!dark) this.signs?.hide(), (this.boxes = [])
@@ -464,6 +480,11 @@ export class ModelCity extends City {
   override step(dt: number) {
     this.dt = dt
     super.step(dt)
+  }
+  protected override sail(dt: number) {
+    if (!this.dark || !this.fleet) return super.sail(dt)
+    this.fleet.step(dt, this.clock, this.pose.wide, this.pose.x, this.pose.z)
+    this.fleet.wakes(this.U.uBoat.value, this.U.uBoatK.value)
   }
   /** 只有不到兩千根柱，全部畫，不用逐座挑 */
   protected override cull() {}
