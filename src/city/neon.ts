@@ -1,5 +1,5 @@
 // 白模的夜晚：港片的夜（Chris 2026-12-29 選的 C；樓身的小店招牌 12-30 拿走了，只留地名大招牌）。
-// 天和海全黑；沒去過的地方是黑石，樓上零星幾盞暖黃小燈（2026-12-30 選的「燈適中」：有人住，不是廢城）；去過的地方，樓由腳下染上不同的顏色，海面拉出長長的倒影。海會動、船走真的航線（fleet.ts）、山有一點月光：2026-12-30 選的「A 風平浪靜」。
+// 天和海全黑；沒去過的地方是黑石，樓是月光下的深藍石頭、一格格整齊的窗，零星幾盞暖黃小燈（2026-12-30 選的「燈適中」和樓身「微亮」：有人住，不是廢城；樓不可以全黑，會像蝙蝠）；去過的地方，樓由腳下染上不同的顏色，海面拉出長長的倒影。海會動、船走真的航線（fleet.ts）、山有一點月光：2026-12-30 選的「A 風平浪靜」。
 // 石紋、粗糙度都是為了不像塑膠：均勻的面一打彩色光就廉價。形狀、影子、天光遮擋跟白天（paper.ts）共用。
 import { RISE, COMMON } from './shaders'
 import { shared } from './paper'
@@ -69,19 +69,31 @@ vec3 lit(vec4 t, vec3 a, vec3 p, vec3 n, float ao, vec3 neon, float bump) {
 float wash(float s, float o) { return o / (o * o + s * s) * .16 + exp(-s / 1.5) * .20; }`
 
 /** 暖黃小燈的顏色；多少個窗亮着、窗有多亮、路燈有多亮 */
-const HOME = `const vec3 HOME = vec3(1., .50, .17); const float SHARE = .14, WINDOW = 2.9, STREET = 1.9;`
-/** 有人住的窗：只在沒去過的樓上（去過的是霓虹）。每盞大約四分鐘重抽一次，慢慢亮起或熄滅，同一刻只有一兩盞在變。
-    u = 牆上的位置（橫的中間為 0、直的由腳數起）、size = 牆的闊高、cell = 一個窗佔多大、id = 每面牆一個數、much = 這座樓有多少人在家、px = 畫面一點在牆上有多大 */
+const HOME = `const vec3 HOME = vec3(1., .50, .17); const float SHARE = .13, WINDOW = 2.5, STREET = 1.9;`
+/** 沒去過的樓：月光照得見的石樓，牆上一格格整齊的窗，有些亮着。每盞大約四分鐘重抽一次，慢慢亮起或熄滅，同一刻只有一兩盞在變。
+    u = 牆上的位置（橫的中間為 0、直的由腳數起）、size = 牆的闊高、cell = 一個窗佔多大、id = 每面牆一個數、much = 這座樓有多少人在家、px = 畫面一點在牆上有多大
+    回傳 x = 窗裏的燈、y = 這一點有多少是窗玻璃、z = 燈映在窗邊牆上的光 */
 const HOMES = HOME + /* glsl */ `
-float homes(vec2 u, vec2 size, vec2 cell, float id, float much, vec2 px) {
+uniform float uFar;   // 拉到很遠時由 0 去到 1（engine-model.ts）
+const float WALL = .65, GLASS = .5, NEARBY = .45, STREETS = .019;   // 牆有多亮、沒亮燈的窗有多深、燈映在牆上多少、腳下的街燈：Chris 2026-12-30 選的「A 微亮」
+vec3 homes(vec2 u, vec2 size, vec2 cell, float id, float much, vec2 px) {
   vec2 n = max(floor(size / cell), 1.); cell = size / n; vec2 g = vec2(u.x + size.x * .5, u.y) / cell, i = floor(g), f = (fract(g) - .5) * cell;
-  if (i.x < 0. || i.x >= n.x || i.y >= n.y) return 0.;
-  vec2 k = i + floor(id * vec2(911., 577.)); float den = SHARE * much;
+  if (i.x < 0. || i.x >= n.x || i.y >= n.y) return vec3(0.);
+  // 樓梯那一條：每層都有一盞，暗一點，把整座樓的高度串起來
+  float stair = n.x > 2.5 && fract(id * 7.7) < .4 ? 1. - step(.5, abs(i.x - floor(hash(vec2(id * 57.3, 4.1)) * n.x))) : 0.;
+  vec2 k = i + floor(id * vec2(911., 577.)); float den = mix(SHARE * much, .75, stair);
   float t = uTime / 260. + hash(k + 71.3) + 1., e = floor(t);
-  float on = mix(step(1. - den, hash(k + (e - 1.) * 19.7)), step(1. - den, hash(k + e * 19.7)), smoothstep(0., .008, fract(t)));
-  vec2 w = vec2(.088, .10), h = max(w, px * .62), a = clamp((h - abs(f)) / px + .5, 0., 1.);
-  float one = a.x * a.y * pow(w.x * w.y / (h.x * h.y), .55) * on * mix(.45, 1., hash(k + 5.7)), all = den * .72 * w.x * w.y * 4. / (cell.x * cell.y);
-  vec2 r = px / cell; return mix(one, all * .4, smoothstep(.45, .8, max(r.x, r.y))) * WINDOW * uLamp;
+  float on = mix(step(1. - den, hash(k + (e - 1.) * 19.7)), step(1. - den, hash(k + e * 19.7)), smoothstep(0., .008, fract(t))) * mix(mix(.4, 1., hash(k + 5.7)), .20, stair);
+  vec2 w = mix(vec2(.115, .085), vec2(.05, .075), stair), h = max(w, px * .6), a = clamp((h - abs(f)) / px + .5, 0., 1.), r = px / cell;
+  float glass = a.x * a.y * pow(w.x * w.y / (h.x * h.y), .55), avg = w.x * w.y * 4. / (cell.x * cell.y), far = smoothstep(.45, .8, max(r.x, r.y));
+  vec2 q = f / (cell * .5); float halo = max(1. - q.x * q.x, 0.) * max(1. - q.y * q.y, 0.);
+  return vec3(mix(glass * on, SHARE * much * .72 * avg * .4, far) * WINDOW, mix(glass, avg, smoothstep(.3, .6, max(r.x, r.y))), mix(halo * on, SHARE * much * .10, far)) * vec3(uLamp, 1., uLamp);
+}
+/** 牆本身：正面、側面、樓頂深淺不同，一看就是一座樓；腳下有一點街燈的暖光。win = 上面 homes() 的結果 */
+vec3 block(vec3 a, vec3 n, float ao, float foot, vec3 win) {
+  vec2 s = normalize(uSun.xz); float k = dot(n, normalize(vec3(-s.x * .72 - s.y * .7, .42, -s.y * .72 + s.x * .7))) * .5 + .5;
+  vec3 moon = vec3(.0120, .0250, .060) * WALL * (1. - .65 * uFar) * mix(.30, 1., k * k) * mix(ao, 1., .35);
+  return a * (moon * (1. - win.y * GLASS) + vec3(1., .56, .26) * (win.z * NEARBY + exp(-max(foot, 0.) / 1.1) * STREETS)) * uLamp + HOME * win.x;
 }
 /** 牆上橫、直兩個方向，一點各有多大（斜着看的牆，橫的那邊會擠得很窄） */
 vec2 wallPx(vec3 p, vec3 n) { vec2 s = normalize(vec2(-n.z, n.x) + 1e-5); vec3 a = dFdx(p), b = dFdy(p); return vec2(length(vec2(dot(a.xz, s), dot(b.xz, s))), length(vec2(a.y, b.y))) + 1e-4; }`
@@ -127,8 +139,11 @@ void main() {
   vec4 t = stone(vP + vec3(vI.y * 37., vI.y * 11., vI.y * 23.), fn); vec3 neon = vec3(0.);
   // 由腳下往上照，越高越淡：看得出是光打在石上，不是塗了色
   if (hot > .01) neon = neonOf(fract(vI.y * 7.31)) * hot * (roof > .5 ? .07 : exp(-max(vQ.y, 0.) / 2.) * 1.15 + .10) + vec3(1., .80, .60) * hot * (roof > .5 ? .03 : .025);
-  vec3 c = lit(t, marble(t) * (.94 + .08 * vI.y), vP, n, ao, neon, .45);
-  if (roof < .5 && vI.x < .99) { bool sx = e.x < e.z; c += HOME * (1. - vI.x) * homes(vec2((sx ? q.z : q.x), vQ.y), vec2(sx ? vD.z : vD.x, vD.y), vec2(.40, .42), fract(vI.y * 5.17 + vD.x * 3.1 + (sx ? .37 : 0.) + (sx ? sign(q.x) : sign(q.z)) * .11), mix(.3, 1.7, hash(vec2(vI.y * 313., vD.x * 71.))), wallPx(vP, fn)); }
+  vec3 a = marble(t) * (.94 + .08 * vI.y), c = lit(t, a, vP, n, ao, neon, .45), win = vec3(0.);
+  if (vI.x < .99) {
+    if (roof < .5) { bool sx = e.x < e.z; win = homes(vec2((sx ? q.z : q.x), vQ.y), vec2(sx ? vD.z : vD.x, vD.y), vec2(.40, .38), fract(vI.y * 5.17 + vD.x * 3.1 + (sx ? .37 : 0.) + (sx ? sign(q.x) : sign(q.z)) * .11), mix(.3, 1.7, hash(vec2(vI.y * 313., vD.x * 71.))), wallPx(vP, fn)); }
+    c += block(a, n, ao, roof > .5 ? 9. : vQ.y, win) * (1. - vI.x);
+  }
   o = vec4(fogged(c, vP), 1.);
 }`
 
@@ -140,12 +155,13 @@ void main() {
   vN = mat3(modelMatrix) * normal; vL = uFree > .5 ? 0. : placeLit(place, w.xz); vG = uFree > .5 ? 0. : color.a; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`
 export const MARK_FRAG = COMMON + STONE + HOMES + /* glsl */ `
-in vec3 vP, vN; in float vL, vG; out vec4 o;
+in vec3 vP, vN; in float vL, vG; uniform float uFree; out vec4 o;
 void main() {
   vec3 n = normalize(vN); if (dot(n, uEye - vP) < 0.) n = -n;
   float up = clamp((vP.y - .4) / 6., 0., 1.), ao = mix(aoAt(vP.xz + n.xz * .9), 1., .25 + .7 * up); vec4 t = stone(vP, n);
-  vec3 c = lit(t, marble(t), vP, n, ao, WARM * 1.2 * vL * (exp(-max(vP.y - .5, 0.) / 7.) * .95 + .14), .3);
-  if (vG > 1.5 && vG < 2.5 && abs(n.y) < .5 && vL < .99) { vec2 s = normalize(vec2(-n.z, n.x)); c += HOME * (1. - vL) * homes(vec2(dot(vP.xz, s), vP.y), vec2(2000., 100.), vec2(.30, .36), .31, 1.7, wallPx(vP, n)); }
+  vec3 a = marble(t), c = lit(t, a, vP, n, ao, WARM * 1.2 * vL * (exp(-max(vP.y - .5, 0.) / 7.) * .95 + .14), .3), win = vec3(0.);
+  if (vG > 1.5 && vG < 2.5 && abs(n.y) < .5 && vL < .99) { vec2 s = normalize(vec2(-n.z, n.x)); win = homes(vec2(dot(vP.xz, s), vP.y), vec2(2000., 100.), vec2(.30, .36), .31, 1.7, wallPx(vP, n)); }
+  if (uFree < .5 && vL < .99) c += block(a, n, ao, 9., win) * (1. - vL);
   o = vec4(fogged(c, vP), 1.);
 }`
 

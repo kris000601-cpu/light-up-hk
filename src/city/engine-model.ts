@@ -128,7 +128,7 @@ export class ModelCity extends City {
     this.freshTex.needsUpdate = true
     this.tintRT = new THREE.WebGLRenderTarget(d.idw, d.idh, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
     this.aoRT = new THREE.WebGLRenderTarget(2048, 1501, { depthBuffer: false, format: THREE.RedFormat })
-    Object.assign(U, { uTint: { value: null }, uAO: { value: null }, uNew: { value: this.freshTex }, uTop: { value: null },
+    Object.assign(U, { uFar: { value: 0 }, uTint: { value: null }, uAO: { value: null }, uNew: { value: this.freshTex }, uTop: { value: null },
       uLamp: { value: 0 }, uStone: { value: null }, uGrad: { value: null }, uPal: { value: null }, uHue: { value: null }, uGlowA: { value: null }, uGlowB: { value: null },
       uSignN: { value: 0 }, uSignP: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uSignC: { value: Array.from({ length: MOST }, () => v3(0, 0, 0)) } })
     for (const [k, fs] of Object.entries({ tint: P.TINT_FRAG, ao: P.AO_FRAG, blur: S.BLUR_FRAG, bright: S.BRIGHT_FRAG, final: P.FINAL_PAPER })) this.mats[k] = this.flat(fs)
@@ -439,7 +439,9 @@ export class ModelCity extends City {
     U.uLamp.value = smooth(Math.max(0, n * 2 - 1))
     this.shineFrom(dark ? NIGHT.sun : DAY.sun)
     // 拉到很遠：沒去過的地方佔滿畫面，月光再收一點，天地仍然是黑的
-    mix('sunCol', 'uSunCol').multiplyScalar(n < 0.5 ? 1 - dim : (n * 2 - 1) * (1 - 0.5 * smooth(Math.min(1, Math.max(0, (this.pose.wide - 140) / 260)))))
+    const off = smooth(Math.min(1, Math.max(0, (this.pose.wide - 140) / 260)))
+    mix('sunCol', 'uSunCol').multiplyScalar(n < 0.5 ? 1 - dim : (n * 2 - 1) * (1 - 0.5 * off))
+    U.uFar.value = off
     mix('sky', 'uSky')
     mix('bounce', 'uBounce')
     for (const u of ['uFog', 'uHaze', 'uPaper']) mix('fog', u)
