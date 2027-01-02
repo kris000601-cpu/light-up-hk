@@ -6,7 +6,9 @@ import { BASE, H, MU, W, ZB, ZT } from './scale'
 export const CITY_V = 1
 /** 白模那一份（model.bin）自己數 */
 export const MODEL_V = 1
-export const cityUrl = (f: string) => `${import.meta.env.BASE_URL}city/${f}?v=${f === 'model.bin' ? MODEL_V : CITY_V}`
+/** 18 塊紙（pieces.bin，tools/build-pieces.mjs）自己數 */
+export const PIECES_V = 1
+export const cityUrl = (f: string) => `${import.meta.env.BASE_URL}city/${f}?v=${f === 'model.bin' ? MODEL_V : f === 'pieces.bin' ? PIECES_V : CITY_V}`
 
 type Arr = Uint8Array | Uint16Array
 export interface Head {
@@ -14,6 +16,9 @@ export interface Head {
   idw: number
   idh: number
   places: string[]
+  /** 18 塊紙：前面幾塊是區（其餘是地方）、每區有幾個地方 */
+  slabs?: number
+  districts?: number[]
   /** 白模：每層卡紙多厚 */
   lh?: number
   sec: Record<string, [string, number, number]>
@@ -95,7 +100,7 @@ export function northOf({ u16, f32 }: Pack) {
 }
 
 /** 兩個樣子的首頁用到的全部檔案：一次過存好，換來換去、沒網絡都打得開 */
-export const CITY_FILES = ['model.bin', 'city.bin', 'relief.webp', 'mask.webp'].map(cityUrl)
+export const CITY_FILES = ['model.bin', 'pieces.bin', 'city.bin', 'relief.webp', 'mask.webp'].map(cityUrl)
 
 /** 讓一讓畫面：重活分段做，波紋不會停住 */
 export const breathe = () => new Promise<void>((r) => setTimeout(r, 0))

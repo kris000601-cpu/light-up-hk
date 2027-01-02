@@ -7,6 +7,8 @@ export const ZT = 2.3
 export const ZB = 3.0
 /** 陸地比海面高多少 */
 export const BASE = 0.35
+/** 白模的白天拉到最遠：全港 18 塊紙，北面向上，剛好入鏡 */
+export const FAR = { x: -4, z: 168, wide: 1060, az: 0, tilt: 0.1 }
 export const W = hk.width
 export const H = hk.height
 const P = hk.proj

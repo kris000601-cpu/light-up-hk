@@ -81,6 +81,33 @@ export async function paperLand({ layers, xz, lh }: ModelData) {
   return { pos: pos.slice(0, n * 3), nrm: nrm.slice(0, n * 4), index: Uint32Array.from(idx) }
 }
 
+/** 18 塊紙：每點 own = [0 = 一區 / 1 = 一個地方, 編號]；高度在著色器裏算（去過的升高），y 只分頂 1、底 0 */
+export async function loadPieces(index: (place: string) => number) {
+  const { head, u8, u16 } = await unpack('pieces.bin'), x = undelta(u16('x')), y = undelta(u16('y')), ow = u8('ow'), pr = u16('pr'), rn = u16('rn')
+  const pos: number[] = [], nrm: number[] = [], own: number[] = [], idx: number[] = []
+  let r = 0, at = 0, kind = 0, who = 0
+  const vert = (p: Vector2, top: number, nx: number, ny: number, nz: number) => (pos.push(p.x, top, p.y), nrm.push(nx * 127, ny * 127, nz * 127, 0), own.push(kind, who), pos.length / 3 - 1)
+  for (let b = 0; b < pr.length; b++) {
+    kind = b < head.slabs! ? 0 : 1
+    who = kind ? index(head.places[ow[b]]) : ow[b]
+    const rings = Array.from({ length: pr[b] }, () => Array.from({ length: rn[r++] }, () => new Vector2(x[at] / 64 - W / 2, y[at++] / 64 - H / 2))), [face, ...holes] = rings, from = pos.length / 3
+    for (const p of rings.flat()) vert(p, 1, 0, 1, 0)
+    for (const t of ShapeUtils.triangulateShape(face, holes)) idx.push(from + t[0], from + t[1], from + t[2])
+    for (const [h, ring] of rings.entries()) {
+      const s = ShapeUtils.area(ring) > 0 === !h ? 1 : -1
+      for (const [i, a] of ring.entries()) {
+        const c = ring[(i + 1) % ring.length], l = Math.hypot(c.x - a.x, c.y - a.y) || 1, nx = ((c.y - a.y) / l) * s, nz = (-(c.x - a.x) / l) * s
+        const q = [vert(a, 1, nx, 0, nz), vert(a, 0, nx, 0, nz), vert(c, 0, nx, 0, nz), vert(c, 1, nx, 0, nz)]
+        idx.push(q[0], q[1], q[2], q[0], q[2], q[3])
+      }
+    }
+    if (b % 40 === 39) await breathe()
+  }
+  let n = 0
+  const districts = head.districts!.map((k) => head.places.slice(n, (n += k)).map(index))
+  return { pos: Float32Array.from(pos), nrm: Int8Array.from(nrm), own: Float32Array.from(own), index: Uint32Array.from(idx), districts }
+}
+
 /** 某一點在第幾層（海 = -1）：由上往下找第一層蓋得住它的 */
 export function layerAt({ layers, xz }: ModelData, x: number, z: number) {
   for (let l = layers.length - 1; l >= 0; l--) {

@@ -297,6 +297,14 @@
   opacity: 0;
   pointer-events: none;
 }
+/* 看着 18 塊紙、或者正在飛下去：只留圓點 */
+.city-view[data-far] .cpin,
+.city-view[data-far] .cleg,
+.city-view[data-far] .cat,
+.city.st-done .city-view[data-far] ~ .city-foot {
+  opacity: 0;
+  pointer-events: none;
+}
 .cpin .rs {
   left: var(--dx, 0);
   bottom: var(--h, 26px);

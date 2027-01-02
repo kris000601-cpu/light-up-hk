@@ -14,7 +14,7 @@ const NEW_LO = c3(0xc23a2b), NEW_HI = c3(0xcc4c3a), OLD_LO = c3(0xf5e6dc), OLD_H
 /** 日夜共用：影子、天光遮擋（uAO：載入時由正上方算好，見 engine-model 的 bake）、哪裏去過（uTint：見 TINT_FRAG） */
 /** taps = 影子邊取幾點：夜晚的月光很淡，取少一些就夠 */
 export const shared = (taps: number) => /* glsl */ `
-uniform sampler2D uAO, uTint; uniform vec4 uWave;
+uniform sampler2D uAO, uAOP, uTint; uniform vec4 uWave; uniform float uMorph;
 const vec2 DISK[12] = vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
 float shadow(vec3 p, vec3 n) {
   vec4 q = uShadowMat * vec4(p + n * .10, 1.);
@@ -26,7 +26,11 @@ float shadow(vec3 p, vec3 n) {
   return mix(1., s / ${taps}., smoothstep(.002, .05, min(e.x, e.y)));
 }
 vec2 muv(vec2 xz) { return clamp(mapUv(xz), .001, .999); }
-float aoAt(vec2 xz) { vec2 u = muv(xz); return mix(1., texture(uAO, vec2(u.x, 1. - u.y)).r, uRise * uRise); }`
+/** 18 塊紙（uAOP）和城市（uAO）各有一張，飛下去時慢慢換過去 */
+float aoAt(vec2 xz) {
+  vec2 u = muv(xz), m = mapUv(xz), e = min(m, 1. - m); u.y = 1. - u.y; float k = smoothstep(0., .03, min(e.x, e.y));
+  return mix(mix(1., texture(uAOP, u).r, k), mix(1., texture(uAO, u).r, uRise * uRise * k), smoothstep(.15, .8, uMorph));
+}`
 
 /** 白天的光、影、紙 */
 const PAPER = shared(12) + /* glsl */ `
@@ -48,7 +52,7 @@ vec2 inkAt(vec2 xz) {
 }
 float gSoft = 0.;
 vec3 paper(vec3 a, vec3 p, vec3 n, float ao) {
-  float d = max(dot(n, uSun), 0.), s = d > 0. ? mix(shadow(p, n), 1., gSoft) : 0.;
+  float d = max(dot(n, uSun), 0.), s = d > 0. ? mix(shadow(p, n), 1., max(gSoft, .42 * smoothstep(500., 900., uReach))) : 0.;
   vec3 sky = mix(uBounce, uSky, n.y * .5 + .5) * mix(ao, ao * ao, .5);
   // 紅的樓把一點紅映到旁邊的白紙上
   float r = near(p.xz + n.xz * .6);
@@ -61,8 +65,8 @@ vec3 landCol(vec2 at, float y, out vec2 k) {
 }`
 
 export const LAND_VERT = COMMON + /* glsl */ `
-in vec4 nrm; out vec3 vP, vN;
-void main() { vP = position; vP.y = min(vP.y, .35) + max(vP.y - .35, 0.) * uRise; vN = nrm.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`
+in vec4 nrm; out vec3 vP, vN; uniform float uDip;
+void main() { vP = position; vP.y = min(vP.y, .35) + max(vP.y - .35, 0.) * uRise + uDip; vN = nrm.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`
 export const landFrag = (lh: number) => COMMON + PAPER + /* glsl */ `
 in vec3 vP, vN; out vec4 o;
 void main() {
@@ -78,11 +82,11 @@ void main() {
 
 /** 樓：一根根素方柱。iA = x、底、z、方向；iB = 闊、高、深、地方；iC = 隨機數 */
 export const COL_VERT = COMMON + RISE + /* glsl */ `
-in vec4 iA, iB; in float iC; out vec3 vP, vN, vE; flat out vec3 vI;
+in vec4 iA, iB; in float iC; out vec3 vP, vN, vE; flat out vec3 vI; uniform float uDip;
 void main() {
   float c = cos(iA.w), s = sin(iA.w), h = iB.y * max(grow(iA.xz) * wavePop(iB.w, iA.xz), .001);
   vec3 q = vec3(position.x * iB.x, position.y * h - (position.y < .01 ? .3 : 0.), position.z * iB.z), n = normal;
-  vP = vec3(iA.x + q.x * c - q.z * s, .35 + (iA.y - .35) * uRise + q.y, iA.z + q.x * s + q.z * c); vN = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
+  vP = vec3(iA.x + q.x * c - q.z * s, .35 + (iA.y - .35) * uRise + q.y + uDip, iA.z + q.x * s + q.z * c); vN = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
   vE = vec3(abs(n.x) > .5 ? q.z : q.x, q.y, abs(n.x) > .5 ? iB.z : iB.x); vI = vec3(placeLit(iB.w, iA.xz), iC, h);
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`
@@ -100,10 +104,10 @@ void main() {
 
 /** 地標、橋、船：同一種紙，沒有顏色和窗 */
 export const MARK_VERT = COMMON + RISE + /* glsl */ `
-in float place; uniform float uFree; out vec3 vP, vN; out float vL;
+in float place; uniform float uFree, uDip, uMorph; out vec3 vP, vN; out float vL;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz;
-  if (uFree < .5) vP.y = .35 + (vP.y - .35) * clamp(grow(w.xz), 0., 1.2);
+  vec4 w = modelMatrix * vec4(position * mix(1., smoothstep(.55, .95, uMorph), uFree), 1.); vP = w.xyz;
+  if (uFree < .5) vP.y = .35 + (vP.y - .35) * clamp(grow(w.xz), 0., 1.2) + uDip;
   vN = mat3(modelMatrix) * normal; vL = uFree > .5 ? 0. : placeLit(place, w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`
 export const MARK_FRAG = COMMON + PAPER + /* glsl */ `
@@ -132,13 +136,14 @@ vec3 sheet(vec2 q, float D) {
 }
 vec3 tier(vec3 a, vec2 q, float D, vec3 p, float ao) {
   float near = smoothstep(80., 28., uReach);
+  float calm = 1. - .62 * smoothstep(300., 800., uReach); // 拉到最遠：浪淡一點，不跟 18 塊紙搶
   vec3 t = sheet(q, D); float e = fwidth(q.y / D) + .001, far = smoothstep(.5, .15, e);
   float under = exp(-max(t.x, 0.) / (mix(.075, .05, near) + e * .5)), lip = smoothstep(.07 + e, .02, t.y);
   vec3 c = paper(a * (1. - .05 * smoothstep(0., 1., t.y)), p, vec3(0., 1., 0.), ao);
-  return mix(c, a * uSky * 1.4, under * mix(.85, .6, near) * far) * (1. + lip * .045 * far);
+  return mix(c, a * uSky * 1.4, under * mix(.85, .6, near) * far * calm) * (1. + lip * .045 * far * calm);
 }
 void main() {
-  vec2 q = vP.xz; float ao = aoAt(q); ao *= ao;
+  vec2 q = vP.xz; float ao = aoAt(q); ao *= ao; ao = max(ao, .62 * smoothstep(300., 700., uReach));
   // 船尾：兩條細細的浪斜開去，中間一條攪過的水
   float foam = 0., dip = 0.;
   for (int i = 0; i < 8; i++) {
@@ -156,11 +161,31 @@ void main() {
 }`
 /** 船的影子：順着陽光把整條船壓平在海面上 */
 export const SHADE_VERT = COMMON + /* glsl */ `
-out vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - uSun * max(w.y + .3, 0.) / uSun.y; vP.y = -.298; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`
+uniform float uMorph; out vec3 vP; void main() { vec4 w = modelMatrix * vec4(position * smoothstep(.55, .95, uMorph), 1.); vP = w.xyz - uSun * max(w.y + .3, 0.) / uSun.y; vP.y = -.298; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`
 export const SHADE_FRAG = COMMON + PAPER + /* glsl */ `in vec3 vP; out vec4 o; void main() { o = vec4(fogged(${SEA} * uSky * 1.12, vP), 1.); }`
 /** 深圳那邊：淡淡一片，沒入霧裏 */
-export const NORTH_FRAG = COMMON + PAPER + /* glsl */ `in vec3 vP; out vec4 o; void main() { o = vec4(fogged(mix(paper(${LAND}, vP, vec3(0., 1., 0.), 1.), uFog, .3), vP), 1.); }`
+export const NORTH_FRAG = COMMON + PAPER + /* glsl */ `in vec3 vP; out vec4 o; void main() { o = vec4(fogged(mix(paper(${LAND}, vP, vec3(0., 1., 0.), 1.), uFog, .3), vP), smoothstep(.6, .95, uMorph)); }`
 export const SKY_FRAG = /* glsl */ `precision highp float; uniform vec3 uFog; out vec4 o; void main() { o = vec4(uFog, 1.); }`
+
+/** 一打開的 18 塊紙（Chris 2027-01-02 定）：沒去過的區白、去過的淺紅升高一點，真正去過的地方是上面一片硃砂紅。
+ * uMorph 0 = 18 塊紙，1 = 城市：紙沉下去，底下的山和樓升上來，顏色先換成地面的顏色才碰到 */
+export const PIECE_VERT = COMMON + /* glsl */ `
+in vec4 nrm; in vec2 own; out vec3 vP, vN; flat out float vT; uniform float uMorph; uniform sampler2D uPlace, uDist;
+void main() {
+  ivec2 at = ivec2(int(own.y + .5), 0); float y = -1.2, lit = own.x > .5 ? texelFetch(uPlace, at, 0).r : 0.;
+  if (own.x < .5) { vec2 d = texelFetch(uDist, at, 0).rg; vT = d.g > .5 ? 2. : step(.01, d.r); if (position.y > .5) y = 6. + 2.2 * d.r; }
+  else { vT = 2.; if (lit > .01) y = 8. + position.y * 1.8 * lit; }
+  if (y > 0.) y = mix(y, -.9, smoothstep(.1, .72, uMorph));
+  vP = vec3(position.x, y, position.z); vN = nrm.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+}`
+export const PIECE_FRAG = COMMON + PAPER + /* glsl */ `
+in vec3 vP, vN; flat in float vT; out vec4 o;
+void main() {
+  vec3 n = normalize(vN); float roof = step(.5, n.y), ao = mix(aoAt(vP.xz + n.xz * 1.4) * (.8 + .2 * smoothstep(-.3, 7., vP.y)), aoAt(vP.xz), roof); ao = max(ao, mix(.8, .9, roof)); vec2 k;
+  vec3 a = vT > 1.5 ? ${c3(0xcb4433)} : vT > .5 ? ${c3(0xf4cfc2)} : ${c3(0xfffdf8)};
+  a = mix(a, landCol(vP.xz, 1., k), vT > 1.5 ? smoothstep(.3, .68, uMorph) : smoothstep(.06, .34, uMorph));
+  o = vec4(fogged(paper(a, vP, n, ao), vP), 1.);
+}`
 
 /** 由正上方看下去的高度（海面 = 0） */
 export const TOP_FRAG = /* glsl */ `precision highp float; in vec3 vP; out vec4 o; void main() { o = vec4(max(vP.y + .3, 0.), 0., 0., 1.); }`

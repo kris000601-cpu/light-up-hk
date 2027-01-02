@@ -18,7 +18,7 @@ import { StampPage } from '../components/StampPage'
 import { BrowserWarnSheet, mustInstallToStamp } from '../components/BrowserWarn'
 import type { City } from '../city/engine'
 import { openCity } from '../city/load'
-import { H, W, toXZ } from '../city/scale'
+import { FAR, H, W, toXZ } from '../city/scale'
 import { MOCK, useLocateSession, type Basis } from './here/session'
 import { AT_FONT, TextSeal, centerAt } from './here/seals'
 import { clock, dist, errorText } from './here/text'
@@ -26,6 +26,10 @@ import './city.css'
 
 /** 一打開看到的：由九龍隔着維港看港島，山在樓後面（由南面看會給港島的山擋住，Chris 2026-12-30） */
 const START = { x: 34, z: 112, wide: 104, az: Math.PI - 0.05, tilt: 0 }
+/** 白模的白天一打開：全港 18 塊紙，一眼看清去過哪一區（Chris 2027-01-02）（FAR）。紅點在地圖下面的海上，不擋着 */
+const FAR_DOT: [number, number] = [-4, 656]
+/** 由 18 塊紙飛到你身邊要多久 */
+const DIVE = 3700
 /** 還沒蓋過章：紅點在維港中間（波紋躺在水面上） */
 const HARBOUR = { lat: 22.2943, lng: 114.1525 }
 const reduced = () => MOCK || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
@@ -138,7 +142,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     const old = city.current
     if (!wanted || (old && born.current === style)) return
     // 在「我的」換了樣子：舊的收起，新的停在同一個位置，兩邊好比較
-    const from = old && born.current, pose = old ? { ...old.pose } : START
+    const from = old && born.current, far = style === 'model' && !currentNight(), keep = old && { ...old.pose }, pose = keep && (far || keep.wide < 700) ? keep : far ? FAR : START
     old?.dispose()
     city.current = null
     setUp(false)
@@ -147,7 +151,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
       .then((c) => {
         if (dead) return c.dispose()
         // 上次蓋章的地方不在維港一帶：由沒有山擋着的那一邊看它
-        const s = old ? null : lastAt.current, at = s && toXZ(s.lat, s.lng)
+        const s = old || far ? null : lastAt.current, at = s && toXZ(s.lat, s.lng)
         if (at && !harbour(at)) {
           const az = c.openSide([at], 90, START.az)
           c.flyTo({ ...ahead(at, 90, az), az }, 0)
@@ -192,27 +196,46 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
     const t = setTimeout(() => c.sleep(), covered ? 500 : 0)
     return () => clearTimeout(t)
   }, [active, covered, up])
-  useEffect(() => city.current?.setNight(night, reduced()), [night, up])
+  const wasNight = useRef(night), kRef = useRef(k)
+  kRef.current = k
+  useEffect(() => {
+    const c = city.current, far = c?.far
+    c?.setNight(night, reduced())
+    // 18 塊紙只有白天有：入夜就回到維港
+    if (far && night) c?.flyTo(START, 0)
+    // 天亮了再打開、手上沒有結果：由 18 塊紙開始
+    if (c && wasNight.current && !night && model && kRef.current === 'idle') c.flyTo(FAR, 0)
+    wasNight.current = night
+  }, [night, up, model])
   useEffect(() => {
     if (!covered) city.current?.setFresh(fresh)
   }, [fresh, up, covered])
   // 蓋章頁開着時先不變：回來才在他眼前長出來
   const painted = useRef<Set<string>>(new Set())
+  const landAt = useRef(0) // 正在飛下去：幾時到
+  const [landed, setLanded] = useState(0)
   useEffect(() => {
     if (covered) return
+    const left = landAt.current - performance.now()
+    if (left > 0) {
+      const t = setTimeout(() => setLanded((n) => n + 1), left)
+      return () => clearTimeout(t)
+    }
     const c = city.current, fresh = [...shown].filter((p) => !painted.current.has(p))
     // 只是走到這裏就亮了的地方：由腳下漫開
     if (c && up && spotXZ && fresh.length === 1 && painted.current.size) c.bloom(fresh[0], spotXZ[0], spotXZ[1])
     c?.setLit(shown)
     if (up) painted.current = shown
-  }, [shown, up, covered, spotXZ])
+  }, [shown, up, covered, spotXZ, landed])
 
   // 讀到位置：飛過去，轉到沒有山擋着的那一邊。看得見最近的三四個景點那麼遠
   const goThere = useCallback((me: [number, number], around: RadarSpot[]) => {
-    const c = city.current, ms = reduced() ? 0 : 1700
+    const c = city.current
     if (!c) return
+    const ms = reduced() ? 0 : c.far ? DIVE : 1700
     // 人在外地：沙盤不動，紅點貼着邊
-    if (Math.abs(me[0]) > W / 2 || Math.abs(me[1]) > H / 2) return c.flyTo(START, ms)
+    if (Math.abs(me[0]) > W / 2 || Math.abs(me[1]) > H / 2) return c.far ? undefined : c.flyTo(START, ms)
+    if (c.far) landAt.current = performance.now() + ms
     const near = around.map((x) => toXZ(x.spot.lat, x.spot.lng)), az = c.openSide([me, ...near.slice(0, NAMES)], frame(me, near, START.az).wide, START.az)
     c.flyTo({ ...frame(me, near, az), az }, ms)
   }, [])
@@ -290,19 +313,26 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
   const slide = useRef(-0.25)
   const pinsOnRef = useRef(false)
   const home = lastAt.current ?? HARBOUR
-  const anchor = spotXZ ?? toXZ(home.lat, home.lng)
-  const scene = useRef({ anchor, pins, at, k, growing, sel, live })
-  scene.current = { anchor, pins, at, k, growing, sel, live }
+  const around = toXZ(home.lat, home.lng)
+  const from = useRef<{ x: number; y: number } | null>(null) // 圓點由畫面哪裏滑過去
+  const drawn = useRef({ x: 0, y: 0, at: '', far: false })
+  const scene = useRef({ spotXZ, around, pins, at, k, growing, sel, live })
+  scene.current = { spotXZ, around, pins, at, k, growing, sel, live }
   const place = useCallback(() => {
     const c = city.current, h = host.current
     if (!h || !h.clientWidth || !dot.current) return
-    const { anchor, pins, at, k, growing, sel, live } = scene.current, W = h.clientWidth, H = h.clientHeight
+    const { spotXZ, around, pins, at, k, growing, sel, live } = scene.current, W = h.clientWidth, H = h.clientHeight
     const top = 14, bottom = H - 124
     if (!c) {
       // 沙盤還未到：紅點在正中，一樣按得到
       dot.current.style.transform = `translate3d(${W / 2}px,${Math.round(H * 0.47)}px,0)`
       return
     }
+    // 看着 18 塊紙：章和卡片收起，只留圓點
+    const far = c.far, hush = far || c.diving
+    h.toggleAttribute('data-far', hush)
+    const anchor = spotXZ ?? (far ? FAR_DOT : around), was = drawn.current
+    if (was.at && was.at !== anchor.join() && (far || was.far) && !reduced()) (from.current = { x: was.x, y: was.y }), (slide.current = 0)
     const g = c.project(anchor[0], c.groundAt(anchor[0], anchor[1]), anchor[1])
     let x = g.x, y = g.y
     if (!g.ok) (x = W - x), (y = H + 200)
@@ -317,9 +347,11 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
       // 手指正按着它就等一等，不要由指尖下面溜走
       if (!dot.current.matches(':active')) slide.current = Math.min(1, s + 0.022)
       const e = 1 - (1 - Math.max(0, s)) ** 3
-      cx = W / 2 + (cx - W / 2) * e
-      cy = H * 0.47 + (cy - H * 0.47) * e
+      const o = from.current ?? { x: W / 2, y: H * 0.47 }
+      cx = o.x + (cx - o.x) * e
+      cy = o.y + (cy - o.y) * e
     }
+    drawn.current = { x: cx, y: cy, at: anchor.join(), far }
     dot.current.style.transform = `translate3d(${cx}px,${cy}px,0)`
     if (rip.current) rip.current.style.transform = `scaleY(${c.squash.toFixed(3)})`
     const taken: number[][] = [[cx, cy, 26, 26]]
@@ -399,7 +431,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
       setOneByOne(true)
       return
     }
-    const a = setTimeout(() => setPinsOn(true), reduced() ? 0 : 1150), b = setTimeout(() => setOneByOne(false), 2600)
+    const wait = reduced() ? 0 : Math.max(1150, landAt.current - performance.now() - 50), a = setTimeout(() => setPinsOn(true), wait), b = setTimeout(() => setOneByOne(false), wait + 1450)
     return () => (clearTimeout(a), clearTimeout(b))
   }, [got, up])
 
@@ -486,7 +518,7 @@ export function CityHome({ active, onReveal, onFail }: { active: boolean; onReve
               <i className="cstem" aria-hidden="true" />
             </button>
           ) : null}
-          <button type="button" className="cme" onClick={k === 'locating' ? undefined : away && k === 'done' && spotXZ && geo ? () => goThere(spotXZ, geo.around) : run} aria-label={k !== 'done' ? '讀取位置，看看附近可以蓋甚麼章' : away ? '回到你在的地方' : '你在這裏 · 按一下重新讀取位置'}>
+          <button type="button" className="cme" onClick={k === 'locating' ? undefined : () => (k === 'done' && spotXZ && geo && (away || city.current?.far) ? goThere(spotXZ, geo.around) : run())} aria-label={k !== 'done' ? '讀取位置，看看附近可以蓋甚麼章' : away ? '回到你在的地方' : '你在這裏 · 按一下重新讀取位置'}>
             <span />
           </button>
         </div>

@@ -1,7 +1,7 @@
 # 文件清單（自動生成）
 
 > 由 `node tools/gen-files-doc.mjs` 生成，不要手改。說明取自 `tools/gen-files-doc.mjs` 的 NOTES 或文件開頭註釋。
-> 共 772 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
+> 共 775 個受版本控制的文件。不入庫的：`node_modules/`、`dist/`、`tools/.cache/`（OSM 緩存）、`tmp-review/`（審查用打包，見 .git/info/exclude）。
 
 
 ## .claude/
@@ -32,7 +32,7 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `CLAUDE.md` | 12 KB | 71 | 給 AI 助手的項目規則 + 現在的進度（短） |
+| `CLAUDE.md` | 13 KB | 71 | 給 AI 助手的項目規則 + 現在的進度（短） |
 
 ## data/
 
@@ -284,8 +284,8 @@
 
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
-| `docs/DECISIONS.md` | 73 KB | 111 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
-| `docs/ENGINEERING.md` | 80 KB | 498 | 工程交接文檔（主文件） |
+| `docs/DECISIONS.md` | 74 KB | 116 | 每個決定的經過、日期和 Chris 的原話（2026-12-27 由 CLAUDE.md 搬出，按關鍵字搜） |
+| `docs/ENGINEERING.md` | 81 KB | 504 | 工程交接文檔（主文件） |
 | `docs/FILES.md` | 69 KB | 683 | 本文件（自動生成） |
 | `docs/friend-guide.md` | 2 KB | 29 | 給試用朋友的使用說明草稿（港式繁體） |
 | `docs/HANDOFF.md` | 14 KB | 209 | 開工前（2026-11-17）的需求文檔，部分已被取代 |
@@ -296,8 +296,8 @@
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `index.html` | 1 KB | 28 | App 入口 HTML（字體、viewport、主題色） |
-| `package-lock.json` | 338 KB | 9742 | 鎖定依賴版本 |
-| `package.json` | 1 KB | 44 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
+| `package-lock.json` | 348 KB | 9743 | 鎖定依賴版本 |
+| `package.json` | 1 KB | 45 | 依賴與 npm 命令（overrides 把 rollup 換成 wasm 版，Windows 智能應用控制需要，不要刪） |
 
 ## public/
 
@@ -313,7 +313,7 @@
 | `public/check/places.html` | 8 KB | 142 | 地方核對頁（內部，Leaflet + OSM） |
 | `public/check/share-test.html` | 6 KB | 99 |  |
 | `public/check/try.html` | 2 KB | 44 | 試用入口：先換上最新版，再開試用網址。check/try.html?at=s005 → ../?at=s005 |
-| `public/city/*` | 2.8 MB | 4 個文件 | 3D 版首頁沙盤的數據：地形、樓、樹（npm run city 生成；改了要把 src/city/data.ts 的 CITY_V 加一，model.bin 是 MODEL_V） |
+| `public/city/*` | 2.8 MB | 5 個文件 | 3D 版首頁沙盤的數據：地形、樓、樹（npm run city 生成；改了要把 src/city/data.ts 的 CITY_V 加一，model.bin 是 MODEL_V） |
 | `public/favicon.ico` | 4 KB |  | PWA / 網頁圖示（npm run icons 由 design/logo/logo.png 生成） |
 | `public/favicon.svg` | 1 KB | 13 | 瀏覽器分頁的圖示：logo 的手寫簡化版 |
 | `public/icon-3d/apple-touch-icon-180x180.png` | 41 KB |  |  |
@@ -504,18 +504,18 @@
 | 文件 | 大小 | 行數 | 用途 |
 |---|---|---|---|
 | `src/App.tsx` | 5 KB | 113 | 根組件：四個分頁的切換（首頁一直掛着，其餘切過去才掛載）、測試網址參數、跨頁跳轉 |
-| `src/city/data.ts` | 7 KB | 157 | 讀 public/city/（由 tools/build-city.mjs、build-model.mjs 生成） |
-| `src/city/engine-model.ts` | 24 KB | 479 | 首頁的「白模」：白天整個香港是暖白卡紙砌的建築模型，只有去過的地方是硃砂紅（Chris 2026-12-28 選的樣子）； 夜晚是港片的夜：天全黑，沒去過的地方只有零星的暖黃小燈，去過的地方亮起霓虹的顏色，掛上地名大招牌（2026-12-29 選的 C；樓身的小店招牌 12-30 他嫌醜，全部拿走）。日夜各一套材質（paper.ts、neon.ts），天色最暗那一刻對換。 |
-| `src/city/engine.ts` | 52 KB | 1150 | 首頁的沙盤（實景）：真的地形、真的樓，白天和夜晚兩套光。白模（engine-model.ts）借用這裏的鏡頭、手勢、影子和每一格的次序， 只換東西和光，所以 protected 的都是它要用的。只管畫面和手勢，不碰章和用戶數據（數據由 CityView 傳入）。 |
+| `src/city/data.ts` | 7 KB | 162 | 讀 public/city/（由 tools/build-city.mjs、build-model.mjs 生成） |
+| `src/city/engine-model.ts` | 30 KB | 611 | 首頁的「白模」：白天整個香港是暖白卡紙砌的建築模型，只有去過的地方是硃砂紅（Chris 2026-12-28 選的樣子）； 夜晚是港片的夜：天全黑，沒去過的地方只有零星的暖黃小燈，去過的地方亮起霓虹的顏色，掛上地名大招牌（2026-12-29 選的 C；樓身的小店招牌 12-30 他嫌醜，全部拿走）。日夜各一套材質（paper.ts、neon.ts），天色最暗那一刻對換。 |
+| `src/city/engine.ts` | 53 KB | 1184 | 首頁的沙盤（實景）：真的地形、真的樓，白天和夜晚兩套光。白模（engine-model.ts）借用這裏的鏡頭、手勢、影子和每一格的次序， 只換東西和光，所以 protected 的都是它要用的。只管畫面和手勢，不碰章和用戶數據（數據由 CityView 傳入）。 |
 | `src/city/fleet.ts` | 12 KB | 193 | 海上的船，日夜同一隊（白天是白色小紙船，夜晚有燈。Chris 2026-12-30：「水面上也時不時多駛過幾個船，不然空空蕩蕩」）。照真的航線走（routes.ts）： 天星小輪兩頭一樣，到埗不掉頭；其他船到了停一停、慢慢轉身再出發。靠右行，前面有船就慢下來讓一讓。 |
 | `src/city/kit.ts` | 7 KB | 119 | 砌地標和船的小工具：全部是一塊塊平面，顏色寫在頂點上。 顏色的第四個數：0–1 = 夜晚自己發多少光；2 = 有窗的玻璃牆（夜晚窗會亮）；3 = 霓虹一層層變色（中環中心） |
 | `src/city/landmarks.ts` | 25 KB | 338 | 認得出的地標、大橋和船。位置和高度用地政總署的官方數據（中銀、IFC、ICC、橋塔都量過）， 底座放大 1.3 至 1.5 倍，細小的（摩天輪、鐘樓、大佛）放得更大，跟真的城市模型一樣。 這裏砌了的，tools/build-city.mjs 的 SKIP 要剔走原本那座，不然兩座疊在一起。 |
 | `src/city/load.ts` | 2 KB | 36 | 沙盤的引擎（three.js + 沙盤）和數據用到時才下載。 有 import()，所以要守 updates.ts 的規則：新版本接管之前先載入好，舊頁面才照樣能用 |
-| `src/city/modelData.ts` | 6 KB | 118 | 讀 public/city/model.bin（由 tools/build-model.mjs 生成），砌成白模要用的形狀：一層層卡紙的山、一根根方柱的樓 |
+| `src/city/modelData.ts` | 7 KB | 145 | 讀 public/city/model.bin（由 tools/build-model.mjs 生成），砌成白模要用的形狀：一層層卡紙的山、一根根方柱的樓 |
 | `src/city/neon.ts` | 21 KB | 248 | 白模的夜晚：港片的夜（Chris 2026-12-29 選的 C；樓身的小店招牌 12-30 拿走了，只留地名大招牌）。 天和海全黑；沒去過的地方是黑石，樓是月光下的深藍石頭、一格格整齊的窗，零星幾盞暖黃小燈（2026-12-30 選的「燈適中」和樓身「微亮」：有人住，不是廢城；樓不可以全黑，會像蝙蝠）；去過的地方，樓由腳下染上不同的顏色，海面拉出長長的倒影。海會動、船走真的航線（fleet.ts |
-| `src/city/paper.ts` | 14 KB | 200 | 白模的著色器：全部東西都是同一種暖白卡紙，只有去過的地方是硃砂紅（Chris 2026-12-28 確認的配色）。 白去黃留暖、影子偏冷；剛蓋的地方整塊紅，日子久了地面褪到很淡、樓一直紅。這裏只管白天，夜晚見 neon.ts。 |
+| `src/city/paper.ts` | 16 KB | 225 | 白模的著色器：全部東西都是同一種暖白卡紙，只有去過的地方是硃砂紅（Chris 2026-12-28 確認的配色）。 白去黃留暖、影子偏冷；剛蓋的地方整塊紅，日子久了地面褪到很淡、樓一直紅。這裏只管白天，夜晚見 neon.ts。 |
 | `src/city/routes.ts` | 3 KB | 47 | 船走的航線（地圖格，跟 hkmap 同一套座標）：照真的航線畫，全程在水上，離岸多遠由 tools 量過。 |
-| `src/city/scale.ts` | 794 B | 17 | 沙盤的尺寸。一個單位 = 地圖一格（62.7 米），x 向東、z 向南、y 向上，原點在地圖正中。 高度是誇張過的（跟真的建築模型一樣，不誇張就像一張平紙）：改 ZT、ZB 要連 tools/build-city.mjs 一齊改、重跑（天光遮擋按它算） |
+| `src/city/scale.ts` | 945 B | 19 | 沙盤的尺寸。一個單位 = 地圖一格（62.7 米），x 向東、z 向南、y 向上，原點在地圖正中。 高度是誇張過的（跟真的建築模型一樣，不誇張就像一張平紙）：改 ZT、ZB 要連 tools/build-city.mjs 一齊改、重跑（天光遮擋按它算） |
 | `src/city/shaders.ts` | 28 KB | 488 | 沙盤的著色器。所有東西（地、樓、樹、地標、海）共用同一套光：太陽 / 月亮、天光、天光遮擋、影子、海面上的霧。 |
 | `src/city/signs.ts` | 15 KB | 290 | 白模夜晚的地名大招牌：去過的地方很多，一次最多掛八塊，像地圖上的地名：互相不蓋住、不蓋住紅點和章，拉遠了少掛幾塊。 一直向着你，由高處看就向後仰，轉沙盤也看得清字。樓身上不寫別的字（小店招牌 Chris 2026-12-30 嫌醜，刪了）。 |
 | `src/components/AlbumEdit.tsx` | 20 KB | 472 | 紀念冊那一頁的相片像 IG 限時動態那樣擺（2026-12-13 Chris）： · 長按一張相（約 0.3 秒）→ 相片提起來，跟着手指拖；放手就放在那裏 · 兩隻手指 → 縮放，同時可以轉（接近水平會自動「吸」正）；不用先長按。只要有一隻按在相片上就算：   兩隻同時落下、先後落下、另一隻在紙外都可以（相片大過紙時，兩指張開去縮，常常是這樣） |
@@ -582,8 +582,8 @@
 | `src/lib/where.ts` | 632 B | 11 | 「到了沒有」「帶我去」共用的小工具（首頁雷達、區詳情用）。 |
 | `src/main.tsx` | 497 B | 17 | 入口：掛載 React、啟動 Service Worker 更新、擋住 iPhone Safari 的整頁捏合縮放 |
 | `src/pages/BookPage.tsx` | 9 KB | 218 | 印章冊（2026-11-20 Chris 選定「甲 · 翻頁護照」）： 打開就是一整頁，左右掃翻頁；每個景點一頁，按第一次來的先後排（跟蓋章頁頂部的「第 N 頁」一致）。 章按蓋的時候在紙上的位置和角度重現。右上「目錄」打開完整的一頁，看全部頁的小圖。 還差哪些景點，交給地圖和區詳情；印章冊只放「集到了甚麼」。 |
-| `src/pages/city.css` | 10 KB | 459 | 3D 版的首頁（沙盤）和 3D 版的底部導航。全部寫在 html[data-edition='3d'] 或 .city 下面，正式版不受影響 |
-| `src/pages/CityHome.tsx` | 27 KB | 549 | 3D 版的首頁：真的香港沙盤（Chris 2026-12-28 選「白天沙盤」，日夜跟時間走）。正式版的首頁仍是 HerePage。 |
+| `src/pages/city.css` | 10 KB | 467 | 3D 版的首頁（沙盤）和 3D 版的底部導航。全部寫在 html[data-edition='3d'] 或 .city 下面，正式版不受影響 |
+| `src/pages/CityHome.tsx` | 28 KB | 581 | 3D 版的首頁：真的香港沙盤（Chris 2026-12-28 選「白天沙盤」，日夜跟時間走）。正式版的首頁仍是 HerePage。 |
 | `src/pages/FramePreview.tsx` | 7 KB | 162 | 內部頁（網址 ?frames=preview，App 裏沒有入口；配 ?mock=1 用假數據）： 上面：景點插畫邊框的試樣（Gemini 畫，lib/shareArt.ts）；下面：分享卡片的六款邊框。 可以揀一張自己的相，看邊框配相片的樣子（相片只在這部手機裏畫，不上傳）。 |
 | `src/pages/here/seals.tsx` | 3 KB | 58 | 首頁雷達上的長條章（只有字），和正中那個大章的大小。 |
 | `src/pages/here/session.ts` | 9 KB | 217 | 首頁的「讀位置」流程：按一下 → 讀位置（先出結果，再悄悄變準）→ 結果 5 分鐘有效。 只管位置和狀態，不管畫面（畫面在 HerePage.tsx，雷達排版在 lib/radar.ts）。 規則：只在按的那一下讀，切到後台立刻停；位置過期要重按；假位置（測試 / ?at=）蓋的一律是測試章。 |
@@ -641,6 +641,7 @@
 | `tests/friends-db.mjs` | 2 KB | 33 | 朋友功能（M5）的「假 Supabase」：真的 Postgres（PGlite，WebAssembly 版，只在電腦上跑）+ supabase/setup.sql 原封不動。 自動測試（tests/friends.test.mjs）和本機試用的伺服器（tools/friends-server.mjs）都用它。 |
 | `tests/friends.test.mjs` | 17 KB | 318 | 朋友（M5）：伺服器那邊的規矩（supabase/setup.sql，用真的 Postgres 跑）和手機那邊的行為（src/lib/friends.ts） |
 | `tests/phone.mjs` | 4 KB | 97 | 測試用的「假手機」：模擬數據庫 + 載入 src/lib 真正的代碼 |
+| `tests/pieces.test.mjs` | 1 KB | 24 | 首頁的 18 塊紙（3D 版）：public/city/pieces.bin 跟地圖數據對得上，沒有漏掉任何一區、任何一個地方 |
 | `tests/range.test.mjs` | 4 KB | 69 | 自動測試：「到了沒有」的範圍，87 個景點逐個核對 |
 | `tests/routes.test.mjs` | 2 KB | 34 | 夜晚的船（3D 版首頁）：航線全程在水上（src/city/routes.ts 對 public/city/model.bin 的海岸線） |
 
@@ -652,6 +653,7 @@
 | `tools/build-dem.mjs` | 5 KB | 61 | 沙盤的地形：地政總署 5 米數碼地形（ASC 文字，302 MB）→ 地圖座標的高度圖（每格 3 點，約 21 米）→ tools/.cache/city/dem.f32 |
 | `tools/build-map.mjs` | 10 KB | 193 | 生成 App 的地圖數據：152 個「地方」→ 拼成 18 區（區的外框就是地方拼起來的外框，完全貼合）→ 簡化 → 投影成 SVG 路徑 |
 | `tools/build-model.mjs` | 12 KB | 136 | 首頁「白模」的數據：真地形疊成一層層白卡紙、樓併成一根根素方柱 → public/city/model.bin |
+| `tools/build-pieces.mjs` | 6 KB | 66 | 白模首頁拉到最遠的樣子：18 塊紙（每區一塊，中間留一條縫），上面每個地方一片薄紙（去過才升起來，硃砂紅）。 node tools/build-pieces.mjs → public/city/pieces.bin。改了要把 src/city/data.ts 的 PIECES_V 加一 |
 | `tools/build-places.mjs` | 5 KB | 96 | 生成「地方」（M3）：2019 年區議會選區 − 海面，按 data/places.csv 合併成香港人熟悉的地名 |
 | `tools/build-spots.mjs` | 8 KB | 162 | 生成景點數據：data/spots.csv → data/spots.json（App 用）+ public/check/data.js（核對頁用） |
 | `tools/check-album.mjs` | 11 KB | 140 | 印章冊裏的立體書逐條測（隱藏 Chrome，真的觸摸）：頁裏轉 / 放大 / 還原 / 電車、放大到整個畫面再返回、旁邊的紙照舊翻頁、看不見就停 用法（先 npm run dev:3d；a、b 兩半可以同時跑，各約 40 秒；同時跑多過兩個會太擠而超時）：   node tools/check-album.mjs <chrome.exe> <放臨時文件的資料夾> <a\|b> [網址 = http: |

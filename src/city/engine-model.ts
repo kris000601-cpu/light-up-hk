@@ -4,19 +4,22 @@
 // 鏡頭、手勢、影子、每一格的次序全部沿用 engine.ts（實景那一份，留着隨時換回去），這裏只換東西、光和顏色。
 import * as THREE from 'three'
 import { CITY_FILES, breathe } from './data'
-import { City, HH, HW, type OpenOptions } from './engine'
+import { City, HH, HW, WIDE_MAX, pitch, type Flight, type OpenOptions, type Pose } from './engine'
 import { landmarks } from './landmarks'
 import { keepCity } from './load'
 import { Fleet } from './fleet'
-import { layerAt, loadModel, paperLand, roughHills, type ModelData } from './modelData'
+import { layerAt, loadModel, loadPieces, paperLand, roughHills, type ModelData } from './modelData'
 import * as N from './neon'
 import * as P from './paper'
-import { BASE, H, W } from './scale'
+import { BASE, FAR, H, W } from './scale'
 import * as S from './shaders'
 import { MOST, PlaceSigns, placeLooks, signName } from './signs'
 
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const smooth = (t: number) => t * t * (3 - 2 * t)
+const part = (a: number, b: number, v: number) => Math.min(1, Math.max(0, (v - a) / (b - a)))
+/** 起步和停下都很輕 */
+const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 
 /** 白天：斜斜的暖陽、偏冷的影子；夜晚：只有一點點月光，光全部來自霓虹 */
 const DAY = { sun: v3(-0.71, 0.47, 0.47).normalize(), sunCol: v3(1.28, 1.165, 1.0), sky: v3(0.475, 0.495, 0.55), bounce: v3(0.49, 0.45, 0.415), fog: v3(...P.rgb(0xe3dbd0)) }
@@ -35,6 +38,20 @@ export class ModelCity extends City {
   private count = 0
   /** 白天紙做的海沒有倒影，前面一大片海只是空白 */
   protected override seaside = 0.03
+  // ---------- 18 塊紙（白天拉到最遠） ----------
+  /** 0 = 18 塊紙，1 = 城市 */
+  private morph = 1
+  /** 想變成哪一個；夜晚一直是城市 */
+  private aimed = 1
+  private byDay = this.night < 0.5
+  /** 剛剛拉遠變成 18 塊紙，還未擺正 */
+  private tidy = false
+  private aoP!: THREE.WebGLRenderTarget
+  private districts: number[][] = []
+  private been = new Float32Array(32 * 4)
+  private beenTex = new THREE.DataTexture(this.been, 32, 1, THREE.RGBAFormat, THREE.FloatType)
+  private pieces: THREE.Object3D[] = []
+  private town: THREE.Object3D[] = []
   // ---------- 夜晚 ----------
   /** 每件東西白天、夜晚各一套材質 */
   private coats: { m: THREE.Mesh; day: THREE.ShaderMaterial; night: THREE.ShaderMaterial }[] = []
@@ -109,17 +126,27 @@ export class ModelCity extends City {
   }
 
   static override async open(host: HTMLElement, o: OpenOptions) {
-    const d = await loadModel()
+    const d = await loadModel(), flat = await loadPieces((p) => d.places.indexOf(p) + 1)
     if (o.alive && !o.alive()) throw new Error('gone')
     void keepCity(CITY_FILES)
     const c = new ModelCity(host, d, o)
+    c.flat18 = flat
     c.names = o.names ?? {}
     await c.build()
     return c
   }
 
+  private flat18!: Awaited<ReturnType<typeof loadPieces>>
+  /** 這段時間放進場景的東西 */
+  private grab(f: () => void) {
+    const all = [this.main, this.depth, this.mirror, this.above], n = all.map((s) => s.children.length)
+    f()
+    return all.flatMap((s, i) => s.children.slice(n[i]))
+  }
+
   protected override async build() {
     const d = this.d, U = this.U
+    this.morph = this.aimed = this.choose()
     this.hills = roughHills(d, HW, HH)
     this.eyeY = this.eyeAt()
     this.freshTex = new THREE.DataTexture(this.fresh, 256, 1, THREE.RedFormat, THREE.FloatType)
@@ -127,16 +154,34 @@ export class ModelCity extends City {
     this.tintRT = new THREE.WebGLRenderTarget(d.idw, d.idh, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
     this.aoRT = new THREE.WebGLRenderTarget(2048, 1501, { depthBuffer: false, format: THREE.RedFormat })
     Object.assign(U, { uFar: { value: 0 }, uDrift: { value: 0 }, uTint: { value: null }, uAO: { value: null }, uNew: { value: this.freshTex }, uTop: { value: null },
-      uLamp: { value: 0 }, uPal: { value: null }, uHue: { value: null }, uGlowA: { value: null }, uGlowB: { value: null },
+      uMorph: { value: 1 }, uDip: { value: 0 }, uAOP: { value: null }, uDist: { value: this.beenTex }, uLamp: { value: 0 }, uPal: { value: null }, uHue: { value: null }, uGlowA: { value: null }, uGlowB: { value: null },
       uSignN: { value: 0 }, uSignP: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uSignC: { value: Array.from({ length: MOST }, () => v3(0, 0, 0)) } })
     for (const [k, fs] of Object.entries({ tint: P.TINT_FRAG, ao: P.AO_FRAG, blur: S.BLUR_FRAG, bright: S.BRIGHT_FRAG, final: P.FINAL_PAPER })) this.mats[k] = this.flat(fs)
 
+    this.aoP = this.aoRT.clone()
+    // 18 塊紙
+    {
+      const { pos, nrm, own, index, districts } = this.flat18, g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+      g.setAttribute('nrm', new THREE.BufferAttribute(nrm, 4, true))
+      g.setAttribute('own', new THREE.BufferAttribute(own, 2))
+      g.setIndex(new THREE.BufferAttribute(index, 1))
+      this.districts = districts
+      this.count18()
+      this.pieces = this.grab(() => {
+        this.put(g, this.mat(P.PIECE_VERT, P.PIECE_FRAG), { cast: true, depth: this.mat(P.PIECE_VERT, S.DEPTH_FRAG) })
+        const top = new THREE.Mesh(g, this.mat(P.PIECE_VERT, P.TOP_FRAG))
+        top.frustumCulled = false
+        this.above.add(top)
+      })
+      await breathe()
+    }
     // 山和地
     const land = await paperLand(d), g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(land.pos, 3))
     g.setAttribute('nrm', new THREE.BufferAttribute(land.nrm, 4, true))
     g.setIndex(new THREE.BufferAttribute(land.index, 1))
-    this.add(g, P.LAND_VERT, P.landFrag(d.lh), N.landFrag(d.lh), 1)
+    this.town.push(...this.grab(() => this.add(g, P.LAND_VERT, P.landFrag(d.lh), N.landFrag(d.lh), 1)))
     await breathe()
 
     // 樓：高的有些頂上多一小塊
@@ -158,7 +203,7 @@ export class ModelCity extends City {
     for (const [k, a, s] of [['iA', A, 4], ['iB', B, 4], ['iC', C, 1]] as const) cols.setAttribute(k, new THREE.InstancedBufferAttribute(Float32Array.from(a), s))
     cols.instanceCount = C.length
     this.cols = cols
-    this.add(cols, P.COL_VERT, P.COL_FRAG, N.COL_FRAG, 0, {}, THREE.FrontSide, N.COL_VERT)
+    this.town.push(...this.grab(() => this.add(cols, P.COL_VERT, P.COL_FRAG, N.COL_FRAG, 0, {}, THREE.FrontSide, N.COL_VERT)))
 
     // 地標和橋：太幼的（吊索、欄杆）在白紙上只會變成雜點，不要
     const lm = landmarks(d, (x, z) => this.groundAt(x, z)), at = lm.fixed.getAttribute('position').array, own = lm.fixed.getAttribute('place').array, keep: number[] = []
@@ -176,7 +221,7 @@ export class ModelCity extends City {
     }
     this.lamps = lamps
     lm.fixed.setIndex(keep)
-    this.add(lm.fixed, P.MARK_VERT, P.MARK_FRAG, N.MARK_FRAG, 0, { uFree: { value: 0 } }, THREE.DoubleSide, N.MARK_VERT)
+    this.town.push(...this.grab(() => this.add(lm.fixed, P.MARK_VERT, P.MARK_FRAG, N.MARK_FRAG, 0, { uFree: { value: 0 } }, THREE.DoubleSide, N.MARK_VERT)))
     // 船：照真的航線走。白模的海低一點，露出岸邊那一刀紙的厚度：船也跟着低
     for (const geo of new Set(lm.boats.map((b) => b.geo))) geo.translate(0, -0.27, 0)
     const [ferry, , , junk, cargo, yacht, , cruise] = lm.boats.map((b) => b.geo), white = this.mat(P.MARK_VERT, P.MARK_FRAG, { uFree: { value: 1 } }), lit = this.mat(N.BOAT_VERT, N.BOAT_FRAG), shade = this.mat(P.SHADE_VERT, P.SHADE_FRAG)
@@ -191,7 +236,9 @@ export class ModelCity extends City {
     // 深圳那邊、海、天
     const ng = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(d.north.pos, 3))
     ng.setIndex(new THREE.BufferAttribute(d.north.index, 1))
-    this.wear(this.put(ng, this.mat(P.FLAT_VERT, P.NORTH_FRAG), { order: 2 }), P.FLAT_VERT, N.NORTH_FRAG)
+    const far = this.mat(P.FLAT_VERT, P.NORTH_FRAG)
+    far.transparent = true
+    this.wear(this.put(ng, far, { order: 2 }), P.FLAT_VERT, N.NORTH_FRAG)
     const y = -0.3
     this.wear(this.put(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-3000, y, -3000, -3000, y, 3000, 3000, y, 3000, -3000, y, -3000, 3000, y, 3000, 3000, y, -3000], 3)), this.mat(P.FLAT_VERT, P.SEA_FRAG), { order: 2 }), P.FLAT_VERT, N.SEA_FRAG)
     this.put(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), this.mat(S.SKY_VERT, P.SKY_FRAG), { order: 9 })
@@ -199,6 +246,13 @@ export class ModelCity extends City {
 
     for (const next of this.bake()) if (next) await breathe()
     if (this.night) await this.dusk()
+    // 一打開只看到 18 塊紙：城市的著色器先編譯好，飛下去那一刻才不會卡
+    if (!this.morph) {
+      this.r.setRenderTarget(this.tintRT)
+      const done = [this.main, this.depth].map((x) => this.r.compileAsync(x, new THREE.PerspectiveCamera()))
+      this.r.setRenderTarget(null)
+      await Promise.all(done)
+    }
     // 手機收走 3D 畫面再還回來：算好的圖沒有了，重算一次
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.painted = ''
@@ -297,14 +351,29 @@ export class ModelCity extends City {
     await done
   }
   override setNight(on: boolean, instant = false) {
+    this.byDay = !on
     const my = ++this.turn
     if (on === this.dark && (on ? this.made : true)) return super.setNight(on, instant)
     void this.warm(on).then(() => my === this.turn && !this.dead && super.setNight(on, instant))
   }
 
-  /** 天光遮擋：由正上方量一次高度，再算每一點被四周擋住多少。分幾段做，手機不會卡住 */
+  /** 城市和 18 塊紙各算一張天光遮擋 */
   private *bake() {
-    const U = this.U, r = this.r, w = this.aoRT.width, h = this.aoRT.height, half = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), tmp = this.aoRT.clone()
+    const U = this.U
+    for (const m of [1, 0]) {
+      for (const x of [...this.pieces, ...this.town]) x.visible = this.pieces.includes(x) !== !!m
+      U.uMorph.value = m
+      U.uDip.value = 0
+      yield* this.shade(m ? this.aoRT : this.aoP)
+    }
+    U.uAO.value = this.aoRT.texture
+    U.uAOP.value = this.aoP.texture
+    this.blend()
+    yield false
+  }
+  /** 由正上方量一次高度，再算每一點被四周擋住多少。分幾段做，手機不會卡住 */
+  private *shade(to: THREE.WebGLRenderTarget) {
+    const U = this.U, r = this.r, w = to.width, h = to.height, half = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), tmp = to.clone()
     const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, 1, 200), rise = U.uRise.value
     cam.position.set(0, 100, 0)
     cam.up.set(0, 0, -1)
@@ -317,22 +386,20 @@ export class ModelCity extends City {
     yield true
     U.uTop.value = half.texture
     const N = 6
-    this.aoRT.scissorTest = true
+    to.scissorTest = true
     for (let i = 0; i < N; i++) {
       const y0 = Math.floor((h * i) / N)
-      this.aoRT.scissor.set(0, y0, w, Math.floor((h * (i + 1)) / N) - y0)
-      this.pass(this.mats.ao, this.aoRT)
+      to.scissor.set(0, y0, w, Math.floor((h * (i + 1)) / N) - y0)
+      this.pass(this.mats.ao, to)
       yield true
     }
-    this.aoRT.scissorTest = false
-    this.aoRT.scissor.set(0, 0, w, h)
-    U.uAO.value = null
-    this.blur(this.aoRT, tmp, this.aoRT, 0.6)
-    U.uAO.value = this.aoRT.texture
+    to.scissorTest = false
+    to.scissor.set(0, 0, w, h)
+    U.uAO.value = U.uAOP.value = null
+    this.blur(to, tmp, to, 0.6)
     U.uTop.value = U.uTex.value = null
     half.dispose()
     tmp.dispose()
-    yield false
   }
 
   /** 紅色的圖：地方的亮暗、新舊真的變了才重畫（顏色漫開的時候不用，那是畫的時候按距離切的） */
@@ -340,6 +407,7 @@ export class ModelCity extends City {
     const U = this.U, key = `${this.placeNow.join()}|${this.fresh.join()}|${U.uWave.value.w}`
     if (key !== this.painted) {
       this.painted = key
+      this.count18()
       U.uTint.value = null
       this.pass(this.mats.tint, this.tintRT)
       U.uTint.value = this.tintRT.texture
@@ -396,7 +464,58 @@ export class ModelCity extends City {
     return y
   }
 
+  // ---------- 18 塊紙 ↔ 城市 ----------
+  /** 每區去過沒有、是不是全部去過 */
+  private count18() {
+    for (const [i, ps] of this.districts.entries()) {
+      this.been[i * 4] = Math.max(...ps.map((p) => this.placeNow[p]))
+      this.been[i * 4 + 1] = Math.min(...ps.map((p) => this.placeNow[p]))
+    }
+    this.beenTex.needsUpdate = true
+  }
+  /** 拉遠過了這條線就變成紙，推近就變回城市；兩條線分開，停在中間不會變來變去 */
+  private choose() {
+    return !this.byDay ? 1 : this.pose.wide > (this.aimed ? 470 : 380) ? 0 : 1
+  }
+  protected override get widest() {
+    return this.byDay ? FAR.wide : WIDE_MAX
+  }
+  override get far() {
+    return this.aimed === 0
+  }
+  protected override dives(from: Pose, to: Pose) {
+    return this.morph < 0.5 && to.wide < from.wide / 3
+  }
+  /** 直飛下去：目的地在畫面上一直往中間走，不會甩出去；先看着紙放大，再轉過來、俯低，城市長出來 */
+  protected override dive({ from, to, ms, lamp }: Flight, t: number) {
+    const p = this.pose, s = (t * ms) / 1000, all = ms / 1000, e = ease(t), turn = ease(part(all * 0.095, all * 0.973, s)), low = smooth(part(0.15, 1, e))
+    const wide = Math.exp(Math.log(from.wide) + (Math.log(to.wide) - Math.log(from.wide)) * e), k = (from.wide - wide) / (from.wide - to.wide), mix = (a: number, b: number, v: number) => a + (b - a) * v
+    p.x = mix(from.x, to.x, k)
+    p.z = mix(from.z, to.z, k)
+    p.wide = wide
+    p.az = mix(from.az, to.az, turn)
+    p.tilt = mix(pitch(from.wide) + from.tilt, pitch(to.wide) + to.tilt, low) - pitch(wide)
+    this.lamp = mix(lamp[0], lamp[1], turn)
+    this.aimed = 1
+    this.morph = Math.max(this.morph, part(all * 0.257, all, s))
+  }
+  override flyTo(to: Partial<Pose>, ms = 1400) {
+    super.flyTo(to, ms)
+    if (ms <= 0) (this.morph = this.aimed = this.choose()), (this.stale.shadow = true)
+  }
+  /** 現在變到哪裏，交給著色器 */
+  private blend() {
+    const U = this.U, m = this.morph
+    U.uMorph.value = m
+    U.uDip.value = -3 * (1 - smooth(part(0, 0.3, m)))
+    U.uRise.value = (1 - (1 - this.rise) ** 2.2) * (1 - (1 - part(0.2, 1, m)) ** 2.2)
+    for (const x of this.pieces) x.visible = m < 1
+    for (const x of this.town) x.visible = m > 0
+  }
+
   protected override light() {
+    if (this.dark) this.morph = this.aimed = 1
+    this.blend()
     // 前半程：太陽落，紙慢慢沉到黑；最暗那一刻換成夜晚那一套；後半程：霓虹亮起。天亮就倒過來
     const n = smooth(this.night), U = this.U, dark = n >= 0.5 && this.made, dim = Math.min(1, n * 2), mix = (k: keyof typeof DAY, u: string) => (U[u].value as THREE.Vector3).lerpVectors(DAY[k], NIGHT[k], dim)
     U.uNight.value = n
@@ -445,12 +564,23 @@ export class ModelCity extends City {
   override step(dt: number) {
     this.dt = dt
     super.step(dt)
+    if (this.flight?.dive) return
+    const was = this.aimed
+    this.aimed = this.choose()
+    if (was !== this.aimed) this.tidy = !this.aimed
+    // 由城市拉遠：可能是由北望向南，18 塊會倒轉，認不出香港。手指放開就擺正，之後怎樣拖都可以
+    if (this.tidy && !this.held) (this.tidy = false), this.flyTo(FAR, 1300)
+    if (this.morph === this.aimed) return
+    this.morph = this.aimed ? Math.min(1, this.morph + dt / 1200) : Math.max(0, this.morph - dt / 1200)
+    this.stale.shadow = true
+    this.touched = performance.now()
   }
   protected override sail(dt: number) {
     // 白天的浪：推近時慢一點，不然放大了會顯得急
     this.U.uDrift.value += (dt / 1000) * Math.min(1, this.pose.wide / 118) ** 0.35
     this.fleet.step(dt, this.clock, this.pose.wide, this.pose.x, this.pose.z)
     this.fleet.wakes(this.U.uBoat.value, this.U.uBoatK.value)
+    if (this.morph < 0.95) for (const k of this.U.uBoatK.value as THREE.Vector2[]) k.y = 0
   }
   /** 只有不到兩千根柱，全部畫，不用逐座挑 */
   protected override cull() {}
@@ -473,6 +603,8 @@ export class ModelCity extends City {
     super.dispose()
     this.tintRT.dispose()
     this.aoRT.dispose()
+    this.aoP.dispose()
+    this.beenTex.dispose()
     for (const t of [...(this.glow ?? []), this.hueRT]) t?.dispose()
   }
 }

@@ -48,6 +48,16 @@ export interface OpenOptions {
   alive?: () => boolean
 }
 
+export interface Flight {
+  from: Pose
+  to: Pose
+  t0: number
+  ms: number
+  lamp: [number, number]
+  /** 由最遠直飛下去（白模的 18 塊紙 → 城市） */
+  dive: boolean
+}
+
 interface Look {
   sun: THREE.Vector3
   sunCol: THREE.Vector3
@@ -60,7 +70,7 @@ const DAY: Look = { sun: v3(-0.66, 0.66, 0.36).normalize(), sunCol: v3(1.52, 1.3
 const NIGHT: Look = { sun: v3(0.52, 0.62, -0.58).normalize(), sunCol: v3(0.42, 0.58, 0.95), sky: v3(0.12, 0.19, 0.36), bounce: v3(0.05, 0.06, 0.11), fog: v3(0.014, 0.034, 0.085), haze: v3(0.012, 0.03, 0.08) }
 
 /** 俯角：拉遠像看地圖，推近像站在山頂 */
-const pitch = (wide: number) => {
+export const pitch = (wide: number) => {
   const t = clamp(Math.log(wide / 40) / Math.log(900 / 40), 0, 1)
   return ((27 + 13 * smooth(0, 0.5, t) + 26 * smooth(0.45, 1, t)) * Math.PI) / 180
 }
@@ -116,10 +126,12 @@ export class City {
   onLost: (() => void) | null = null
   pose: Pose = { x: 22, z: 112, wide: 118, az: -0.12, tilt: 0 }
   private goal: Pose | null = null
-  private flight: { from: Pose; to: Pose; t0: number; ms: number; lamp: [number, number] } | null = null
+  protected flight: Flight | null = null
   /** 光跟着哪個方向：App 自己換一邊看的時候光一齊轉過去，正面一定是亮的；手指轉沙盤，光不動 */
-  private lamp = LIT_FROM
+  protected lamp = LIT_FROM
   private vel = { x: 0, z: 0 }
+  /** 有手指按着 */
+  protected held = false
   protected r: THREE.WebGLRenderer
   private cam = new THREE.PerspectiveCamera(40, 1, 1, 4000)
   private mirrorCam = new THREE.PerspectiveCamera()
@@ -449,7 +461,7 @@ export class City {
     const lamp = Math.abs(t.az - from.az) > 0.01 ? this.lamp + wrap(t.az - this.lamp) : this.lamp
     this.vel.x = this.vel.z = 0
     this.goal = null
-    this.flight = ms > 0 ? { from, to: t, t0: this.clock, ms, lamp: [this.lamp, lamp] } : null
+    this.flight = ms > 0 ? { from, to: t, t0: this.clock, ms, lamp: [this.lamp, lamp], dive: this.dives(from, t) } : null
     if (ms <= 0) {
       this.pose = t
       this.lamp = lamp
@@ -460,8 +472,23 @@ export class City {
     this.kick()
   }
   private bounds(p: Pose): Pose {
-    return { ...p, x: clamp(p.x, -430, 430), z: clamp(p.z, -300, 310), wide: clamp(p.wide, WIDE_MIN, WIDE_MAX) }
+    return { ...p, x: clamp(p.x, -430, 430), z: clamp(p.z, -300, 310), wide: clamp(p.wide, WIDE_MIN, this.widest) }
   }
+  /** 最遠拉到多闊 */
+  protected get widest() {
+    return WIDE_MAX
+  }
+  /** 正在看最遠那個樣子（白模白天的 18 塊紙） */
+  get far() {
+    return false
+  }
+  get diving() {
+    return !!this.flight?.dive
+  }
+  protected dives(_from: Pose, _to: Pose) {
+    return false
+  }
+  protected dive(_f: Flight, _t: number) {}
 
   // ---------- 手勢（跟地圖 App 一樣：一指移、兩指放大和轉、連按兩下推近） ----------
   private hands() {
@@ -503,6 +530,7 @@ export class City {
       const b = box()
       if (!on.size) start = { x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false, multi: false, mode: 0, d: 0, a: 0, my: 0 }
       on.set(e.pointerId, { x: e.clientX - b.left, y: e.clientY - b.top })
+      this.held = true
       if (on.size > 1) {
         const m = mid()
         Object.assign(start, { multi: true, mode: 0, d: m.d, a: m.a, my: m.y })
@@ -529,7 +557,7 @@ export class City {
       const a1 = mid()
       if (on.size > 1 && a0.d > 8 && a1.d > 8) {
         const g = this.ground(a0.x, a0.y)
-        this.pose.wide = clamp(this.pose.wide * (a0.d / a1.d), WIDE_MIN * 0.8, WIDE_MAX * 1.15)
+        this.pose.wide = clamp(this.pose.wide * (a0.d / a1.d), WIDE_MIN * 0.8, this.widest * 1.15)
         // 兩隻手指一齊上下推、距離差不多不變、又差不多打橫放：改俯角（跟地圖 App 一樣）
         const flat = Math.abs(Math.cos(a1.a)) > 0.7
         if (!start.mode) {
@@ -567,6 +595,7 @@ export class City {
         hist = []
         return
       }
+      this.held = false
       const h = hist.filter((q) => e.timeStamp - q.t < 110)
       if (h.length > 1 && !start.multi) {
         const a = h[0], z = h[h.length - 1], dt = Math.max(12, z.t - a.t), cap = this.pose.wide * 0.006
@@ -593,7 +622,7 @@ export class City {
       e.preventDefault()
       const b = box(), x = e.clientX - b.left, y = e.clientY - b.top, g = this.ground(x, y)
       this.flight = null
-      this.pose.wide = clamp(this.pose.wide * Math.exp(e.deltaY * 0.0012), WIDE_MIN, WIDE_MAX)
+      this.pose.wide = clamp(this.pose.wide * Math.exp(e.deltaY * 0.0012), WIDE_MIN, this.widest)
       this.aim()
       const g2 = this.ground(x, y)
       if (g && g2) (this.pose.x += g[0] - g2[0]), (this.pose.z += g[1] - g2[1])
@@ -773,7 +802,12 @@ export class City {
     this.clock += dt
     const U = this.U, p = this.pose
     U.uTime.value += dt / 1000
-    if (this.flight) {
+    if (this.flight?.dive) {
+      const f = this.flight, t = clamp((this.clock - f.t0) / f.ms, 0, 1)
+      this.dive(f, t)
+      if (t >= 1) (this.flight = null), (this.pose = { ...f.to })
+      this.stale.cull = this.stale.shadow = true
+    } else if (this.flight) {
       const f = this.flight, t = clamp((this.clock - f.t0) / f.ms, 0, 1), e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
       // 飛得遠就先升高一點再落下，像飛機
       const far = Math.hypot(f.to.x - f.from.x, f.to.z - f.from.z), hop = Math.min(1.1, (far / Math.max(f.from.wide, f.to.wide)) * 0.35)
